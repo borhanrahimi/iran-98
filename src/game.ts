@@ -10,19 +10,24 @@ import { createUI } from "./ui";
 import { createMinimap } from "./minimap";
 import { bindInput } from "./input";
 import { startLoop } from "./loop";
+import { createFinish } from "./finish";
 import type { City } from "./city";
 
 export async function startGame(city: City, renderer = new T.WebGLRenderer({ antialias: true })) {
   const { scene, assets } = await createWorld(city);
   const view = createThirdPersonCamera(scene);
   const { camera } = view;
+  const balanced = new URLSearchParams(location.search).get("quality") === "balanced";
+  const finish = balanced ? undefined : createFinish(renderer, camera);
 
   document.body.append(renderer.domElement);
   function resize() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    const pixelBudget = finish ? 2560 * 1440 : 1920 * 1080;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75, Math.sqrt(pixelBudget / (innerWidth * innerHeight))));
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    finish?.resize();
   }
   resize();
   window.addEventListener("resize", resize);
@@ -62,6 +67,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
     renderUI(inRange, dialogue.open, mission.label);
     renderMap(player.position, player.rotation.y, mission.completed);
     view.follow(player.position, dt);
-    renderer.render(scene, camera);
+    if (finish) finish.render(scene);
+    else renderer.render(scene, camera);
   });
 }

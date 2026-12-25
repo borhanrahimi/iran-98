@@ -59,7 +59,7 @@ const shader = {
       mirror.xy += s * 0.9 * mirror.w * vec2(1.0, 0.7);
       vec3 sky = texture2DProj(tDiffuse, mirror).rgb;
       float fresnel = 0.08 + 0.92 * pow(1.0 - max(dot(n, eye), 0.0), 2.6);
-      vec3 result = mix(bed, sky, min(fresnel, 0.72)) * vec3(0.78, 1.14, 1.18);
+      vec3 result = mix(bed, sky, min(fresnel, 0.48)) * vec3(0.52, 1.35, 1.48);
       result += vec3(1.0, 0.85, 0.6) * pow(max(dot(reflect(-sun, n), eye), 0.0), 240.0) * 2.0;
       gl_FragColor = vec4(result, 1.0);
       #include <tonemapping_fragment>

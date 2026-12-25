@@ -2,7 +2,7 @@ import * as T from "three";
 import { BEHIND, type Clock } from "./kit";
 
 /** Direction towards the sun: mid-afternoon, over the visitor's left shoulder. */
-export const SUN = new T.Vector3(-0.62, 0.62, 0.5).normalize();
+export const SUN = new T.Vector3(-0.54, 0.68, 1.08).normalize();
 
 export const HAZE = new T.Color(0xcfe4f7);
 const zenith = new T.Color(0x2f7de0), middle = new T.Color(0x79b6f7);

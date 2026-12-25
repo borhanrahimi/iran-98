@@ -28,7 +28,7 @@
       display: flex;
       align-items: center;
       gap: 18px;
-      padding: 14px 28px 14px 20px;
+      padding: 10px 28px 10px 20px;
       font-size: 22px;
       font-weight: 600;
     }
@@ -42,8 +42,8 @@
       position: fixed;
       left: 1%;
       bottom: 2%;
-      width: 150px;
-      height: 150px;
+      width: clamp(96px, 16.5vh, 150px);
+      aspect-ratio: 1;
       box-sizing: border-box;
       border: 3px solid #c9cbcd;
       border-radius: 12px;
@@ -57,7 +57,9 @@
       width: max-content;
       max-width: 85%;
     }
+    @keyframes dismiss { to { opacity: 0; visibility: hidden; } }
     footer {
+      animation: dismiss 0.5s 5s forwards;
       left: auto;
       right: 1%;
       bottom: 2%;

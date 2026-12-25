@@ -9,7 +9,7 @@ export function createShirazAnimation(assets: Assets, rig: Rig) {
   let sync: (() => void) | undefined;
 
   async function attach() {
-    const { scene } = await assets.loadGLB("./models/characters/shiraz-player.glb");
+    const { scene } = await assets.loadGLB("./models/characters/shiraz-player-lowpoly.glb");
     function joint(name: string) {
       const node = scene.getObjectByName(name);
       if (!node) throw new Error("Missing player bone " + name);

@@ -1,8 +1,8 @@
 import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Mesh, type Scene } from "three";
 import { BEHIND, DETAIL_LAYER } from "./environment/kit";
 
-const defaultDistance = 3.28;
-const defaultPitch = 0.08;
+const defaultDistance = 3.22;
+const defaultPitch = 0.013;
 
 // Collect static scenery before the player, guide and marker are added.
 export function createThirdPersonCamera(scene: Scene) {
@@ -43,7 +43,7 @@ export function createThirdPersonCamera(scene: Scene) {
   function follow(pos: Vector3, dt: number) {
     focus.lerp(pos, 1 - Math.exp(-32 * dt));
     // Keep the guide visible over the player's right shoulder.
-    pivot.set(0.19 * Math.cos(yaw), 1.52, -0.19 * Math.sin(yaw)).add(focus);
+    pivot.set(0.02 * Math.cos(yaw), 1.54, -0.02 * Math.sin(yaw)).add(focus);
     camera.rotation.set(-pitch, yaw, 0, "YXZ");
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     // Probe the center and near-plane corners. Retract immediately, ease back out.

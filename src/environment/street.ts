@@ -5,7 +5,7 @@ import { plantBushes, plantStreetTrees } from "./lowpoly";
 import type { StreetMaterials } from "./neighborhood";
 
 /** Across-street layout in meters. The street runs along local -Z; +X is the garden side. */
-export const STREET = { west: -12.2, westKerb: -9.6, eastKerb: -1.2, from: 46, to: -100 };
+export const STREET = { west: -12.2, westKerb: -9.6, eastKerb: -0.88, from: 46, to: -100 };
 
 const glass = 0x33455c, frame = 0x24282f, stoneTrim = 0xf6e3c6;
 
@@ -55,7 +55,7 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials) {
     worldUV(at(new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), (x0 + x1) / 2, y, (z0 + z1) / 2), size);
   solid(street, ground(westKerb, eastKerb, to, from, -0.02, 5), m.asphalt, false);
   solid(street, merge([
-    ground(west - 14, westKerb, to, from, 0, 6), ground(eastKerb, 0.6, to, -6, 0, 6), ground(eastKerb, 34, -6, from, 0, 6),
+    ground(west - 14, westKerb, to, from, 0, 6), ground(eastKerb, 0.6, to, -6, 0, 4), ground(eastKerb, 34, -6, from, 0, 4),
   ]), m.paving, false);
 
   // Painted kerbs alternate green and white, as on most Iranian streets

@@ -136,7 +136,7 @@ export function plantSpires(parent: T.Object3D, leafy: T.Material, painted: T.Ma
   const profile: [number, number][] = [];
   for (let i = 0; i <= 9; i++) profile.push([Math.max(0.01, radius(i / 9) * 0.86), foot + (i / 9) * height * 0.97]);
   const spindle = turned(profile, 9, (a, row) => 0.86 + 0.3 * noise(a * 2, row * 1.7, 64));
-  const shards = new Facets(), greens = [0x2f5f2a, 0x3b7030, 0x27502a, 0x477d35];
+  const shards = new Facets(), greens = [0x414d20, 0x556322, 0x313e1a, 0x637128];
   for (let i = 0; i < 300; i++) {
     const t = Math.pow(rnd(), 0.9) * 0.95, a = rnd() * Math.PI * 2, out = new T.Vector3(Math.cos(a), 0, Math.sin(a));
     const length = (0.75 + rnd() * 0.55) * (1 - t * 0.35);
@@ -189,7 +189,7 @@ export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Mate
         turn: rnd() * 6, scale: (0.8 + rnd() * 0.45) * k, color: pinks[Math.floor(rnd() * 4)] });
     }
   }
-  instances(parent, bloom(0.115), petals, blooms, { cast: false, detail: true });
+  instances(parent, bloom(0.13).rotateX(0.78), petals, blooms, { cast: false, detail: true });
 }
 
 /** Trailing bougainvillea: each place is a cluster about 60 cm across. */

@@ -2,7 +2,20 @@
 
 ## Current playable scope
 
-Shiraz has a bounded garden walk inspired by Hafezieh. The approach now passes through a brick entrance with Persian signage. The surrounding neighborhood and city travel are future work. The current city contract supports one guide and one objective.
+Shiraz has a playable street corner and garden inspired by Hafezieh. Walk past the parked hatchback and through the signed gateway to meet the guide. The city contract supports one guide and one objective.
+
+## Visual direction and delivery order
+
+Use the supplied Shiraz garden gate illustration as the art target. Compare the [original approach](screenshots/streetCorner.png) with the [current gameplay view](screenshots/hafeziehApproach.png) at 1280 × 720. Capture after reset with the character loaded. Also review the walk through the gate, the pool edge and the reverse view toward the street.
+
+| Phase | Work and exit check |
+| --- | --- |
+| Current approach | Keep the player centered at roughly half screen height with visible shoes. At 16:9 keep the hatchback left, Persian sign fully readable right, and water and roof visible together. Preserve the straight walk through the gate and the right turn to the guide. |
+| Character and light | Finish milestones 1–5. Check foot planting and shadows across the shaded pavement. Review the silhouette of the hair, loose shirt and denim in motion. Compare noon and afternoon lighting on the same route before choosing a preset. |
+| Street detail | Shape the bend beyond the car, break up repeating façades, refine wheel arches and glass, and add depth to the lattice and floral tile border. Check both sides of each asset at walking distance. Measure frame times and draw calls on the same hardware before and after each addition. |
+| Walkable district | Complete milestones 6–8 and 11 together. Connect two blocks with a return route, navigable steps and crossings. Walk the loop in both directions and verify collision, camera clearance and map alignment. |
+| Vehicles and residents | Complete 9–10 and 12–13. Test boarding, braking and exiting on the same loop before adding traffic. Check pedestrian crossings and Persian speech against RTL subtitles and English translations. |
+| Progression and travel | For 14–15, save and resume a multi-stop Shiraz mission first. Then add one district per city, starting with Tehran. Verify travel, return spawn, saved objectives and asset unloading before adding the next city. |
 
 | Delivered capability | Scope |
 | --- | --- |
@@ -24,11 +37,13 @@ Verified in the local working tree on 2026-12-25. The integration was outside Gi
 
 ## Milestones 2–5 — Movement and rendering quality
 
+Rendering pass for milestone 5. Compare the [original lighting](screenshots/hafeziehApproach.png) and [graded view](screenshots/hafeziehLighting.png) at 1280 × 720. Profile both quality settings during the walk to the guide on integrated and discrete GPUs before setting frame-rate targets. Test window resizing and high-DPI monitors. Reuse this browser build for a Windows packaging trial after profiling, then verify offline GLB loading, pointer lock and fullscreen in the packaged app.
+
 | Order | Work | Acceptance check |
 | --- | --- | --- |
 | 2 | Refine gait and transitions. The GLB contains no animation clips and follows the procedural rig. | Review foot contact, stride length, arm swing, turns and stops at several frame rates. Check for sliding and clipping. |
 | 3 | Refine camera and mouse response for the wider custom player. | Keep approximately 50–55% default screen height, the guide and marker readable, and orbit and zoom stable near scenery. |
-| 4 | Add player collision with structures and pool edges. Current movement uses rectangular bounds. | Test corners, sliding, sprinting and slow frames. Preserve access to the guide and check camera recovery separately. |
+| 4 | Extend existing round and rotated obstacle collision to new scenery and walkable steps. | Test corners, sliding, sprinting and slow frames. Preserve access to the guide and check camera recovery separately. |
 | 5 | Tune lighting, shadows and materials. | Capture comparable views and profile frame time, draw calls and loading cost before increasing detail. |
 
 ## Milestones 6–15 — Expansion

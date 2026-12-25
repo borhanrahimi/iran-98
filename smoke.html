@@ -6,13 +6,25 @@ try {
   const page = new DOMParser().parseFromString(html, "text/html");
   document.body.append(...page.querySelectorAll("header, aside, footer"));
   const renderer = new WebGLRenderer();
-  let frame, scene, camera;
+  let frame, scene, camera, presented = false, offscreen = false;
   renderer.setAnimationLoop = callback => frame = callback;
   const render = renderer.render;
   renderer.render = function (world, view) {
-    if (!scene) render.call(this, world, view);
-    scene = world;
-    camera = view;
+    if (!world.isScene) {
+      if (!this.getRenderTarget() && !presented) {
+        render.call(this, world, view);
+        presented = true;
+      }
+      return;
+    }
+    if (!scene && world.isScene && view.isPerspectiveCamera) {
+      scene = world;
+      camera = view;
+      offscreen = !!this.getRenderTarget();
+      render.call(this, world, view);
+    } else if (world !== scene || view !== camera) {
+      render.call(this, world, view);
+    }
   };
   const { startGame } = await import("./src/game");
   const { shiraz } = await import("./src/shiraz");
@@ -28,6 +40,11 @@ try {
     if (!ok) throw Error(message);
   }
   tick();
+  check(!offscreen || presented, "offscreen image presented");
+  check(!renderer.getRenderTarget(), "canvas restored");
+  check(renderer.getContext().getError() === 0, "WebGL frame");
+  if (new URLSearchParams(location.search).get("quality") === "balanced")
+    check(!offscreen, "balanced renders directly");
   const player = scene.children.find(child => child.isGroup);
   const marker = scene.children.find(child => child.geometry?.type === "OctahedronGeometry");
   const panel = document.querySelector("aside");
@@ -36,6 +53,8 @@ try {
   camera.updateMatrixWorld();
   const height = (new Vector3(0, 1.78, 10).project(camera).y - pos.clone().project(camera).y) / 2;
   check(height > 0.5 && height < 0.55 && camera.position.z > pos.z, "spawn framing");
+  const feet = pos.clone().project(camera);
+  check(Math.abs(feet.x) < 0.04 && feet.y < -0.88 && feet.y > -0.99, 'centered player with visible feet');
   const initialZ = camera.position.z;
   renderer.domElement.dispatchEvent(new WheelEvent("wheel", {deltaY: -300}));
   tick();

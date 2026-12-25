@@ -3,8 +3,8 @@ import { SUN } from "./environment/sky";
 
 /** Warm afternoon sun over bright, near-neutral fill, so shaded walls and paving keep their own colour. */
 export function addLighting(scene: T.Scene) {
-  scene.add(new T.HemisphereLight(0xf4f1f4, 0xffe2c2, 1.75));
-  const sun = new T.DirectionalLight(0xffedcf, 3.5);
+  scene.add(new T.HemisphereLight(0xd7e2ff, 0xffdcc1, 1.32));
+  const sun = new T.DirectionalLight(0xffefd9, 4.15);
   sun.target.position.set(0, 0, -5);
   sun.position.copy(SUN).multiplyScalar(60).add(sun.target.position);
   scene.environmentIntensity = 0.36;
@@ -13,6 +13,6 @@ export function addLighting(scene: T.Scene) {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 27, bottom: -27, near: 15, far: 110 });
   sun.shadow.normalBias = 0.035;
   sun.shadow.bias = -0.00032;
-  sun.shadow.radius = 2.4;
+  sun.shadow.radius = 1.5;
   scene.add(sun, sun.target);
 }

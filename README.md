@@ -1,6 +1,6 @@
 ﻿# IRAN 98 | Shiraz 071
 
-An original Three.js walking prototype set in a fictional garden inspired by Hafezieh. All geometry and textures are original and generated at startup, so there are no image or model files.
+An original Three.js walking prototype set in a fictional garden inspired by Hafezieh. All geometry and textures are original. Scenery is generated at startup. The player is a GLB built by `node scripts/build-player.mjs`; run it again after changing the script.
 
 ## Run
 
@@ -14,6 +14,8 @@ npm run dev
 Open the local URL printed by Vite. Run `npm run build` to type-check in strict mode and produce `dist/`.
 
 ## Play and verify
+
+The default view uses a multisampled HDR buffer on supported WebGL 2 devices, with screen-space ambient occlusion and color grading. It caps the drawing buffer at 3.7 million pixels. Open `/?quality=balanced` for direct rendering at up to 2.1 million pixels. This is also the fallback when 4× multisampling on half-float color targets is unavailable. Both paths retain the garden reflection and real-time shadows.
 
 Click the game to capture the mouse. Move the mouse to orbit, scroll to zoom and press Escape to release it. Walk relative to the camera with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The marker disappears and the objective changes. Press E again to close, or walk away. Return to reopen the conversation. R restores the spawn, camera, marker and objective.
 

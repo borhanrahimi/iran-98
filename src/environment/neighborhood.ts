@@ -25,13 +25,13 @@ function createMaterials(clock: Clock) {
     asphalt: lit({ map: tex.asphaltTexture(), roughness: 0.95 }),
     lawn: lit({ map: tex.lawnTexture(), color: 0xd6f09a, roughness: 1 }),
     earth: lit({ color: 0xc9a77c, roughness: 1 }),
-    sign: lit({ map: tex.signTexture(), roughness: 0.35 }),
+    sign: lit({ color: 0xc2dbef, map: tex.signTexture(), roughness: 0.35 }),
     painted: lit({ vertexColors: true, roughness: 0.8 }),
     petals: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
     leafy: foliage(null, clock, 0.005, 0.16),
     // The pavilion keeps its mosaic ceiling; outside it is plain stone under green copper
     frieze: stone,
-    copper: lit({ map: tex.patinaTexture(), roughness: 0.7, metalness: 0.1 }),
+    copper: lit({ color: 0x87a3ab, map: tex.patinaTexture(), roughness: 0.7, metalness: 0.1 }),
     gold: lit({ color: 0x7fb39f, roughness: 0.6 }),
     girih: lit({ map: tex.girihTexture(), roughness: 0.3 }),
     ceiling: lit({ map: tex.ceilingTexture(), roughness: 0.3 }),
@@ -43,22 +43,22 @@ export type StreetMaterials = ReturnType<typeof createMaterials>;
 type XZ = [x: number, z: number];
 
 // The street passes the spawn point and bears left, so the garden wall stays in view beside it
-const TURN = 0.36, ORIGIN: XZ = [0, 10];
+const TURN = 0.28, ORIGIN: XZ = [0, 10];
 /** Street coordinates (across, along) to world. */
 const world = (x: number, z: number): XZ => [
   ORIGIN[0] + x * Math.cos(TURN) + z * Math.sin(TURN), ORIGIN[1] - x * Math.sin(TURN) + z * Math.cos(TURN),
 ];
 
-const WALL_X = 0.6, WALL_FROM = -7.15, BAYS = 9, BAY = 4.2;
-const GATE: XZ = [3.3, 6.2], GATE_TURN = -0.35, GATE_LENGTH = 12.5;
+const WALL_X = 0.32, WALL_FROM = -7.15, BAYS = 9, BAY = 4.2;
+const GATE: XZ = [3.58, 5.28], GATE_TURN = -0.35, GATE_LENGTH = 12.5;
 const gate = (x: number, z: number): XZ => [
   GATE[0] + x * Math.cos(GATE_TURN) + z * Math.sin(GATE_TURN), GATE[1] - x * Math.sin(GATE_TURN) + z * Math.cos(GATE_TURN),
 ];
-const PAVILION = { x: 6.5, z: -16, scale: 0.86 };
-const POOL = { x: 6.6, z: -3.7, width: 4.6, length: 8.6 };
-const CAR = { x: -2.12, z: -4.5 };
-const TREE: XZ = [-2.5, 1.5];
-const TUBS: XZ[] = [[3.35, 1.3], [5.5, 1.9], [3.35, -8.6], [9.9, -8.6]];
+const PAVILION = { x: 7.9, z: -16, scale: 0.96 };
+const POOL = { x: 4.95, z: -3.7, width: 3.6, length: 8.6 };
+const CAR = { x: -1.8, z: -3.18 };
+const TREE: XZ = [-2.5, 1.62];
+const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];
 const FRUIT: XZ[] = [[1.5, -11.2], [-2.6, -7.5], [-4.2, -12.5], [-1.4, -16.5], [11.6, -7.6], [12.6, -2.6], [13.4, -12.8], [12.4, 3.2], [-0.4, -21]];
 const wallEnd = world(WALL_X, WALL_FROM - BAYS * BAY), gateEnd = gate(GATE_LENGTH, 0);
 const EAST = 18.5, NORTH = wallEnd[1];
@@ -139,17 +139,17 @@ export function buildNeighborhood(scene: T.Scene, clock: Clock) {
     block(1.0, 0.12, 0.94, 0.43, 3.32, 0), block(1.14, 0.18, 1.08, 0.43, 3.44, 0), block(0.96, 0.1, 0.9, 0.43, 3.62, 0),
     block(long - 1, 0.62, 0.16, long / 2 + 0.5, 0, 1.52), block(0.16, 0.62, 1.3, 1.03, 0, 0.93),
     block(long - 0.94, 0.1, 0.24, long / 2 + 0.47, 0.62, 1.52), block(0.24, 0.1, 1.3, 1.03, 0.62, 0.93),
-    block(1.74, 1.6, 0.08, 1.9, 1.3, 0.26),
+    block(1.74, 1.6, 0.08, 1.87, 1.46, 0.26),
   ]), 3), m.stone);
   solid(gateway, tint(block(long - 1.2, 0.55, 1.2, long / 2 + 0.5, 0, 0.9), 0x5b3f2b), m.painted, false);
-  solid(gateway, at(new T.PlaneGeometry(1.6, 1.45), 1.9, 2.1, 0.305), m.sign, false);
+  solid(gateway, at(new T.PlaneGeometry(1.6, 1.45), 1.87, 2.26, 0.305), m.sign, false);
   const roses: Place[] = [], blossom: Place[] = [];
   for (let x = 1.4; x < long; x += 0.42) for (const z of [0.5, 0.8, 1.08])
     roses.push({ x: x + rnd() * 0.16, y: 0.55, z: z + rnd() * 0.12, scale: 0.95 + rnd() * 0.35, turn: rnd() * 6 });
   plantRoses(gateway, m.leafy, m.petals, roses);
   for (let x = 1.75; x < long; x += 0.26) for (let k = 0; k < 3; k++)
     blossom.push({ x: x + rnd() * 0.3, y: 3.28 + rnd() * 0.55 * Math.min(1, x - 1.2), z: 0.05 + rnd() * 0.42, scale: 0.75 + rnd() * 0.45, turn: rnd() * 6 });
-  for (let i = 0; i < 16; i++) blossom.push({ x: 2.85 + rnd() * 0.75 + (i > 7 ? 2 + rnd() * 5 : 0), y: 3.2 - rnd() * 0.75, z: 0.36, scale: 0.55 + rnd() * 0.35, turn: rnd() * 6 });
+  for (let i = 0; i < 16; i++) blossom.push({ x: 0.55 + rnd() * 1.25 + (i > 7 ? 2 + rnd() * 5 : 0), y: 3.4 - rnd() * 0.25, z: 0.48, scale: 0.55 + rnd() * 0.35, turn: rnd() * 6 });
   plantBougainvillea(gateway, m.leafy, m.petals, blossom);
 
   // Open iron leaves folded back against each pier
@@ -168,7 +168,7 @@ export function buildNeighborhood(scene: T.Scene, clock: Clock) {
   // Pavilion and pool
   const shrine = new T.Object3D();
   shrine.position.set(PAVILION.x, 0, PAVILION.z);
-  shrine.scale.setScalar(PAVILION.scale);
+  shrine.scale.set(PAVILION.scale, 1.08, PAVILION.scale);
   garden.add(shrine);
   buildPavilion(shrine, m, 0, 0);
   for (const s of [-1, 1]) {
@@ -183,8 +183,8 @@ export function buildNeighborhood(scene: T.Scene, clock: Clock) {
 
   // Planting
   const spires: Place[] = [], beds: Place[] = [];
-  const spire = (x: number, z: number, low = 0.85, high = 1.25) => spires.push({ x, z, turn: rnd() * 6, scale: [1, low + rnd() * (high - low), 1] });
-  for (let x = -13; x < 18; x += 1.75) spire(x + rnd() * 0.5, -24.5 - rnd() * 3, 1.05, 1.5);
+  const spire = (x: number, z: number, low = 0.85, high = 1.25) => spires.push({ x, z, turn: rnd() * 6, scale: [1.35, low + rnd() * (high - low), 1.35] });
+  for (let x = -8; x < 18; x += 1.75) spire(x + rnd() * 0.5, -24.5 - rnd() * 3, 0.8, 1.18);
   for (const [x, z] of [[-0.2, -13.6], [-1.6, -14.8], [0.2, -18.5], [13.2, -16.2], [14.6, -9.5], [14.8, -5.2], [15.6, -14.5], [15.4, 0.5], [16.4, -19]]) spire(x, z, 1.1, 1.45);
   for (let z = -20; z > -40; z -= 3.2) { const [x, q] = world(WALL_X + 1.6, z); spire(x, q); }
   plantSpires(garden, m.leafy, m.painted, spires);
@@ -204,12 +204,12 @@ export function buildNeighborhood(scene: T.Scene, clock: Clock) {
   ]);
   solid(street, worldUV(merge([block(1.3, 0.16, 1.3, tx, -0.02, tz)]), 2), m.stone);
   plantCanopy(street, m.leafy, m.painted, [tx, 0.1, tz], [
-    [-0.2, 4.4, -0.8, 1.1], [-1.5, 4.0, -2.3, 1.15], [-0.4, 3.95, -3.0, 0.95], [0.8, 4.1, -3.2, 0.85], [-2.5, 3.75, -3.4, 0.95], [-1.4, 4.35, -3.9, 0.9], [-1.7, 4.2, -0.3, 1],
+    [-0.2, 4.4, -0.8, 1.1], [-1.5, 3.55, -2.3, 1.15], [-0.4, 3.65, -3.0, 0.95], [0.8, 4.1, -3.2, 0.85], [-2.5, 3.75, -3.4, 0.95], [-1.4, 4.35, -3.9, 0.9], [-1.7, 4.2, -0.3, 1],
   ]);
   const sprays: Place[] = [];
   for (let i = 0; i < 34; i++) {
     const t = rnd();
-    sprays.push({ x: tx + 0.3 + t * 2.4, y: 3.75 + rnd() * 0.75 - t * 0.12, z: tz - 3.5 - rnd() * 0.7, scale: 0.5 + rnd() * 0.4, turn: rnd() * 6 });
+    sprays.push({ x: tx + 0.3 + t * 2.4, y: 3.45 + rnd() * 0.75 - t * 0.12, z: tz - 3.5 - rnd() * 0.7, scale: 0.5 + rnd() * 0.4, turn: rnd() * 6 });
   }
   // More bougainvillea spills from the first balconies across the road
   for (let i = 0; i < 46; i++) sprays.push({ x: STREET.west + 1 + rnd() * 0.3, y: 4.2 - rnd() * 1.3, z: [-6, -24][i % 2] - rnd() * 3, scale: 0.8 + rnd() * 0.6, turn: rnd() * 6 });
@@ -218,5 +218,5 @@ export function buildNeighborhood(scene: T.Scene, clock: Clock) {
 
   const contacts: Place[] = [[1.75, 1.9], [4.05, 1.7]].map(([x, z]) => ({ x, y: 0.004, z, scale: 0.8 }));
   instances(garden, contactPlane, contactMaterial(), contacts, { cast: false, receive: false, detail: true });
-  instances(street, contactPlane, contactMaterial(), [{ x: CAR.x, y: -0.015, z: CAR.z, scale: [2.3, 1, 4.6] }], { cast: false, receive: false, detail: true });
+  instances(street, contactPlane, contactMaterial(), [{ x: CAR.x, y: -0.015, z: CAR.z, scale: [2.65, 1, 5.45] }], { cast: false, receive: false, detail: true });
 }

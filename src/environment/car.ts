@@ -140,7 +140,7 @@ export function parkCars(parent: T.Object3D, painted: T.Material, places: Place[
         face(f, ...(u ? order : [order[1], order[0], order[3], order[2]]) as [Point, Point, Point, Point], paint);
       };
       pane(shell, 0, 1, 0, 0, white);
-      pane(dark, 0.07, 0.88, 0.075, 0.012, u ? glass : 0x33465f);
+      pane(dark, 0.07, 0.88, 0.075, 0.012, u ? glass : 0x455974);
     }
     // Door gaps and handles
     for (const z of [0.72, -0.1, -0.82]) face(dark, out(z + 0.006, 0.3, 0.003), out(z - 0.006, 0.3, 0.003), out(z - 0.006, 0.93, 0.003), out(z + 0.006, 0.93, 0.003), 0x7d8085);
@@ -153,7 +153,7 @@ export function parkCars(parent: T.Object3D, painted: T.Material, places: Place[
     dark.build(),
     box(1.34, 0.5, 3.5, 0, 0.45, 0, 0x15161a),
     box(0.3, 0.03, 0.03, 0, 1.4, -1.47, lamp),
-    box(0.46, 0.022, 0.03, 0.06, 1.035, -1.86, 0x15161a, 0.12),
+    box(0.46, 0.032, 0.04, 0.06, 1.055, -1.838, 0x15161a, 0.12),
     at(tint(new T.CylinderGeometry(0.006, 0.012, 0.42, 5).rotateX(-0.35), 0x15161a), 0, 1.62, -1.32),
     box(0.62, 0.09, 0.03, 0, 0.32, 1.965, 0x15161a),
   ];
