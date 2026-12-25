@@ -7,7 +7,7 @@ type Player = ReturnType<typeof createPlayer>;
 /** Seconds for opening the door, sitting down and pulling it shut; and for the way out. */
 const IN = [0.6, 0.85, 0.6], OUT = [0.6, 0.85, 0.5];
 /** Longest walk to the door, after which the player is put beside it. */
-const PATIENCE = 5;
+const PATIENCE = 7;
 
 /** Walks the player round to the driver's door, opens it, sits them down and closes it again; and the same back out. */
 export function createBoarding(player: Player, driver: Driver, sound?: (shut: boolean) => void) {

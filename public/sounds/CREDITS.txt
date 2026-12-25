@@ -1,0 +1,2 @@
+steps/*.ogg: footstep recordings from "Impact Sounds" by Kenney (https://kenney.nl/assets/impact-sounds).
+Licence: Creative Commons Zero (CC0 1.0). Free for any use, credit not required.

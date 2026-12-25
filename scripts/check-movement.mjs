@@ -79,7 +79,9 @@ try {
   for (const running of [false, true]) {
     put(...court(-10.2, 50));
     assert(go(...court(-10.2, 60.2), running), "climbs the stair");
-    assert(pos.y > 4.8, "reaches the top: " + pos.y);
+    // The body eases up the last stair
+    run(0.4);
+    assert(pos.y > 4.95, `reaches the top${running ? " running" : ""}: ${pos.y}`);
   }
   assert(go(...court(-11.6, 60)) && go(...court(-11.6, 66)) && go(...court(11.6, 66)) && go(...court(11.6, 49)), "walks round the roof");
   run(0.3);

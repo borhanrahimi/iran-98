@@ -1,4 +1,4 @@
-import type { Scene } from "three";
+import type { Scene, Vector3 } from "three";
 import type { Assets } from "./assets";
 import type { Look } from "./character";
 import type { CarSpec } from "./garage";
@@ -33,8 +33,16 @@ export interface Person {
   /** Facing when standing, as for `rotation.y`. */
   turn: number;
   /** What the hands do while standing. */
-  habit?: "clasp" | "chat" | "phone";
+  habit?: "clasp" | "chat" | "phone" | "shop";
   scale?: number;
+  /** Size of the head against the body. Children have larger ones. */
+  head?: number;
+  /** Sits on a bench of this height. */
+  seat?: number;
+  /** Carries a shopping bag of this colour in the left hand. */
+  bag?: number;
+  /** Holds a chador closed in front. */
+  cloak?: boolean;
   route?: [x: number, z: number][];
   /** Walk the route round and round instead of back and forth. */
   loop?: boolean;
@@ -68,6 +76,6 @@ export interface City {
   places: { name: string; persian: string; x: number; z: number; radius: number; icon: IconName }[];
   /** People to visit, in order, by `id`. The guide's id is "guide". */
   mission: { steps: { objective: string; who: string }[]; completed: string };
-  /** Builds the scenery. May return a function that moves it, called with the seconds since the last frame. */
-  build(scene: Scene, assets: Assets): Promise<((dt: number) => void) | void>;
+  /** Builds the scenery. May return a function that moves it, called with the seconds since the last frame and the place it is seen from. */
+  build(scene: Scene, assets: Assets): Promise<((dt: number, eye: Vector3) => void) | void>;
 }

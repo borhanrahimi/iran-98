@@ -1,15 +1,18 @@
 import * as T from "three";
+import type { Trade } from "./goods";
 import { at } from "./kit";
 import { floodlit } from "./night";
 
 const FONT = "'Noto Naskh Arabic', 'Sakkal Majalla', Tahoma, serif";
-/** Shop names and board colours, shared out along the streets in turn. */
-const SHOPS = [
-  ["نانوایی سنگکی", "#8c4a24"], ["فالوده شیرازی", "#b0305e"], ["کتاب‌فروشی حافظ", "#0b6b7d"], ["سوپرمارکت زند", "#1d7a3c"],
-  ["کبابی", "#a3271f"], ["داروخانه", "#f4f4ef", "#137a43"], ["طلافروشی", "#2b2320", "#f0c45a"], ["قنادی", "#f3d9e2", "#8d2350"],
-  ["عطاری", "#3f6b3a"], ["موبایل", "#1c3f8f"], ["بستنی سنتی", "#f2c230", "#7a2416"], ["آرایشگاه", "#22262d"],
-  ["خشکشویی", "#3d8fc4"], ["گل‌فروشی", "#5b2f73"], ["لوازم خانگی", "#d8641f"], ["چای و قهوه", "#4a2f22"],
+/** Trade, name and board colours, shared out along the streets in turn. The first ten stand on the shopping street. */
+const SHOPS: [trade: Trade, name: string, back: string, ink?: string][] = [
+  ["bread", "نانوایی سنگکی", "#8c4a24"], ["clothes", "پوشاک شیراز", "#7a1f3d", "#ffe6b8"], ["ices", "فالوده شیرازی", "#b0305e"], ["bags", "کیف و کفش", "#2b2a55", "#ffd98a"],
+  ["fruit", "میوه و تره‌بار", "#2c7a35"], ["spices", "عطاری", "#3f6b3a"], ["toys", "اسباب‌بازی", "#e0a81c", "#7a2416"], ["sweets", "قنادی", "#f3d9e2", "#8d2350"],
+  ["books", "کتاب‌فروشی حافظ", "#0b6b7d"], ["grocer", "سوپرمارکت زند", "#1d7a3c"], ["grill", "کبابی", "#a3271f"], ["medicine", "داروخانه", "#f4f4ef", "#137a43"],
+  ["gold", "طلافروشی", "#2b2320", "#f0c45a"], ["phones", "موبایل", "#1c3f8f"], ["flowers", "گل‌فروشی", "#5b2f73"], ["barber", "آرایشگاه", "#22262d"],
+  ["cleaner", "خشکشویی", "#3d8fc4"], ["tea", "چای و قهوه", "#4a2f22"], ["appliances", "لوازم خانگی", "#d8641f"], ["clothes", "مانتو و شال", "#0f5a5a", "#f7e3c0"],
 ];
+export const tradeOf = (index: number) => SHOPS[index % SHOPS.length][0];
 const COLUMNS = 2, ROWS = SHOPS.length / COLUMNS;
 
 const board = (width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) => {
@@ -28,8 +31,8 @@ const board = (width: number, height: number, draw: (c: CanvasRenderingContext2D
 };
 
 /** Every shop board in one picture, so all of them draw together. */
-export const shopBoards = () => board(1024, 1024, (c) => SHOPS.forEach(([text, back, ink = "#fffaf0"], i) => {
-  const w = 1024 / COLUMNS, h = 1024 / ROWS, x = (i % COLUMNS) * w, y = Math.floor(i / COLUMNS) * h;
+export const shopBoards = () => board(1024, 1280, (c) => SHOPS.forEach(([, text, back, ink = "#fffaf0"], i) => {
+  const w = 1024 / COLUMNS, h = 1280 / ROWS, x = (i % COLUMNS) * w, y = Math.floor(i / COLUMNS) * h;
   c.fillStyle = back;
   c.fillRect(x, y, w, h);
   c.fillStyle = c.strokeStyle = ink;
@@ -47,11 +50,11 @@ export function shopBoard(index: number, width: number, x: number, y: number, z:
 }
 
 export type Way = { persian: string; english: string; arrow: "ahead" | "left" | "right" };
-/** Blue Iranian direction sign, 2 to 1, with one line for each destination. */
-export const roadSign = (ways: Way[]) => board(1024, 512, (c) => {
+/** Iranian direction sign, 2 to 1, with one line for each destination. City signs are blue, those to the sights orange. */
+export const roadSign = (ways: Way[], paint = "#1553a5") => board(1024, 512, (c) => {
   c.fillStyle = "#f7f8fa";
   c.fillRect(0, 0, 1024, 512);
-  c.fillStyle = "#1553a5";
+  c.fillStyle = paint;
   c.beginPath();
   c.roundRect(14, 14, 996, 484, 34);
   c.fill();

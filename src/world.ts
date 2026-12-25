@@ -11,5 +11,5 @@ export async function createWorld(city: City) {
   /** Moves scenery that lives, such as clouds. */
   const live = await city.build(scene, assets);
   const daylight = createDaylight(scene, lighting);
-  return { scene, assets, followSun: lighting.follow, daylight, live: live || undefined };
+  return { scene, assets, sun: lighting.sun, followSun: lighting.follow, daylight, live: live || undefined };
 }

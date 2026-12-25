@@ -15,6 +15,10 @@ export interface CarSpec {
   brakes: number;
   lock: number;
   lean: number;
+  /** Sideways pull the tyres stand before they slide, m/s². */
+  grip: number;
+  /** Springs: swings per second, and how soon they settle, from 0 for never to 1 for at once. */
+  springs: { rate: number; damping: number };
   /** Pitch of the engine sound. */
   growl: number;
   /** The body is tested against walls as circles of radius `room` along its length. */
@@ -26,6 +30,16 @@ export interface CarSpec {
   wheel: { y: number; z: number; tilt: number; radius: number };
   /** Driver's door: hinge at `front`, latch at `back`, from `low` to `high`, and the slope of the windscreen post above `belt`. */
   door: { front: number; back: number; low: number; belt: number; high: number; slope: number; inner: number; upper: number; hinge: number };
+  /** The other doors: gap at the back of the rear ones, which start where the front doors end. */
+  rear: number;
+  /** End of the exhaust pipe, and how much it smokes, 0 to 1. */
+  exhaust: { x: number; y: number; z: number; smoke: number };
+  /** Half the distance between the wheels of one axle. */
+  track: number;
+  /** Where the wipers turn, how far above the steering wheel, and their length. */
+  wiper: { pivots: [number, number]; low: number; length: number };
+  /** Dust on the paint to begin with, 0 to 1. */
+  dust: number;
   /** Where the driver stands to use the door, and the size of the headlamp pool. */
   step: { x: number; z: number };
   nose: number;
@@ -33,24 +47,27 @@ export interface CarSpec {
 
 const HATCHBACK: CarSpec = {
   object: "Parked 206", name: "Peugeot 206", persian: "پژو ۲۰۶", axles: [-1.13, 1.09], wheelRadius: 0.302,
-  speed: 15, engine: 4.2, brakes: 9.5, lock: 0.6, lean: 0.0035, growl: 1, probes: [1.02, 0, -1.02], room: 0.86,
+  speed: 15, engine: 4.2, brakes: 9.5, lock: 0.6, lean: 0.0044, grip: 8.4, springs: { rate: 1.7, damping: 0.42 }, growl: 1, probes: [1.02, 0, -1.02], room: 0.86,
   boxes: [{ z: 0, width: 1.62, depth: 3.6, top: 0.95 }, { z: -0.62, width: 1.2, depth: 1.75, top: 1.44 }],
   seat: { x: 0.37, hip: 0.57, z: -0.13 }, wheel: { y: 0.91, z: 0.33, tilt: -0.5, radius: 0.165 },
   door: { front: 0.7, back: -0.06, low: 0.27, belt: 0.93, high: 1.36, slope: 1.05, inner: 0.72, upper: 0.5, hinge: 0.8 }, step: { x: 1.22, z: 0.02 }, nose: 1.8,
+  rear: -0.76, exhaust: { x: -0.42, y: 0.24, z: -1.8, smoke: 0.45 }, track: 0.7, wiper: { pivots: [0.5, -0.06], low: 0.06, length: 0.5 }, dust: 0.22,
 };
 const PAYKAN: CarSpec = {
-  object: "Parked Paykan", name: "Paykan Javanan", persian: "پیکان جوانان", axles: [-1.13, 1.22], wheelRadius: 0.292,
-  speed: 13.5, engine: 3.4, brakes: 7.8, lock: 0.56, lean: 0.0062, growl: 0.82, probes: [1.22, 0, -1.25], room: 0.82,
+  object: "Parked Paykan", name: "Paykan", persian: "پیکان", axles: [-1.13, 1.22], wheelRadius: 0.292,
+  speed: 13.5, engine: 3.4, brakes: 7.8, lock: 0.56, lean: 0.0072, grip: 6.8, springs: { rate: 1.35, damping: 0.3 }, growl: 0.82, probes: [1.22, 0, -1.25], room: 0.82,
   boxes: [{ z: -0.02, width: 1.54, depth: 4.06, top: 0.93 }, { z: -0.24, width: 1.14, depth: 1.3, top: 1.44 }],
   seat: { x: 0.35, hip: 0.5, z: -0.14 }, wheel: { y: 0.9, z: 0.34, tilt: -0.42, radius: 0.185 },
   door: { front: 0.68, back: -0.2, low: 0.27, belt: 0.92, high: 1.365, slope: 0.92, inner: 0.7, upper: 0.52, hinge: 0.765 }, step: { x: 1.18, z: -0.06 }, nose: 2.02,
+  rear: -0.86, exhaust: { x: -0.4, y: 0.24, z: -2.08, smoke: 1 }, track: 0.67, wiper: { pivots: [0.46, -0.02], low: 0.07, length: 0.4 }, dust: 0.38,
 };
 const PATROL: CarSpec = {
   object: "Parked Patrol", name: "Nissan Patrol", persian: "نیسان پاترول", axles: [-1.28, 1.42], wheelRadius: 0.37,
-  speed: 12.5, engine: 3.7, brakes: 7.4, lock: 0.52, lean: 0.0085, growl: 0.66, probes: [1.32, 0, -1.4], room: 0.9,
+  speed: 12.5, engine: 3.7, brakes: 7.4, lock: 0.52, lean: 0.0088, grip: 6.2, springs: { rate: 1.2, damping: 0.28 }, growl: 0.66, probes: [1.32, 0, -1.4], room: 0.9,
   boxes: [{ z: -0.05, width: 1.66, depth: 4.2, top: 1.14 }, { z: -0.72, width: 1.36, depth: 2.6, top: 1.79 }],
   seat: { x: 0.37, hip: 0.84, z: -0.02 }, wheel: { y: 1.19, z: 0.44, tilt: -0.5, radius: 0.19 },
   door: { front: 0.8, back: -0.12, low: 0.5, belt: 1.14, high: 1.68, slope: 0.52, inner: 0.74, upper: 0.6, hinge: 0.815 }, step: { x: 1.28, z: 0.04 }, nose: 2.1,
+  rear: -0.98, exhaust: { x: -0.52, y: 0.38, z: -2.16, smoke: 0.8 }, track: 0.7, wiper: { pivots: [0.52, 0.02], low: 0.0, length: 0.42 }, dust: 0.75,
 };
 export const GARAGE = { hatchback: HATCHBACK, paykan: PAYKAN, patrol: PATROL };
 

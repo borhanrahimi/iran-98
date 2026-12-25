@@ -2,19 +2,24 @@ import * as T from "three";
 import type { City } from "./city";
 import type { Block } from "./city";
 import { createCollider, createCrowd } from "./collision";
-import { cutDoor } from "./door";
+import { cutDoor, joinDoors } from "./door";
+import { createGrime } from "./grime";
+import { createWipers } from "./wipers";
 import { carBlocks, type CarSpec } from "./garage";
 import { DETAIL_LAYER } from "./environment/kit";
 import { lightPool } from "./environment/night";
 import type { Movement } from "./input";
 
 const { clamp, damp } = T.MathUtils;
-const REVERSE_SPEED = 4.5, HANDBRAKE = 12, COASTING = 1.1;
+const REVERSE_SPEED = 4.5, HANDBRAKE = 7.5, COASTING = 1.1;
+/** Share of the grip left at the back while the handbrake locks the rear wheels. */
+const LOCKED = 0.42;
 /** How far the door swings, in radians. */
 const DOOR = 1.12;
 
 /**
- * Drivable car on level ground. A kinematic bicycle model follows the rear axle, in meters and seconds.
+ * Drivable car on level ground, in meters and seconds. The rear axle follows the front wheels as long as the tyres hold.
+ * They stand a limited sideways pull: past it the car runs wide, and with the handbrake on its tail comes round.
  * The model faces +Z, so heading `turn` points along (sin, cos).
  */
 export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
@@ -26,7 +31,14 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
   scene.attach(root);
   const parked = { x: root.position.x, z: root.position.z, turn: new T.Euler().setFromQuaternion(root.quaternion, "YXZ").y };
   root.rotation.set(0, parked.turn, 0, "YXZ");
-  const door = cutDoor(root, spec);
+  const grime = createGrime(root, spec.axles, spec.dust), wipers = createWipers(root, spec);
+  const pipe = new T.Mesh(new T.CylinderGeometry(0.026, 0.026, 0.22, 8, 1, true).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0x5c5a58, metalness: 0.5, roughness: 0.6, side: T.DoubleSide }));
+  pipe.position.set(spec.exhaust.x, spec.exhaust.y, spec.exhaust.z + 0.08);
+  root.add(pipe);
+  /** Driver's door first, then the other front door and the two behind. `open` eases towards `wanted`. */
+  const doors = ([[1, false], [-1, false], [1, true], [-1, true]] as const).map(([side, rear]) => ({
+    leaf: cutDoor(root, spec, { side, rear }), side, z: rear ? (spec.door.back + spec.rear) / 2 : (spec.door.front + spec.door.back) / 2, open: 0, wanted: 0,
+  }));
   const position = root.position, height = position.y;
 
   const solids = createCollider(city.blocks, PROBE_RADIUS);
@@ -37,6 +49,7 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
   const walker = createCollider(city.blocks);
   const wheels = ["FL", "FR", "RL", "RR"].flatMap((name) => root.getObjectByName("Wheel" + name) ?? []);
   for (const wheel of wheels) wheel.rotation.order = "YXZ";
+  const hubs = wheels.map((wheel) => wheel.position.y);
   const lamps: T.MeshStandardMaterial[] = [];
   root.traverse((node) => {
     if (node instanceof T.Mesh && node.material.name === "Tail" && !lamps.includes(node.material)) lamps.push(node.material);
@@ -53,23 +66,42 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
   root.add(beam);
 
   const forward = new T.Vector3(), probe = new T.Vector3(), before = new T.Vector3(), slip = new T.Vector3(), seat = new T.Vector3();
-  let speed = 0, steer = 0, spin = 0, turn = parked.turn;
+  /** `slide` is the speed of the rear axle to the car's left, and `swerve` how fast the car turns, radians per second. */
+  const separate = joinDoors(root, doors.map(({ leaf }) => leaf));
+  let throttled = 0, busy = false;
+  let speed = 0, slide = 0, swerve = 0, steer = 0, spin = 0, rear = 0, skid = 0, turn = parked.turn;
   /** Body roll and pitch on the springs, and how far the door is open, 0 to 1. */
   let roll = 0, dive = 0, ajar = 0;
+  let rolling = 0, diving = 0;
 
   function pose() {
     position.y = height;
     root!.rotation.set(dive, turn, roll);
-    door.rotation.y = -ajar * DOOR;
-    for (const wheel of wheels) wheel.rotation.set(spin, wheel.name.includes("F") ? steer : 0, 0);
+    separate(ajar > 0 || doors.some(({ open, wanted }) => open || wanted));
+    for (const [i, { leaf, side, open }] of doors.entries()) leaf.rotation.y = -side * DOOR * (i ? open : Math.max(open, ajar));
+    for (const [i, wheel] of wheels.entries()) {
+      const front = wheel.name.includes("F");
+      wheel.rotation.set(front ? spin : rear, front ? steer : 0, 0);
+      // The body moves on its springs; the wheels stay on the road
+      wheel.position.y = hubs[i] - wheel.position.x * roll + wheel.position.z * dive;
+    }
   }
 
   function reset() {
     position.set(parked.x, height, parked.z);
     turn = parked.turn;
-    speed = steer = spin = roll = dive = ajar = 0;
+    speed = slide = swerve = steer = spin = rear = skid = roll = dive = rolling = diving = ajar = 0;
     for (const lamp of lamps) lamp.emissive.setScalar(0);
+    for (const door of doors) door.open = door.wanted = 0;
+    wipers.stop();
+    grime.reset();
     pose();
+    settled();
+  }
+  /** The dust keeps its place on the car. */
+  function settled(meters = 0) {
+    root!.updateMatrixWorld();
+    grime.update(meters);
   }
 
   /** Moves the body out of anything it touches and takes away the speed that drove it in. */
@@ -91,7 +123,13 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
       probe.divideScalar(push);
       // Head-on contact stops the car; a glancing one only scrubs speed and turns the nose along the wall
       const along = probe.dot(forward);
-      if (along * speed < 0) speed *= 1 - Math.min(1, along * along * 1.6);
+      if (along * speed < 0) {
+        const lost = speed * Math.min(1, along * along * 1.6);
+        speed -= lost;
+        // The nose dips with the blow
+        diving += clamp(lost * 0.06, -0.5, 0.5);
+      }
+      slide *= 0.6;
       const side = probe.x * forward.z - probe.z * forward.x;
       turn += clamp((side * push * offset) / 1.2, -0.05, 0.05);
     }
@@ -109,15 +147,32 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
     else speed -= Math.sign(speed) * Math.min(moving, (COASTING + moving * 0.06) * dt);
 
     // Advance the rear axle, then place the centre ahead of it
-    const travel = speed * dt, yaw = (travel * Math.tan(steer)) / WHEELBASE;
+    const hold = spec.grip * (braking ? LOCKED : 1), going = Math.hypot(speed, slide), wanted = (speed * Math.tan(steer)) / WHEELBASE;
+    // Front tyres past their grip push wide; a car that slides also turns towards the way it is moving
+    const most = (spec.grip * 1.15) / Math.max(going, 1), drift = going > 1 ? Math.atan2(slide, Math.abs(speed)) : 0;
+    swerve = damp(swerve, clamp(wanted, -most, most) * (braking && going > 3 ? 2.3 : 1) + drift * (braking ? 0.3 : 2.6) * Math.sign(speed), 16, dt);
+    // Slow cars simply roll where the wheels point
+    const loose = clamp((going - 2) / 3, 0, 1);
+    swerve = wanted + (swerve - wanted) * loose;
+    const travel = speed * dt, yaw = swerve * dt;
+    // Turning leaves the car moving sideways a little; the tyres take that away as fast as they can
+    const vx = speed * Math.cos(yaw) + slide * Math.sin(yaw), side = slide * Math.cos(yaw) - speed * Math.sin(yaw);
+    if (loose) speed = vx;
+    const pull = clamp(side, -hold * dt, hold * dt);
+    slide = side - pull;
+    const over = clamp((Math.abs(slide) - 0.25) / 2.2, 0, 1), locked = braking && going > 1.5 ? 0.35 + 0.4 * clamp(going / 12, 0, 1) : 0;
+    skid = Math.max(over, locked);
     position.x += Math.sin(turn) * REAR_AXLE;
     position.z += Math.cos(turn) * REAR_AXLE;
     position.x += Math.sin(turn + yaw / 2) * travel;
     position.z += Math.cos(turn + yaw / 2) * travel;
+    position.x += Math.cos(turn + yaw / 2) * slide * dt;
+    position.z -= Math.sin(turn + yaw / 2) * slide * dt;
     turn += yaw;
     position.x -= Math.sin(turn) * REAR_AXLE;
     position.z -= Math.cos(turn) * REAR_AXLE;
     spin = (spin + travel / WHEEL_RADIUS) % (Math.PI * 2);
+    if (!braking) rear = (rear + travel / WHEEL_RADIUS) % (Math.PI * 2);
     collide();
     return slowing;
   }
@@ -126,32 +181,47 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
     // Short steps keep fast driving on slow frames from passing through walls
     const steps = Math.max(1, Math.ceil(dt / 0.02));
     const before = speed;
+    throttled = damp(throttled, input.dz && -input.dz * speed >= 0 && !input.braking ? 1 : 0, 9, dt);
     let slowing = false;
     for (let i = 0; i < steps; i++) slowing = step(dt / steps, input) || slowing;
     for (const lamp of lamps) lamp.emissive.setRGB(slowing ? 0.45 : 0, 0, 0);
     // The body leans out of corners, squats under power and dips under braking
     if (dt) {
-      const surge = clamp((speed - before) / dt, -12, 8), corner = (speed * speed * Math.tan(steer)) / WHEELBASE;
-      roll = damp(roll, clamp(corner * spec.lean, -0.05, 0.05), 6, dt);
-      dive = damp(dive, clamp(-surge * spec.lean * 0.6, -0.022, 0.03), 7, dt);
+      const surge = clamp((speed - before) / dt, -12, 8), corner = clamp(speed * swerve, -spec.grip, spec.grip);
+      settle(dt, clamp(corner * spec.lean, -0.055, 0.055), clamp(-surge * spec.lean * 0.6, -0.026, 0.034));
     }
     pose();
+    settled(Math.hypot(speed, slide) * dt);
+  }
+
+  /** Lets the body swing on its springs towards a lean and a pitch, past them and back. */
+  function settle(dt: number, lean: number, pitch: number) {
+    const w = spec.springs.rate * Math.PI * 2, drag = 2 * spec.springs.damping * w, n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      rolling += ((lean - roll) * w * w - rolling * drag) * h;
+      diving += ((pitch - dive) * w * w - diving * drag) * h;
+      roll += rolling * h;
+      dive += diving * h;
+    }
+    dive = clamp(dive, -0.05, 0.05);
+    roll = clamp(roll, -0.08, 0.08);
   }
 
   /** Puts the car on the ground elsewhere, at rest. */
   function place(x: number, z: number, heading: number) {
     position.set(x, height, z);
     turn = heading;
-    speed = steer = roll = dive = 0;
+    speed = slide = swerve = steer = skid = roll = dive = rolling = diving = 0;
     pose();
+    settled();
   }
 
   /** Someone getting in or out: opens the door by `open`, and the springs give under their `weight` on the left. */
   function board(dt: number, open: number, weight: number) {
     ajar = open;
-    roll = damp(roll, -0.022 * weight, 8, dt);
-    dive = damp(dive, 0, 6, dt);
+    settle(dt, -0.022 * weight, 0);
     pose();
+    settled();
   }
 
   /** World position of a point on the car. */
@@ -170,9 +240,10 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
 
   /** Brings the car to rest without input, for example after the driver leaves. */
   function park() {
-    speed = steer = roll = dive = ajar = 0;
+    speed = slide = throttled = swerve = steer = skid = roll = dive = rolling = diving = ajar = 0;
     for (const lamp of lamps) lamp.emissive.setScalar(0);
     pose();
+    settled();
   }
 
   /** First free spot beside the driver's door, the passenger's door, then behind the car. */
@@ -186,8 +257,52 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
     spec, root, position, reset, update, place, park, exit, board, point, free,
     avoid(blocks: Block[]) { traffic = createCollider(blocks, PROBE_RADIUS); },
     share(people: { position: T.Vector3 }[]) { crowd = createCrowd(people, PROBE_RADIUS + 0.35); },
+    wipers, grime,
+    /** The door within reach of someone on foot, or -1. */
+    doorNear(pos: T.Vector3) {
+      let best = -1, gap = 1.15;
+      doors.forEach(({ side, z }, i) => {
+        const far = point(side * (body.width / 2 + 0.35), z, seat).setY(pos.y).distanceTo(pos);
+        if (far < gap) [best, gap] = [i, far];
+      });
+      return best;
+    },
+    /** Opens or closes a door by hand. Returns true if it is closing. */
+    swing(i: number) {
+      const door = doors[i];
+      door.wanted = 1 - door.wanted;
+      return !door.wanted;
+    },
+    isOpen: (i: number) => doors[i].wanted > 0,
+    /** Closes every door. True if any was open. */
+    shut() {
+      const any = doors.some((door) => door.wanted);
+      for (const door of doors) door.wanted = 0;
+      return any;
+    },
+    /** Doors and wipers move whether or not anyone drives. */
+    tend(dt: number) {
+      busy = wipers.moving;
+      wipers.update(dt);
+      let moved = false;
+      for (const door of doors) {
+        if (door.open === door.wanted) continue;
+        moved = busy = true;
+        door.open = door.wanted ? damp(door.open, 1.02, 6, dt) : Math.max(0, door.open - dt * (1.2 + 2.6 * (1 - door.open)));
+        if (Math.abs(door.open - door.wanted) < 0.012 || door.open > 1) door.open = door.wanted;
+      }
+      if (moved) pose();
+    },
+    /** True while a part of it moves, so its shadow is redrawn. */
+    get busy() { return busy; },
+    /** How far the accelerator is down, 0 to 1. */
+    get throttle() { return throttled; },
     get heading() { return turn; },
     get speed() { return speed; },
+    /** How much the tyres are sliding, 0 to 1. */
+    get skid() { return skid; },
+    /** Speed to the car's left while it slides, m/s. */
+    get slide() { return slide; },
     /** Angle of the front wheels, positive to the left. */
     get steer() { return steer; },
     /** `on` while someone is driving; the lamps only show in the dark. */

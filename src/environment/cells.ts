@@ -26,6 +26,7 @@ export function splitIntoCells(root: T.Object3D) {
     if (pieces.length < 2) continue;
     for (const piece of pieces) {
       piece.name = mesh.name;
+      piece.userData = { ...mesh.userData };
       piece.position.copy(mesh.position);
       piece.quaternion.copy(mesh.quaternion);
       piece.scale.copy(mesh.scale);
@@ -41,6 +42,24 @@ export function splitIntoCells(root: T.Object3D) {
     if (mesh instanceof T.InstancedMesh) mesh.dispose();
     else mesh.geometry.dispose();
   }
+}
+
+/**
+ * Hides small things too far away to make out. `userData.near` gives the distance in meters.
+ * Only for things that cast no shadow, because still shadows are kept between frames.
+ */
+export function hideDistant(root: T.Object3D) {
+  const found: { mesh: T.Mesh; middle: T.Vector3; reach: number }[] = [];
+  root.updateMatrixWorld(true);
+  root.traverse((node) => {
+    const mesh = node as T.Mesh;
+    if (!mesh.isMesh || !node.userData.near) return;
+    if (mesh instanceof T.InstancedMesh) mesh.computeBoundingSphere();
+    else mesh.geometry.computeBoundingSphere();
+    const { center, radius } = (mesh instanceof T.InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere)!;
+    found.push({ mesh, middle: center.clone().applyMatrix4(mesh.matrixWorld), reach: radius + node.userData.near });
+  });
+  return (eye: T.Vector3) => { for (const { mesh, middle, reach } of found) mesh.visible = middle.distanceToSquared(eye) < reach * reach; };
 }
 
 const cellOf = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;

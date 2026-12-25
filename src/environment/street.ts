@@ -1,5 +1,6 @@
 import * as T from "three";
 import { block } from "./architecture";
+import { isGolden } from "./clutter";
 import { Row } from "./houses";
 import { at, instances, merge, random, solid, tint, worldUV, type Place } from "./kit";
 import { plantStreetTrees } from "./lowpoly";
@@ -102,24 +103,22 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials, isJunction: 
   solid(street, tint(merge(dashes), 0xf4f1ea), m.painted, false);
 
   // Houses: shops and flats line the far side; a second row closes the view behind the spawn point
-  const trees: Place[] = [], boards = shopBoards();
+  const trees: Place[] = [], turned: Place[] = [], boards = shopBoards();
   const row = (x: number, turn: number, start: number, end: number, seed: number, shops: (i: number) => boolean) => {
     const houses = new Row(), widths = [12.4, 9.6, 14.2, 11, 13], floors = [4, 3, 4, 5, 3, 4, 3];
     for (let z = start, i = 0; z > end + 6; i++) {
-      const width = Math.min(widths[(i + seed) % 5], z - end);
-      houses.add({ width: width - 0.15, depth: 10, floors: floors[(i + seed) % 7], style: i + seed, shop: shops(i) ? (i + seed) * 4 : undefined }, x - Math.sign(turn) * [0, 0.35, 0.15][i % 3], z - width / 2, turn);
+      const width = Math.min(widths[(i + seed) % 5], z - end), old = shops(i) && i % 4 === 3;
+      houses.add({ width: width - 0.15, depth: 10, floors: old ? 2 : floors[(i + seed) % 7], style: i + seed, old, shop: shops(i) ? (i + seed) * 4 : undefined }, x - Math.sign(turn) * [0, 0.35, 0.15][i % 3], z - width / 2, turn);
       z -= width;
     }
-    if (houses.brick.length) solid(street, worldUV(merge(houses.brick), 2), m.brick);
-    if (houses.stone.length) solid(street, worldUV(merge(houses.stone), 3), m.facade);
-    solid(street, merge(houses.detail), m.homes);
-    if (houses.boards.length) solid(street, merge(houses.boards), boards, false);
+    houses.build(street, m, boards);
   };
   row(west, Math.PI / 2, 40, -90, 0, (i) => i % 3 !== 1);
   row(13, -Math.PI / 2, 46, 20, 3, () => false);
 
-  for (const [x, z] of streetTrees) trees.push({ x, z, turn: rnd() * 6, scale: x < STREET.westKerb ? 1.05 + rnd() * 0.3 : 0.72 + rnd() * 0.2 });
+  streetTrees.forEach(([x, z], i) => (isGolden(i) ? turned : trees).push({ x, z, turn: rnd() * 6, scale: x < STREET.westKerb ? 1.05 + rnd() * 0.3 : 0.72 + rnd() * 0.2 }));
   plantStreetTrees(street, m.leafy, m.painted, trees);
+  plantStreetTrees(street, m.leafy, m.painted, turned, true);
 }
 
 /** Pierced screen cut with eight-pointed stars, centred on x and standing on y = 0. */

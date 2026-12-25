@@ -218,6 +218,10 @@ def swept_hair(hair, tones):
               (x+.04,1.793-.025*abs(i-2),.062,.032),(x+.066,1.805-.026*abs(i-2),.007,.005)],hair,head)
 
 
+def bald(hair):
+    loft([(1.551,.074,.037,0,-.074),(1.59,.1,.07,0,-.056),(1.647,.119,.1,0,-.036),(1.668,.117,.1,0,-.034)],hair,head,12,tone=.12)
+
+
 def short_hair(hair, capped):
     loft([(1.551,.074,.037,0,-.074),(1.59,.097,.067,0,-.058),(1.647,.117,.099,0,-.041),
           (1.69,.126,.128,0,-.008),(1.744,.119,.126,0,-.008),(1.785,.078,.09,0,-.01),(1.798,.03,.04,0,-.014)],hair,head,11,tone=.14)
@@ -241,6 +245,42 @@ def scarf(paint, hair):
     tube([(.02,1.47,.108,.024),(.055,1.41,.136,.03),(.07,1.32,.15,.028),(.076,1.245,.15,.012)],shade(paint,.93),chest,6)
 
 
+def chador(paint):
+    """Open cloak from the crown to the ankles. Below the waist each half follows its own leg part of the way."""
+    def cloak(y, x=0):
+        if y > 1.44:
+            up = min(1,(y-1.44)/.1)
+            return {chest: 1-up, head: up}
+        leg = .72*min(1,max(0,(.93-y)/.3))
+        left = min(1,max(0,.5+x/.2))
+        return {chest: 1-leg, "ThighL": leg*left, "ThighR": leg*(1-left)}
+    loft([(.1,.285,.265,0,.01),(.3,.28,.25,0,.01),(.55,.282,.238,0,.01),(.8,.29,.228,0,.012),(1.0,.3,.232,0,.022),
+          (1.16,.302,.225,0,.024),(1.3,.27,.175,0,.01),(1.39,.21,.145,0,0),(1.45,.138,.122,0,.004)],paint,cloak,15,.94,tone=.16)
+    # The hood in its own coordinates: `rings` enlarges whatever hangs on the head bone only
+    loft([(1.488,.104,.108,0,-.01),(1.515,.117,.117,0,-.022),(1.57,.136,.126,0,-.038),(1.65,.145,.136,0,-.04),
+          (1.715,.14,.146,0,-.026),(1.768,.108,.128,0,-.02),(1.804,.056,.07,0,-.022),(1.81,.01,.012,0,-.024)],paint,head,13,.95,tone=.13)
+    # Folds falling from the hand that holds it closed
+    for x,low in ((-.05,.2),(.02,.14),(.085,.24)):
+        tube([(x*.4,1.16,.24,.01),(x*.8,.95,.25,.018),(x,.6,.245,.02),(x*1.2,low,.262,.012)],shade(paint,1.12),cloak,5)
+
+
+def hood(paint):
+    loft([(1.36,.1,.04,0,-.1),(1.4,.13,.062,0,-.1),(1.455,.128,.07,0,-.088),(1.5,.096,.05,0,-.08)],paint,chest,10,.8,tone=.12)
+    loft([(1.44,.112,.096,0,-.004),(1.476,.1,.088,0,0),(1.5,.084,.076,0,-.004)],shade(paint,.9),chest,12)
+    for s in (-1,1):
+        tube([(s*.03,1.46,.092,.004),(s*.034,1.4,.112,.004),(s*.03,1.32,.135,.005)],"efe9dc",chest,5)
+    loft([(.93,.12,.02,0,.15),(.95,.13,.024,0,.15),(1.06,.1,.02,0,.142)],shade(paint,.9),chest,8,.6)
+
+
+def girth(amount):
+    """A bigger belly and rounder sides, or slimmer ones for negative amounts. Arms and head keep their size."""
+    for i, (x,back,y) in enumerate(vertices):
+        if any(name.startswith(("Arm","Forearm","Head","Shin","Foot")) for name,w in weights[i].items() if w > .5):
+            continue
+        swell = amount*2.718**(-((y-1.03)/.19)**2)
+        vertices[i] = (x*(1+.17*swell), back*(1+(.5 if back < 0 else .16)*swell), y)
+
+
 def shoulder_bag(paint):
     loft([(.82,.038,.115,.292,0),(.835,.046,.128,.292,0),(.98,.042,.118,.288,0),(1.0,.03,.1,.286,0)],paint,chest,10,.55)
     loft([(.92,.05,.12,.291,0),(.99,.045,.116,.288,0)],shade(paint,.86),chest,10,.55)
@@ -256,7 +296,7 @@ def backpack(paint):
 
 
 def limbs(look, tone):
-    top, denim, skin = look["top"], look["bottom"], look["skin"]
+    top, denim, skin = look.get("sleeve",look["top"]), look["bottom"], look["skin"]
     long, cuff = look.get("long"), look.get("cuff",shade(top,.74 if not look.get("long") else .88))
     hem, pocket, stitch = look.get("hem",shade(denim,.84)), look.get("pocket",shade(denim,.93)), look.get("stitch",shade(denim,1.4))
     shoe = look.get("shoes","fcf7ee")
@@ -283,11 +323,13 @@ def limbs(look, tone):
                   (1.16,.056,.055,s*.23,0)],skin,mix(hand,upper,1.038,1.118),10)
         loft([(.764,.025,.045,s*.232,.01),(.809,.034,.052,s*.234,.009),
               (.866,.033,.04,s*.232,.004)],skin,hand,10,.8)
-        for i, length in enumerate([.057,.07,.076,.067]):
-            z = -.024+i*.023
-            tube([(s*.233,.785,z,.013),(s*.235,.752,z,.012),
-                  (s*.218,.787-length,z+.003,.011),(s*.202,.788-length,z+.005,.008)],skin,hand,6,True)
-        tube([(s*.222,.826,.036,.019),(s*.209,.8,.063,.016),(s*.209,.77,.072,.01)],skin,hand)
+        # Four separate fingers, the little one curled most, and a thumb with its own ball
+        for i, (length,curl) in enumerate([(.056,.036),(.071,.029),(.077,.024),(.069,.018)]):
+            z, fan = -.031+i*.0245, (i-1.5)*.0035
+            tube([(s*.234,.79,z*.92,.0125),(s*.236,.765,z,.0118),
+                  (s*(.232-curl*.25),.788-length*.72,z+fan,.0102),(s*(.231-curl),.782-length,z+fan*1.4,.0088),
+                  (s*(.229-curl*1.45),.779-length*1.04,z+fan*1.5,.0045)],skin,hand,6,True)
+        tube([(s*.224,.838,.026,.017),(s*.216,.812,.05,.0175),(s*.209,.786,.066,.0135),(s*.205,.762,.074,.0112),(s*.203,.75,.077,.005)],skin,hand,7,True)
 
         thigh, shin, foot = "Thigh"+side, "Shin"+side, "Foot"+side
         knee, hip = mix(shin,thigh,.405,.537), mix(thigh,chest,.705,.89)
@@ -340,6 +382,8 @@ def author(person, look):
         tee_shirt(look["top"], look.get("band",shade(look["top"],.74)), look.get("collar",shade(look["top"],.63)), tone)
     elif look["cut"] == "shirt":
         shirt(look, tone)
+    elif look["cut"] == "chador":
+        chador(look["top"])
     else:
         coat(look, tone)
     features(look)
@@ -348,8 +392,14 @@ def author(person, look):
         swept_hair(look["hair"], look.get("tones",[shade(look["hair"],k) for k in (1.1,.95,1.25)]))
     elif style == "scarf":
         scarf(look["scarf"], look["hair"])
+    elif style == "bald":
+        bald(look["hair"])
     else:
         short_hair(look["hair"], "cap" in look)
+    if look.get("tie"):
+        loft([(1.03,.022,.007,0,.17),(1.06,.03,.008,0,.17),(1.3,.018,.008,0,.147),(1.43,.014,.008,0,.105),(1.452,.02,.01,0,.1)],look["tie"],chest,6,.6)
+    if "hood" in look:
+        hood(look["hood"])
     if "cap" in look:
         flat_cap(look["cap"])
     if "bag" in look:
@@ -357,6 +407,8 @@ def author(person, look):
     if "pack" in look:
         backpack(look["pack"])
     limbs(look, tone)
+    if "girth" in look:
+        girth(look["girth"])
 
     mesh = bpy.data.meshes.new(look.get("mesh","Shiraz "+person))
     mesh.from_pydata(vertices, [], [f for f,_ in faces])
@@ -409,6 +461,16 @@ LOOKS = {
     "merchant": dict(cut="shirt", style="short", skin="c98d5f", hair="8d8986", brow="6f6a66", top="e9e2d3", bottom="3f3a3a", vest="7a4028",
                      long=True, beard=True, moustache=True, cap="3a3230", shoes="33241c"),
     "reza": dict(cut="shirt", style="short", skin="c98753", hair="1f1918", top="8f3d38", bottom="55698a", jeans=True, beard=True),
+    # Neighbours of every age and build
+    "baba": dict(cut="tee", style="bald", skin="cf8f5e", hair="4a4340", top="55808f", band="3d6271", collar="f0e8d8", bottom="5a5148", moustache=True, shoes="3a2a20", girth=1.0),
+    "suit": dict(cut="shirt", style="short", skin="d3966a", hair="77716d", brow="4a4542", top="f1eee6", vest="3b4458", sleeve="3b4458", tie="8a2f3b", bottom="363e50",
+                 long=True, glasses=True, cuff="f1eee6", shoes="241c19", girth=.35),
+    "hoodie": dict(cut="tee", style="swept", skin="d49160", hair="1d1716", top="3f7d5a", hood="3f7d5a", bottom="34373f", long=True, beard=True, tone=.2, shoes="e9e4da"),
+    "chador": dict(cut="chador", style="scarf", skin="dba077", hair="2a201e", top="1c1b22", bottom="1c1b22", scarf="4a4450", long=True, shoes="1c1a1c"),
+    "granny": dict(cut="coat", style="scarf", skin="d6a07a", hair="b5b0aa", brow="8f8883", top="6b5a78", bottom="38343c", scarf="c9b28f", long=True, glasses=True, shoes="2a2424", girth=.75),
+    "sara": dict(cut="coat", style="scarf", skin="e6b08a", hair="5a3626", top="c69a62", bottom="2e3442", scarf="b03a3f", long=True, shoes="7a4a30", girth=-.35),
+    "kid": dict(cut="tee", style="swept", skin="dd9a68", hair="2a1d19", top="d8432f", band="f1eee6", collar="f1eee6", bottom="41618c", jeans=True, pack="2f7fb8"),
+    "girl": dict(cut="coat", style="scarf", skin="e4aa7e", hair="33221d", top="3f5a86", bottom="2f3c58", scarf="e8e6e2", long=True, pack="d0688f", shoes="f0ebe0", girth=-.2),
 }
 # Name people after `--` to rebuild only those: blender ... --python scripts/author-player.py -- guide elder
 chosen = argv[argv.index("--")+1:] if "--" in argv else list(LOOKS)

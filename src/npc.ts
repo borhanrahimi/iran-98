@@ -1,7 +1,10 @@
-import { type MeshStandardMaterial, MathUtils, type Object3D, OctahedronGeometry, Vector3 } from "three";
-import { STROLL } from "./animation";
+import { type MeshStandardMaterial, MathUtils, type Object3D, OctahedronGeometry, type SkinnedMesh, Vector3 } from "three";
+import { STROLL, type Motion } from "./animation";
 import type { Assets } from "./assets";
 import type { City, Person } from "./city";
+import type { Mood } from "./face";
+import { giveBag, givePhone } from "./props";
+import { reachFoot, reachHand, SHIN, THIGH } from "./reach";
 import { createShirazAnimation } from "./shirazModel";
 
 const { clamp, damp } = MathUtils;
@@ -10,6 +13,8 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const NOTICE = 4, TALK = 1.9;
 /** Beyond this distance limbs move on every fourth frame only. */
 const FAR = 28, GONE = 75;
+/** Hidden altogether beyond this. */
+const UNSEEN = 90;
 
 type Hands = NonNullable<Person["habit"]> | "wave" | "talk";
 /** Arm angles by pose: right shoulder, right elbow, left shoulder, left elbow, each as x, y, z. */
@@ -20,6 +25,8 @@ function arms(hands: Hands, time: number): number[] {
     case "clasp": return [0.42, 0, 0.02, -0.25, 0, 0.95, 0.42, 0, -0.02, -0.25, 0, -0.95];
     case "phone": return [-0.62, 0, -0.02, -1.45, 0, 0.42 + 0.03 * quick, 0.05, 0, 0.1, -0.2, 0, 0];
     case "wave": return [-0.35, 0, -2.0, -0.25, 0, -0.75 + 0.42 * Math.sin(time * 9), 0.05, 0, 0.13, -0.2, 0, 0];
+    // Reaches for something on the shelf, while the left arm keeps out of the way
+    case "shop": return [-0.95 + 0.09 * slow, 0, -0.04 + 0.12 * quick, -0.5 + 0.1 * quick, 0, 0.12, 0.05, 0, 0.12, -0.35, 0, 0];
     // One hand explains while the other rests, then both open up
     case "chat": return [-0.4 + 0.16 * slow, 0, -0.14, -1.15 + 0.3 * quick, 0, 0.25 * slow, 0.02, 0, 0.12, -0.35 - 0.12 * slow, 0, 0];
     case "talk": return [-0.3 + 0.12 * slow, 0, -0.16, -1.45 + 0.32 * quick, 0, 0.3 + 0.15 * slow, -0.05, 0, 0.13, -0.55 + 0.22 * slow, 0, -0.15];
@@ -27,12 +34,14 @@ function arms(hands: Hands, time: number): number[] {
 }
 
 function createPerson(assets: Assets, load: Assets["loadGLB"], who: Person, seed: number) {
-  const { at, turn: home, route, loop, habit, scale = 1, speed: pace = 1.25 } = who;
+  const { at, turn: home, route, loop, habit, scale = 1, speed: pace = 1.25, seat, cloak } = who;
   const rig = assets.person(who.look, ...at);
   const { body, head, torso } = rig, { position } = body;
   body.scale.setScalar(scale);
 
   let time = 0, frame = 0;
+  /** A seated figure lends only its right arm to a gesture. */
+  const share = (i: number) => (seat && i > 1 ? 0 : grip);
   // Attention: sideways and downward turn of the head, and a nod or wave that fades
   let gaze = 0, down = 0, nod = 0, waving = 0, noticed = false;
   // Walking
@@ -41,28 +50,66 @@ function createPerson(assets: Assets, load: Assets["loadGLB"], who: Person, seed
   const hands = new Array<number>(12).fill(0);
   let grip = 0, owedDistance = 0, owedTime = 0, owedTurn = 0, talking = false;
 
+  const mood: Mood = { talk: 0, lids: 0 };
+  /** Only the footfalls are needed from it. */
+  const motion: Motion = { airborne: false, rise: 0, surge: 0, impact: 0, tread: 0, climb: { on: false, stage: 0, up: 0, gap: 0 }, ground: () => 0 };
+  let bag: Object3D | undefined, phone: Object3D | undefined;
+  function dress(figure: SkinnedMesh) {
+    if (who.head) figure.skeleton.bones.find((bone) => bone.name === "Head")!.scale.setScalar(who.head);
+    if (who.bag !== undefined) bag = giveBag(figure, who.bag);
+    if (habit === "phone") phone = givePhone(figure);
+  }
+  const target = new Vector3(), pole = new Vector3();
+  /** Hips on the bench, shoes on the ground if the legs are long enough, hands in the lap. */
+  function sit() {
+    const hip = (seat! + 0.085) / scale;
+    torso.rotation.x += -0.07 - torso.rotation.x * 0.8;
+    torso.position.set(0, -0.9, 0).applyQuaternion(torso.quaternion);
+    torso.position.y += hip;
+    for (let i = 0; i < 2; i++) {
+      const out = i ? 1 : -1, cross = i ? 0.02 * Math.sin(seed) : 0.05 * Math.cos(seed);
+      rig.legs[i].position.set(out * 0.088, hip, 0);
+      reachFoot(rig, i, target.set(out * 0.12, Math.max(0.09, hip - SHIN - 0.01), THIGH + 0.02 - cross), out * 0.12, 0);
+      reachHand(rig, i, target.set(out * 0.085, hip + 0.115, 0.33), pole.set(out * 0.8, -0.4, -0.5));
+    }
+  }
+
   const joints = [rig.arms[0], rig.elbows[0], rig.arms[1], rig.elbows[1]];
   function pose(dt: number) {
+    if (seat) sit();
     const wanted = waving > 0 ? "wave" : talking ? "talk" : speed < 0.15 ? habit : undefined;
     // In a chat the turn to speak passes back and forth
-    const quiet = wanted === "chat" && Math.sin(time * 0.55 + (seed % 2) * Math.PI) < 0;
+    const quiet = wanted === "chat" ? Math.sin(time * 0.55 + (seed % 2) * Math.PI) < 0 : wanted === "shop" && Math.sin(time * 0.7 + seed) < 0.25;
+    const speaking = wanted === "talk" || (wanted === "chat" && !quiet);
+    mood.talk = damp(mood.talk, speaking ? 1 : 0, 9, dt);
     grip = damp(grip, wanted && !quiet ? 1 : 0, 5, dt);
     if (wanted && !quiet) {
       const goal = arms(wanted, time);
+      if (seat) goal.splice(6, 6, ...hands.slice(6));
       const blend = grip < 0.05 ? 1 : 1 - Math.exp(-7 * dt);
       for (let i = 0; i < 12; i++) hands[i] += (goal[i] - hands[i]) * blend;
     }
     joints.forEach((joint: Object3D, i) => joint.rotation.set(
-      MathUtils.lerp(joint.rotation.x, hands[i * 3], grip),
-      hands[i * 3 + 1] * grip,
-      MathUtils.lerp(i % 2 ? 0 : joint.rotation.z, hands[i * 3 + 2], grip),
+      MathUtils.lerp(joint.rotation.x, hands[i * 3], share(i)),
+      seat ? MathUtils.lerp(joint.rotation.y, hands[i * 3 + 1], share(i)) : hands[i * 3 + 1] * grip,
+      MathUtils.lerp(i % 2 && !seat ? 0 : joint.rotation.z, hands[i * 3 + 2], share(i)),
     ));
+    if (phone) phone.visible = wanted === "phone" && grip > 0.5;
+    if (cloak) for (let i = 0; i < 2; i++) reachHand(rig, i, target.set(i ? 0.05 : -0.03, i ? 1.02 : 1.17, 0.215).add(torso.position), pole.set((i ? 1 : -1) * 0.9, -0.6, -0.2), i ? 1 : 1 - grip);
+    if (bag) {
+      // The weight keeps the arm down and the bag upright
+      const arm = rig.arms[1].rotation, bend = rig.elbows[1].rotation;
+      arm.x *= 0.4;
+      bend.set(-0.1, 0, 0);
+      bag.rotation.set(-(torso.rotation.x + arm.x + bend.x) + 0.05 * Math.sin(time * 5) * Math.min(1, speed), 0, -arm.z);
+    }
+    mood.lids = damp(mood.lids, down > 0.2 ? 1 : 0, 8, dt);
     const beat = wanted === "talk" || wanted === "chat" ? 0.05 * Math.sin(time * 2.9) : 0;
     torso.rotation.y += gaze * 0.18;
     head.rotation.y += gaze * 0.82;
     head.rotation.x += down + beat + 0.26 * Math.sin(Math.min(1, nod) * Math.PI) ** 2;
   }
-  const animate = createShirazAnimation({ loadGLB: load }, rig, { model: who.model, gait: STROLL, pose });
+  const animate = createShirazAnimation({ loadGLB: load }, rig, { model: who.model, gait: STROLL, motion, pose, mood, dress });
 
   function reset() {
     position.set(at[0], 0, at[1]);
@@ -140,16 +187,18 @@ function createPerson(assets: Assets, load: Assets["loadGLB"], who: Person, seed
     if (aware || distance > NOTICE + 1) noticed = aware;
     // Otherwise look around now and then, or down at the phone
     const idle = Math.sin(time * 0.31 + seed) * Math.sin(time * 0.83 + seed * 2);
-    const reading = habit === "phone" && speed < 0.15 && idle < 0.35 && !aware;
+    const reading = (habit === "phone" ? idle < 0.35 : habit === "shop" && idle < 0.5) && speed < 0.15 && !aware;
     const goal = aware ? clamp(side, -1.15, 1.15) : reading ? 0 : idle * (speed > 0.15 ? 0.45 : 0.8);
     gaze = damp(gaze, goal, aware ? 6 : 2.2, dt);
     down = damp(down, reading ? 0.42 : 0, 5, dt);
     // Turn to face whoever is talking, then back again
-    if (!route || inTalk) {
+    if ((!route || inTalk) && !seat) {
       const turn = wrap((inTalk ? bearing : home) - body.rotation.y);
       body.rotation.y += clamp(turn * 4, -2.6, 2.6) * dt;
     }
 
+    motion.tread = 0;
+    body.visible = distance < UNSEEN;
     owedDistance += travel;
     owedTime += dt;
     owedTurn += body.rotation.y - before;
@@ -163,6 +212,8 @@ function createPerson(assets: Assets, load: Assets["loadGLB"], who: Person, seed
     position, greeting: who.greeting, translation: who.translation, reset, update,
     id: who.id,
     near(pos: Vector3, reach = TALK) { return pos.distanceToSquared(position) < reach * reach; },
+    /** How firmly a shoe came down this frame, or 0. */
+    get tread() { return motion.tread; },
     greet() { nod = 0.01; },
     wave() { waving = 2.2; },
   };
@@ -188,6 +239,7 @@ export function createPeople(assets: Assets, city: City) {
   const others = people.map((who, i) => createPerson(assets, load, who, i + 1)), crowd = [guide, ...others];
 
   const marker = assets.mesh(new OctahedronGeometry(0.42), 0xffc400, spot.x, 2.5, spot.z);
+  marker.userData.moving = true;
   (marker.material as MeshStandardMaterial).emissive.set(0xb37a00);
   /** Last person who waved the player over. */
   let beckoned: string | undefined;

@@ -44,6 +44,7 @@ export function createAssets(scene: T.Scene) {
   function person(look: Look, x: number, z: number) {
     const rig = createCharacter(look);
     rig.body.position.set(x, 0, z);
+    rig.body.userData.moving = true;
     const contact = new T.Mesh(contactPlane, shade);
     contact.scale.set(0.94, 1, 0.69);
     contact.layers.set(DETAIL_LAYER);

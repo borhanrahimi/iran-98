@@ -2,6 +2,7 @@ import * as T from "three";
 import type { Block, City } from "../city";
 import { carBlocks, GARAGE } from "../garage";
 import { block } from "./architecture";
+import { buildClutter, planClutter } from "./clutter";
 import { at, instances, merge, random, solid, tint, worldUV, type Place } from "./kit";
 import { Row as Houses } from "./houses";
 import { shopBoards } from "./signs";
@@ -51,10 +52,19 @@ const treeLine = (from: XZ, to: XZ): XZ[] => {
   return Array.from({ length: n + 1 }, (_, i): XZ => [from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n])
     .filter(([x, z]) => !nearCrossing(x, z, 2.4));
 };
-const trees: XZ[] = [
-  ...treeLine([20.2, 9], [20.2, -29]), ...treeLine([20.2, -44], [20.2, -62]), ...treeLine([27.4, 17], [27.4, -70]),
-  ...treeLine([rows[0].from[0] + 2, -40.1], [16, -40.1]), ...treeLine([rows[1].from[0] + 2, -66.4], [16, -66.4]),
-  ...treeLine([rows[2].from[0] + 3, -73.6], [24, -73.6]),
+const X: XZ = [1, 0], Z: XZ = [0, -1];
+const treeRows: { trees: XZ[]; road: XZ; side: XZ; golden: (i: number) => boolean }[] = [
+  { trees: treeLine([20.2, 9], [20.2, -29]), road: Z, side: [1, 0], golden: (i) => i === 2 }, { trees: treeLine([20.2, -44], [20.2, -62]), road: Z, side: [1, 0], golden: () => false },
+  { trees: treeLine([27.4, 17], [27.4, -70]), road: Z, side: [-1, 0], golden: (i) => i % 3 === 1 },
+  { trees: treeLine([rows[0].from[0] + 2, -40.1], [16, -40.1]), road: X, side: [0, 1], golden: (i) => i % 2 === 0 }, { trees: treeLine([rows[1].from[0] + 2, -66.4], [16, -66.4]), road: X, side: [0, -1], golden: (i) => i === 1 },
+  { trees: treeLine([rows[2].from[0] + 3, -73.6], [24, -73.6]), road: X, side: [0, 1], golden: (i) => i % 3 === 0 },
+];
+const trees = treeRows.flatMap((row) => row.trees);
+/** Lamps of the side streets, in world coordinates. Those on the main street belong to `boulevard.ts`. */
+export const LAMPS = [
+  ...[[20.3, 4.6], [20.3, -14], [20.3, -57.6]].map(([x, z]) => ({ x, z, turn: 0 })),
+  ...[[27.4, -4.4], [27.4, -30.6], [27.4, -47.9]].map(([x, z]) => ({ x, z, turn: Math.PI })),
+  { x: 8.2, z: -40.3, turn: -Math.PI / 2 }, { x: 6.4, z: -66.2, turn: Math.PI / 2 },
 ];
 
 /** Taxi yellow. Parked cars of this colour are Paykans. */
@@ -65,7 +75,16 @@ export const districtCars: (Place & { turn: number })[] = [
   { x: 2, z: -38.45, turn: -Math.PI / 2, color: 0xdfe1e2 }, { x: -12, z: -71.95, turn: -Math.PI / 2, color: 0x8a3430 },
 ].map((p) => ({ ...p, y: 0.01 }));
 
+const setting = {
+  rows: treeRows, lamps: LAMPS.map(({ x, z }): XZ => [x, z]), cars: districtCars.map(({ x, z }): XZ => [x, z]),
+  corners: [
+    { at: [kerbX(-39.8) + 1.0, -39.8] as XZ, ways: [{ persian: "ارگ کریم‌خان", english: "Arg of Karim Khan", arrow: "ahead" as const }, { persian: "خیابان حافظ", english: "Hafez Street", arrow: "right" as const }] },
+    { at: [kerbX(14.1) + 0.8, 14.1] as XZ, ways: [{ persian: "حافظیه", english: "Hafezieh", arrow: "ahead" as const }, { persian: "ارگ کریم‌خان", english: "Arg of Karim Khan", arrow: "ahead" as const }] },
+  ],
+};
+
 export const districtBlocks: Block[] = [
+  ...planClutter(setting).blocks,
   ...rows.map(({ from, to, turn }) => {
     const { x, z, width } = strip(from, to, 1), back = HOUSE_DEPTH / 2 - 0.1;
     return { x: x - Math.sin(turn) * back, z: z - Math.cos(turn) * back, width, depth: HOUSE_DEPTH + 0.2, turn };
@@ -160,8 +179,8 @@ export function buildDistrict(parent: T.Object3D, m: StreetMaterials) {
       const width = (part / sum) * length, t = (done + width / 2) / length, back = [0, 0.5, 0.15, 0.7][(i + r) % 4], style = i + r * 5 + 2;
       const x = from[0] + (to[0] - from[0]) * t - Math.sin(turn) * back, z = from[1] + (to[1] - from[1]) * t - Math.cos(turn) * back;
       // The row north of the garden is the shopping street; elsewhere there is a shop now and then
-      const shop = r === 0 ? i < 3 : i % 4 === 1;
-      houses.add({ width: width - 0.12, depth: HOUSE_DEPTH - back, floors: [3, 4, 3, 2, 4][(i + r * 2) % 5], style, shop: shop ? 1 + i * 3 + r * 5 : undefined }, x, z, turn);
+      const shop = r === 0 ? i < 3 : i % 4 === 1, old = r === 0 && i === 0 || r === 2 && i === 1;
+      houses.add({ width: width - 0.12, depth: HOUSE_DEPTH - back, floors: old ? 2 : [3, 4, 3, 2, 4][(i + r * 2) % 5], style, old, shop: shop ? 1 + i * 3 + r * 5 : undefined }, x, z, turn);
       if (!shop && back > 0.4) {
         pots.push(at(block(1.5, 0.45, 0.5, -style % 2 ? width * 0.05 : -width * 0.05, 0, 0.3), x, 0, z, turn));
         for (const e of [-0.4, 0.4]) {
@@ -171,10 +190,7 @@ export function buildDistrict(parent: T.Object3D, m: StreetMaterials) {
       }
       done += width;
     });
-    if (houses.brick.length) solid(parent, worldUV(merge(houses.brick), 2), m.brick);
-    if (houses.stone.length) solid(parent, worldUV(merge(houses.stone), 3), m.facade);
-    solid(parent, merge(houses.detail), m.homes);
-    if (houses.boards.length) solid(parent, merge(houses.boards), boards, false);
+    houses.build(parent, m, boards);
   });
   solid(parent, worldUV(merge(pots), 2), m.stone);
   plantBushes(parent, m.leafy, m.painted, bushes);
@@ -183,5 +199,7 @@ export function buildDistrict(parent: T.Object3D, m: StreetMaterials) {
     return [at(block(width, 2.6, 0.4), x, 0, z, turn), at(block(width, 0.14, 0.6), x, 2.6, z, turn)];
   });
   solid(parent, worldUV(merge(yard), 2), m.buff);
-  plantStreetTrees(parent, m.leafy, m.painted, trees.map(([x, z]) => ({ x, z, turn: rnd() * 6, scale: 0.72 + rnd() * 0.18 })));
+  for (const autumn of [false, true])
+    plantStreetTrees(parent, m.leafy, m.painted, treeRows.flatMap((row) => row.trees.filter((_, i) => row.golden(i) === autumn)).map(([x, z]) => ({ x, z, turn: rnd() * 6, scale: 0.72 + rnd() * 0.18 })), autumn);
+  buildClutter(parent, m, setting);
 }

@@ -1,7 +1,9 @@
-import { Quaternion, Vector3, type Object3D } from "three";
+import { Quaternion, type SkinnedMesh, Vector3, type Object3D } from "three";
 import type { Assets } from "./assets";
 import type { Rig } from "./character";
 import { createWalkAnimation, type Gait, type Motion } from "./animation";
+import { createFace, type Mood } from "./face";
+import { createFlutter } from "./flutter";
 
 interface Options {
   /** File name under `public/models/characters`. Every figure shares the player's skeleton. */
@@ -10,12 +12,19 @@ interface Options {
   motion?: Motion;
   /** Adjusts the rig after the gait and before the model copies it. */
   pose?: (dt: number) => void;
+  /** What the face is doing. Faces only move when this is given. */
+  mood?: Mood;
+  /** Called once the figure is in place, to hang things on it. */
+  dress?: (figure: SkinnedMesh) => void;
 }
 
+/** Hip joints of the procedural rig at rest, right and left. */
+const HIPS = [new Vector3(-0.088, 0.9, 0), new Vector3(0.088, 0.9, 0)];
+
 /** Transfer the shared gait to the generated skeleton and compensate for its root pivot. */
-export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig, { model = "shiraz-streetwear", gait, motion, pose }: Options = {}) {
+export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig, { model = "shiraz-streetwear", gait, motion, pose, mood, dress }: Options = {}) {
   const step = createWalkAnimation(rig, gait, motion);
-  let sync: (() => void) | undefined;
+  let sync: (() => void) | undefined, live: ((dt: number, ahead: number, side: number, turn: number) => void) | undefined;
 
   async function attach() {
     const { scene } = await assets.loadGLB(`./models/characters/${model}.glb`);
@@ -30,11 +39,11 @@ export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig,
       sources.push([joint("Arm"+side), rig.arms[i]], [joint("Forearm"+side), rig.elbows[i]],
         [joint("Shin"+side), rig.knees[i]]);
     }
-    const legs = ["R", "L"].map(side => {
+    const legs = ["R", "L"].map((side, i) => {
       const thigh = joint("Thigh" + side);
-      return { thigh, rest: thigh.position.clone(), foot: scene.getObjectByName("Foot" + side) };
+      return { thigh, offset: thigh.position.clone().sub(HIPS[i]), foot: scene.getObjectByName("Foot" + side) };
     });
-    const inverse = new Quaternion(), pivot = new Vector3(0, 0.9, 0);
+    const inverse = new Quaternion();
     scene.traverse(node => { node.castShadow = node.receiveShadow = true; });
     const update = () => {
       chest.quaternion.copy(rig.torso.quaternion);
@@ -43,8 +52,8 @@ export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig,
       chest.position.copy(rig.torso.position);
       inverse.copy(chest.quaternion).invert();
       for (let i = 0; i < legs.length; i++) {
-        const { thigh, rest, foot } = legs[i];
-        thigh.position.copy(rest).sub(pivot).applyQuaternion(inverse).add(pivot);
+        const { thigh, offset, foot } = legs[i];
+        thigh.position.copy(rig.legs[i].position).add(offset).sub(chest.position).applyQuaternion(inverse);
         thigh.quaternion.copy(inverse).multiply(rig.legs[i].quaternion);
         if (foot) foot.quaternion.copy(rig.feet[i].quaternion);
       }
@@ -57,12 +66,22 @@ export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig,
     // Keep the ground shadow visible when replacing the procedural figure.
     for (const part of [rig.torso, ...rig.legs]) part.visible = false;
     rig.body.add(scene);
+    const figure = scene.getObjectByProperty("isSkinnedMesh", true) as SkinnedMesh | undefined;
+    if (figure) {
+      const flutter = createFlutter(figure, model), face = mood && createFace(figure, mood);
+      dress?.(figure);
+      live = (dt, ahead, side, turn) => {
+        flutter(dt, ahead, side, turn, motion?.tread ?? 0);
+        face?.(dt);
+      };
+    }
     sync = update;
   }
   void attach().catch(error => console.warn(`Using procedural figure for ${model}`, error));
-  return (distance: number, dt: number, reset = false, turnRate = 0) => {
-    step(distance, dt, reset, turnRate);
+  return (distance: number, dt: number, reset = false, turnRate = 0, side = 0) => {
+    step(distance, dt, reset, turnRate, side);
     pose?.(dt);
     sync?.();
+    if (dt) live?.(dt, distance / dt, side / dt, turnRate);
   };
 }

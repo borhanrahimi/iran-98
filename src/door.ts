@@ -5,16 +5,41 @@ import type { CarSpec } from "./garage";
 const PANELS = new Set(["Pearl", "Graphite", "Smoke", "Seam", "Alloy", "Rubber"]);
 type Corner = number[];
 
+const lining = new T.MeshStandardMaterial({ color: 0x5b5148, roughness: 0.95, side: T.DoubleSide }), handle = new T.MeshStandardMaterial({ color: 0x2b2927, roughness: 0.9 });
+
 /**
- * Cuts the driver's door out of a finished car, so any body can have one that opens.
+ * With every door shut a car is drawn in one piece, which saves dozens of draw calls.
+ * Call once all doors are cut; the result switches between the two.
+ */
+export function joinDoors(root: T.Object3D, leaves: T.Object3D[]) {
+  const bodies: { mesh: T.Mesh; whole: T.BufferGeometry; cut: T.BufferGeometry }[] = [];
+  root.traverse((node) => {
+    const mesh = node as T.Mesh;
+    if (mesh.isMesh && mesh.userData.whole) bodies.push({ mesh, whole: mesh.userData.whole, cut: mesh.geometry });
+  });
+  let apart: boolean | undefined;
+  return (open: boolean) => {
+    if (open === apart) return;
+    apart = open;
+    for (const { mesh, whole, cut } of bodies) mesh.geometry = open ? cut : whole;
+    for (const leaf of leaves) leaf.visible = open;
+  };
+}
+
+/** Where a door hangs: `side` is 1 for the car's left and -1 for its right. */
+export interface Place { side: 1 | -1; rear: boolean }
+
+/**
+ * Cuts a door out of a finished car, so any body can have one that opens.
  * Triangles crossing its outline are split, which leaves the closed car looking exactly as before.
  */
-export function cutDoor(root: T.Object3D, { door }: CarSpec) {
-  const { front, back, low, belt, high, slope, inner, upper, hinge } = door;
+export function cutDoor(root: T.Object3D, { door, rear }: CarSpec, place: Place = { side: 1, rear: false }) {
+  const { low, belt, high, inner, upper } = door, { side: left } = place, hinge = door.hinge * left;
+  const front = place.rear ? door.back : door.front, back = place.rear ? rear : door.back, slope = place.rear ? 0 : door.slope;
   const tilt = (inner - upper) / (high - low);
   /** Half spaces [x, y, z, offset] that the door lies inside of. */
   const planes: [number, number, number, number][] = [
-    [1, tilt, 0, -(inner + tilt * low)], [0, 0, 1, -back], [0, 0, -1, front], [0, -slope, -1, front + slope * belt], [0, 1, 0, -low], [0, -1, 0, high],
+    [left, tilt, 0, -(inner + tilt * low)], [0, 0, 1, -back], [0, 0, -1, front], [0, -slope, -1, front + slope * belt], [0, 1, 0, -low], [0, -1, 0, high],
   ];
   const leaf = new T.Object3D();
   leaf.name = "Door";
@@ -23,7 +48,7 @@ export function cutDoor(root: T.Object3D, { door }: CarSpec) {
   const toRoot = new T.Matrix4(), base = root.matrixWorld.clone().invert(), found: T.Mesh[] = [];
   root.traverse((node) => {
     const mesh = node as T.Mesh;
-    if (mesh.isMesh && !(mesh instanceof T.InstancedMesh) && !mesh.parent!.name.startsWith("Wheel") && PANELS.has((mesh.material as T.Material).name)) found.push(mesh);
+    if (mesh.isMesh && !(mesh instanceof T.InstancedMesh) && !/^(Wheel|Door)/.test(mesh.parent!.name) && PANELS.has((mesh.material as T.Material).name)) found.push(mesh);
   });
   for (const mesh of found) {
     toRoot.multiplyMatrices(base, mesh.matrixWorld);
@@ -73,14 +98,17 @@ export function cutDoor(root: T.Object3D, { door }: CarSpec) {
     panel.castShadow = mesh.castShadow;
     panel.receiveShadow = mesh.receiveShadow;
     leaf.add(panel);
-    if ((mesh.material as T.Material).name === "Pearl" && (mesh.material as T.Material).side === T.FrontSide) {
-      // The inside of the door
-      const lining = new T.Mesh(panel.geometry, new T.MeshStandardMaterial({ color: 0x4a4c54, roughness: 0.9, side: T.BackSide }));
-      lining.receiveShadow = true;
-      leaf.add(lining);
+    if ((mesh.material as T.Material).name === "Pearl") {
+      // The trim on the inside, a little way in from the paint
+      const inside = new T.Mesh(panel.geometry.clone().translate(-left * 0.024, 0, 0), lining);
+      leaf.add(inside);
     }
+    mesh.userData.whole ??= mesh.geometry;
     mesh.geometry = build(fixed).applyMatrix4(toRoot.invert());
   }
+  const rest = new T.Mesh(new T.BoxGeometry(0.075, 0.05, (front - back) * 0.42), handle);
+  rest.position.set(-left * 0.075, belt - 0.24, (back - front) * 0.48);
+  leaf.add(rest);
   root.add(leaf);
   return leaf;
 }

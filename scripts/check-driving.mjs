@@ -89,6 +89,57 @@ try {
     console.log("lap", path === lap ? "forward" : "reverse", time.toFixed(0) + " s");
   }
 
+  // Open ground: tyres hold in a gentle bend, run wide in a tight one, and the handbrake brings the tail round
+  for (const spec of Object.values(GARAGE)) {
+    const yard = new Scene(), shell = new Object3D();
+    shell.name = spec.object;
+    for (const [name, x, z] of [["FL", .7, spec.axles[1]], ["FR", -.7, spec.axles[1]], ["RL", .7, spec.axles[0]], ["RR", -.7, spec.axles[0]]]) {
+      const wheel = new Object3D();
+      wheel.name = "Wheel" + name;
+      wheel.position.set(x, spec.wheelRadius, z);
+      shell.add(wheel);
+    }
+    yard.add(shell);
+    const test = createVehicle(yard, { ...shiraz, blocks: [], bounds: { minX: -999, maxX: 999, minZ: -999, maxZ: 999 } }, spec), hub = new Vector3();
+    /** Reaches top speed, then drives `seconds` with `input` and reports the extremes. */
+    const stunt = (seconds, input, fps = 60, from = 6) => {
+      test.reset();
+      for (let t = 0; t < from; t += 1 / fps) test.update(1 / fps, gas);
+      const out = { speed: test.speed, slide: 0, skid: 0, pull: 0, lean: 0, lift: 0, turned: test.heading }, last = new Vector3(), v = new Vector3(), was = new Vector3();
+      last.copy(test.position);
+      for (let t = 0; t < seconds; t += 1 / fps) {
+        test.update(1 / fps, input);
+        v.copy(test.position).sub(last).multiplyScalar(fps);
+        if (t > .25) out.pull = Math.max(out.pull, v.distanceTo(was) * fps);
+        was.copy(v);
+        last.copy(test.position);
+        out.slide = Math.max(out.slide, Math.abs(test.slide));
+        out.skid = Math.max(out.skid, test.skid);
+        out.lean = Math.max(out.lean, Math.abs(test.root.rotation.z));
+        test.root.updateMatrixWorld(true);
+        for (const wheel of test.root.children) if (wheel.name.startsWith("Wheel")) out.lift = Math.max(out.lift, Math.abs(wheel.getWorldPosition(hub).y - spec.wheelRadius));
+      }
+      out.turned = test.heading - out.turned;
+      return out;
+    };
+    const bend = stunt(1.5, { dx: -.3, dz: 0, braking: false }), tight = stunt(2, { dx: -1, dz: -1, braking: false }), brake = stunt(1.6, { dx: -1, dz: 0, braking: true });
+    const show = o => Object.entries(o).map(([k, n]) => `${k} ${n.toFixed(2)}`).join(", ");
+    console.log(spec.name, "\n  bend ", show(bend), "\n  tight", show(tight), "\n  brake", show(brake));
+    assert(bend.slide < .1 && bend.skid < .05, "grips in a gentle bend");
+    assert(tight.pull < spec.grip * 1.6, "sideways pull stays within the grip: " + tight.pull);
+    assert(brake.slide > 1.5 && brake.skid > .5 && brake.turned > tight.turned * .5, "handbrake turn");
+    assert(brake.turned < 3.4, "does not spin like a top: " + brake.turned);
+    assert(Math.max(bend.lift, tight.lift, brake.lift) < .008, "wheels stay on the road");
+    const ways = [30, 60, 120].map(fps => stunt(1.5, { dx: -1, dz: -1, braking: false }, fps).turned);
+    assert(Math.max(...ways) - Math.min(...ways) < .12, "slides alike at any frame rate: " + ways);
+    // The springs swing past and come to rest
+    for (let t = 0; t < 4; t += 1 / 60) test.update(1 / 60, { ...idle, dz: test.speed > .3 ? 1 : 0 });
+    test.park();
+    const nose = [];
+    for (let i = 0; i < 240; i++) { test.update(1 / 60, i < 60 ? gas : idle); nose.push(test.root.rotation.x); }
+    assert(Math.min(...nose) < -.004 && Math.max(...nose.slice(60)) > 0 && Math.abs(nose.at(-1)) < .004, "springs squat, swing back and settle");
+  }
+
   car.reset();
   assert(Math.hypot(car.position.x - x0, car.position.z - z0) < 1e-6 && car.speed === 0, "reset");
   const door = car.exit().clone(), blocked = new Vector3().copy(door);

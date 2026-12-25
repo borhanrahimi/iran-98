@@ -157,9 +157,9 @@ function wheels(root: T.Object3D, s: Shape, materials: Record<Surface, T.MeshSta
     const k = kit(), node = new T.Object3D(), out = side * wide / 2;
     k.disc("Rubber", r, wide, 0, 0, 0, 0xffffff, "x", 18);
     if (style === "hubcap") {
-      k.disc("Rubber", r * 0.7, 0.012, out + side * 0.002, 0, 0, 0xdedbd0, "x", 18);
-      k.disc("Alloy", r * 0.62, 0.02, out + side * 0.006, 0, 0, 0xffffff, "x", 12);
-      k.disc("Alloy", r * 0.3, 0.05, out + side * 0.012, 0, 0, 0xffffff, "x", 8);
+      k.disc("Alloy", r * 0.66, 0.012, out + side * 0.002, 0, 0, 0x8d9096, "x", 18);
+      k.disc("Alloy", r * 0.5, 0.028, out + side * 0.008, 0, 0, 0xffffff, "x", 16);
+      k.disc("Alloy", r * 0.36, 0.05, out + side * 0.014, 0, 0, 0xffffff, "x", 14);
     } else {
       k.disc("Roof", r * 0.6, 0.02, out + side * 0.004, 0, 0, 0xffffff, "x", 12);
       k.disc("Graphite", r * 0.24, 0.08, out + side * 0.02, 0, 0, 0xffffff, "x", 8);
@@ -169,7 +169,7 @@ function wheels(root: T.Object3D, s: Shape, materials: Record<Surface, T.MeshSta
         k.add("Rubber", new T.BoxGeometry(wide + 0.01, 0.03, 0.07).translate(0, r - 0.006, 0).rotateX(a), 0xd0d0d0);
       }
     }
-    for (let i = 0; i < 6; i++) {
+    if (style === "steel") for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       k.box("Graphite", 0.012, 0.04, 0.04, out + side * 0.014, Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45);
     }
@@ -193,7 +193,7 @@ function materialSet(color: T.ColorRepresentation): Record<Surface, T.MeshStanda
   };
 }
 
-/** Door gaps, handles, mirrors and wipers. */
+/** Door gaps, handles, and mirrors. The wipers belong to `wipers.ts`. */
 function fittings(k: Kit, s: Shape, gaps: number[]) {
   const { door } = s.spec, seam = k.on("Seam");
   for (const side of [1, -1]) {
@@ -206,8 +206,6 @@ function fittings(k: Kit, s: Shape, gaps: number[]) {
     const mz = door.front - 0.06, mx = s.half(mz, s.belt) + 0.09;
     k.box("Alloy", 0.12, 0.016, 0.016, side * (mx - 0.05), s.belt + 0.05, mz);
     k.disc("Alloy", 0.058, 0.05, side * mx, s.belt + 0.1, mz, 0xffffff, "z", 10);
-    const [b, r] = s.posts[s.posts.length - 1], t = 0.13;
-    k.box("Rubber", 0.42, 0.012, 0.012, side * 0.3 + 0.04, lerp(s.belt, s.roof, t) + 0.01, lerp(b, r, t) + 0.05);
   }
 }
 
@@ -236,8 +234,8 @@ function badge(root: T.Object3D, material: T.Material, w: number, h: number, x: 
   root.add(mesh);
 }
 
-/** Paykan Javanan: the square-cut saloon with four round lamps and a black flash along its side. */
-export function buildPaykan(color: T.ColorRepresentation = 0xe2571c, taxi = false) {
+/** Paykan saloon in the cream white most of them wore, with oblong lamps and plain hubcaps. */
+export function buildPaykan(color: T.ColorRepresentation = 0xece7d6, taxi = false) {
   const spec = GARAGE.paykan, root = new T.Object3D(), k = kit(), materials = materialSet(color);
   const shape: Shape = {
     spec, nose: 1.98, tail: -2.04, sill: 0.24, arch: 0.345,
@@ -254,38 +252,54 @@ export function buildPaykan(color: T.ColorRepresentation = 0xe2571c, taxi = fals
   fittings(k, shape, [-0.86, spec.door.back, spec.door.front]);
   wheels(root, shape, materials, "hubcap");
 
-  // Black grille with bright bars between four round lamps
-  k.box("Graphite", 1.36, 0.23, 0.03, 0, 0.69, 1.985, 0x8a8a8a);
-  k.box("Alloy", 1.4, 0.022, 0.05, 0, 0.81, 1.99);
-  k.box("Alloy", 1.4, 0.022, 0.05, 0, 0.57, 1.99);
-  for (let i = 0; i < 4; i++) k.box("Alloy", 0.72, 0.008, 0.02, 0, 0.61 + i * 0.05, 2.005, 0xc8ccd2);
-  k.disc("Alloy", 0.055, 0.02, 0, 0.69, 2.015, 0xffffff, "z", 6);
+  // Two oblong lamps and a grille in two halves, each in a bright frame on a dark panel
+  k.box("Graphite", 1.44, 0.235, 0.03, 0, 0.69, 1.985, 0x9a9a9a);
+  for (const y of [0.812, 0.568]) k.box("Alloy", 1.47, 0.016, 0.05, 0, y, 1.99);
   for (const side of [-1, 1]) {
-    for (const [x, r] of [[0.575, 0.088], [0.42, 0.075]]) {
-      k.disc("Alloy", r, 0.03, side * x, 0.69, 2.0, 0xffffff, "z", 14);
-      k.disc("Lens", r - 0.016, 0.03, side * x, 0.69, 2.008, 0xffffff, "z", 12);
-    }
-    k.box("Amber", 0.16, 0.05, 0.03, side * 0.5, 0.515, 1.985);
+    const frame = (x: number, w: number, h: number) => {
+      for (const e of [-1, 1]) {
+        k.box("Alloy", w, 0.012, 0.03, side * x, 0.69 + e * h / 2, 2.006);
+        k.box("Alloy", 0.012, h, 0.03, side * (x + e * w / 2), 0.69, 2.006);
+      }
+    };
+    frame(0.595, 0.235, 0.18);
+    k.box("Lens", 0.212, 0.158, 0.03, side * 0.595, 0.69, 2.0);
+    // Ribs in the glass
+    for (const x of [-0.06, 0, 0.06]) k.box("Alloy", 0.005, 0.15, 0.012, side * 0.595 + x, 0.69, 2.012, 0xe8ecef);
+    frame(0.235, 0.42, 0.15);
+    for (let i = 0; i < 6; i++) k.box("Alloy", 0.4, 0.008, 0.016, side * 0.235, 0.633 + i * 0.023, 2.004, 0xb9bdc2);
+    k.box("Alloy", 0.74, 0.012, 0.012, 0, 0.545, 1.985, 0x8e9196);
+    // Indicators hang under the bumper, repeaters sit on the wings
+    k.box("Amber", 0.17, 0.05, 0.05, side * 0.56, 0.352, 2.03);
+    k.box("Amber", 0.012, 0.028, 0.08, side * (shape.half(1.62, 0.74) + 0.008), 0.74, 1.62);
     // Upright tail lamps: amber over red over white
     for (const [name, y, h] of [["Amber", 0.785, 0.055], ["Tail", 0.7, 0.11], ["Lens", 0.62, 0.045]] as const) k.box(name, 0.17, h, 0.03, side * 0.58, y, -2.045);
     k.box("Alloy", 0.2, 0.26, 0.02, side * 0.58, 0.7, -2.038, 0xb8bcc2);
-    // Overriders and the bumper ends that wrap round
-    for (const z of [2.09, -2.13]) k.box("Alloy", 0.05, 0.16, 0.06, side * 0.34, 0.44, z);
-    for (const z of [1.93, -1.97]) k.box("Alloy", 0.03, 0.085, 0.26, side * 0.755, 0.44, z);
+    // Slim bumper ends that wrap round
+    for (const z of [1.94, -1.98]) k.box("Alloy", 0.03, 0.075, 0.24, side * 0.755, 0.44, z);
+    // Vent panes at the front and back of the side windows
+    for (const [z, lean] of [[0.36, 0.05], [-0.78, 0.1]]) {
+      const t = 0.47, x = lerp(shape.cabin[0], shape.cabin[1], t) + 0.002;
+      k.add("Alloy", new T.BoxGeometry(0.014, 0.41, 0.014).rotateX(-lean).rotateZ(side * 0.24).translate(side * x, lerp(shape.belt, shape.roof, t), z));
+    }
   }
   for (const z of [2.055, -2.095]) {
-    k.box("Alloy", 1.5, 0.085, 0.05, 0, 0.44, z);
-    k.box("Alloy", 1.46, 0.02, 0.08, 0, 0.485, z);
+    k.box("Alloy", 1.5, 0.075, 0.045, 0, 0.44, z);
+    k.box("Alloy", 1.46, 0.018, 0.075, 0, 0.48, z);
   }
-  // The flash along the side, or a taxi's plain bright strip
-  const strip = k.on(taxi ? "Alloy" : "Graphite");
-  for (const side of [1, -1]) for (let i = 0; i < 14; i++) {
-    const z = (n: number) => lerp(-1.95, 1.85, n / 14), y = (n: number) => 0.655 + (taxi ? 0 : 0.012 * n / 14);
-    const p = (n: number, up: number): Point => [side * (shape.half(z(n), y(n) + up) + 0.006), y(n) + up, z(n)];
-    const [low, high] = taxi ? [-0.01, 0.01] : [-0.035, 0.035 - i * 0.001];
-    strip.quad(p(i + 1, low), p(i, low), p(i, high), p(i + 1, high), 0xffffff);
+  // Two pressed lines on the bonnet, and one along the side
+  const crease = new T.Color(0.8, 0.8, 0.79);
+  for (const side of [1, -1]) {
+    for (let i = 0; i < 6; i++) {
+      const z = 0.82 + i * 0.19;
+      k.box("Pearl", 0.022, 0.012, 0.192, side * (0.4 - i * 0.012), shape.shoulder(z) + 0.035 * (1 - (0.4 - i * 0.012) / shape.half(z, 0.9)) + 0.003, z, crease, 0.0625);
+    }
+    for (let i = 0; i < 14; i++) {
+      const z = (n: number) => lerp(-1.95, 1.85, n / 14), p = (n: number, y: number): Point => [side * (shape.half(z(n), y) + 0.004), y, z(n)];
+      // Taxis carry a bright strip there
+      k.on(taxi ? "Alloy" : "Pearl").quad(p(i + 1, 0.7), p(i, 0.7), p(i, taxi ? 0.722 : 0.712), p(i + 1, taxi ? 0.722 : 0.712), taxi ? 0xffffff : crease);
+    }
   }
-  if (!taxi) for (const x of [-0.3, 0.3]) for (const n of [0, 1, 2]) k.box("Graphite", 0.12, 0.006, 0.2, x, shape.shoulder(1 + n * 0.28) + 0.021, 1 + n * 0.28, 0xffffff, 0.06);
   k.build(materials, root);
   badge(root, script("پیکان", "#e9ebee"), 0.3, 0.112, -0.02, 0.76, -2.052, Math.PI);
   return root;

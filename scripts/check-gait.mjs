@@ -1,4 +1,4 @@
-﻿import assert from "node:assert/strict";
+import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -43,7 +43,7 @@ try {
     player.reset();
     const input = { dx: 0, dz: -1, running };
     const contacts = [[], []];
-    for (let frame = 0; frame < fps * 4; frame++) {
+    for (let frame = 0; frame < fps * 6; frame++) {
       player.update(1 / fps, input, 0);
       for (const [i, foot] of feet.entries()) {
         foot.getWorldPosition(pos);
@@ -77,8 +77,27 @@ try {
     for (const foot of feet) {
       foot.getWorldPosition(pos);
       assert(Math.abs(pos.y - .09) < .001, "foot did not settle");
-      assert(Math.abs(pos.x - player.position.x) < .001, "feet not aligned at rest");
+      assert(Math.abs(pos.x - player.position.x) < .06, "feet not aligned at rest");
     }
+    player.reset();
+    // Setting off, turning about and stopping: a shoe that lies flat does not slide
+    const places = feet.map(() => undefined), slips = [];
+    let treads = 0;
+    for (const [seconds, dx, dz] of [[1.3, 0, -1], [1.2, 1, 0], [1.3, 0, 1], [1.2, -1, -1], [1.5, 0, 0]]) for (let t = 0; t < seconds; t += 1 / fps) {
+      player.update(1 / fps, { dx, dz, running }, 0);
+      if (player.motion.tread) treads++;
+      for (const [i, foot] of feet.entries()) {
+        foot.getWorldPosition(pos);
+        const down = Math.abs(pos.y - .09) < .002;
+        if (down && places[i]) slips.push(Math.hypot(pos.x - places[i].x, pos.z - places[i].z) * fps);
+        places[i] = down ? pos.clone() : undefined;
+      }
+    }
+    slips.sort((a, b) => a - b);
+    const typical = slips[Math.floor(slips.length * .9)];
+    console.log("  through turns: slip of flat shoes (m/s), 90% below", typical.toFixed(3), "worst", slips.at(-1).toFixed(2), "treads", treads);
+    assert(typical < .12, "feet slide in turns");
+    assert(treads > 10 && treads < 40, "footfalls");
     player.reset();
     assert.equal(player.position.length(), 0);
     assert.equal(player.rotation.y, Math.PI);

@@ -5,11 +5,12 @@ import { block, buildPavilion } from "./architecture";
 import { argBlocks, argMap, buildArg } from "./arg";
 import { bazaarBlocks, bazaarMap, buildBazaar } from "./bazaar";
 import { boulevardBlocks, boulevardMap, buildBoulevard } from "./boulevard";
+import { benchBlocks, buildBenches } from "./clutter";
 import { buildOldQuarter, buildSkyline } from "./skyline";
 import { carBlocks, GARAGE } from "../garage";
 import { parkCars, parkClassic } from "./car";
 import { buildPatrol, buildPaykan } from "./classics";
-import { splitIntoCells } from "./cells";
+import { hideDistant, splitIntoCells } from "./cells";
 import { at, instances, merge, random, solid, tint, worldUV, type Clock, type Place } from "./kit";
 import { plantBougainvillea, plantCanopy, plantFruitTrees, plantRoses, plantSpires } from "./lowpoly";
 import { foliage } from "./materials";
@@ -18,10 +19,11 @@ import { placeLanterns, plantLamps } from "./lamps";
 import { buildClouds } from "./clouds";
 import { buildHills } from "./mountains";
 import { buildSky, SKY } from "./sky";
-import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction, TAXI } from "./district";
+import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction, LAMPS, TAXI } from "./district";
 import { bend, buildStreet, followBend, groundShape, ORIGIN, pier, starScreen, STREET, streetTrees, strip, TURN, world, type XZ } from "./street";
 import * as tex from "./textures";
 import { buildWater } from "./water";
+import { wearMaterial } from "./wear";
 
 function createMaterials(clock: Clock) {
   const lit = (options: T.MeshStandardMaterialParameters) => new T.MeshStandardMaterial({ roughness: 0.88, ...options });
@@ -46,6 +48,9 @@ function createMaterials(clock: Clock) {
     /** Painted parts of houses and lamps. Those marked as glowing light up at night. */
     homes: lamplit(lit({ vertexColors: true, roughness: 0.8 })),
     petals: daylit(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x7a2c48 })),
+    wear: wearMaterial(),
+    /** Shop windows: a faint sheen over the goods. */
+    glazing: new T.MeshStandardMaterial({ color: 0xbfd8dc, transparent: true, opacity: 0.17, roughness: 0.12, depthWrite: false }),
     leafy: foliage(null, clock, 0.005, 0.16),
     // The pavilion keeps its mosaic ceiling; outside it is plain stone under green copper
     frieze: stone,
@@ -93,12 +98,6 @@ const pavilionBlocks: Block[] = [
   }),
   { x: PAVILION.x, z: PAVILION.z, width: 1.5, depth: 2.65, turn: 0 },
 ];
-/** Lamps around the garden block, in world coordinates. Those on the main street belong to `boulevard.ts`. */
-const LAMPS = [
-  ...[[20.3, 4.6], [20.3, -14], [20.3, -57.6]].map(([x, z]) => ({ x, z, turn: 0 })),
-  ...[[27.4, -4.4], [27.4, -30.6], [27.4, -47.9]].map(([x, z]) => ({ x, z, turn: Math.PI })),
-  { x: 8.2, z: -40.3, turn: -Math.PI / 2 }, { x: 6.4, z: -66.2, turn: Math.PI / 2 },
-];
 const onStreet = (x: number, z: number, width: number, depth: number): Block => {
   const [wx, wz] = world(x, z);
   return { x: wx, z: wz, width, depth, turn: TURN + Math.atan(bend(z).slope) };
@@ -115,7 +114,7 @@ export const blocks: Block[] = [
   ...wallLine.slice(1).map((end, i) => topped(strip(wallLine[i], end, 0.6), WALLS.street)), ...wallLine.slice(1).map(([x, z]): Block => ({ x, z, width: 0.56, depth: 0.7, turn: TURN, top: WALLS.pier })),
   topped(strip(gate(0, 0), gateEnd, 0.85), WALLS.name), topped(strip(gate(0, 0), gate(0.86, 0), 0.9), WALLS.corner), topped(strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3), WALLS.bed),
   topped(strip(gateEnd, [EAST, NORTH], 0.6), WALLS.far), topped(strip(wallEnd, [EAST, NORTH], 0.6), WALLS.far), topped(onStreet(WALL_X, WALL_FROM, 1, 1), WALLS.gate),
-  round(TREE, 0.5), ...boulevardBlocks, ...argBlocks,
+  round(TREE, 0.5), ...benchBlocks, ...boulevardBlocks, ...argBlocks,
   ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(17.4, 33.2, 9.4, 27.4),
   ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.flatMap(({ x, z, color }) => {
     const { x: wx, z: wz, turn = 0 } = onStreet(x, z, 1, 1);
@@ -174,6 +173,7 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   buildBoulevard(street, m);
   buildDistrict(garden, m);
   buildArg(garden, m);
+  buildBenches(garden, m);
   buildSkyline(garden, { minX: -62, maxX: 40, minZ: -84, maxZ: 125 });
   buildOldQuarter(garden, m);
   buildBazaar(garden, m, clock);
@@ -182,6 +182,8 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   // Ground
   solid(garden, at(new T.CircleGeometry(140, 40).rotateX(-Math.PI / 2), 0, -0.6, 0), m.earth, false);
   solid(garden, groundShape([GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()], 0.004, 6), m.paving, false);
+  // Closes the corner between the pavement, the gate pier and the garden's paving
+  solid(garden, groundShape([world(0.5, -5.8), world(2.7, -5.8), world(1.1, -7.4), world(0.5, -8.2)], -0.004, 4), m.paving, false);
   solid(garden, merge(lawns.map((points) => groundShape(points, 0.05, 3))), m.lawn, false);
   const edging: T.BufferGeometry[] = [];
   for (const points of lawns) points.forEach((a, i) => {
@@ -285,5 +287,6 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   parkClassic(street, buildPaykan(), GARAGE.paykan, { ...PAYKAN, y: -0.02 });
   parkClassic(street, buildPatrol(), GARAGE.patrol, { ...PATROL, y: -0.02 });
   splitIntoCells(scene);
-  return drift;
+  const hide = hideDistant(scene);
+  return (dt: number, eye: T.Vector3) => { drift(dt); hide(eye); };
 }

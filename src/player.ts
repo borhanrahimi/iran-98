@@ -1,17 +1,19 @@
+import { createIdle } from "./idle";
 import { createShirazAnimation } from "./shirazModel";
 import { MathUtils, Vector3 } from "three";
 import type { Assets } from "./assets";
 import type { Motion } from "./animation";
+import type { Mood } from "./face";
 import { createCollider, createGround, createLedges, STEP, type Footprint, type Ledge } from "./collision";
 import type { Block, City } from "./city";
 import type { Movement } from "./input";
 
 const { clamp, lerp, smoothstep } = MathUtils;
-const WALK = 2.4, RUN = 6, WADE = 0.5;
+const WALK = 1.7, RUN = 5.6, WADE = 0.5;
 /** Quickest turn in radians per second. A runner has to lean into it. */
-const TURN = { walk: 10, run: 7 }, turnResponse = 13;
+const TURN = { walk: 7.5, run: 7 }, turnResponse = 13;
 /** How quickly velocity follows the keys, per second. Running carries weight: it builds up, swings wide and skids to a stop. */
-const RESPONSE = { walk: 8.5, run: 3.9, stop: 12, skid: 5.6, air: 1.7, drift: 0.25 };
+const RESPONSE = { walk: 5.5, run: 3.6, stop: 9, skid: 5.6, air: 1.7, drift: 0.25 };
 /** A jump clears about 85 cm. Falling pulls harder than rising, which feels less floaty. */
 const JUMP = 4.7, RISING = 13, FALLING = 19;
 /** Seconds a jump key press waits for the ground, and that the ground's edge still counts. */
@@ -47,13 +49,16 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   let level = 0;
   let wet = false, sinceGround = 0, wanted = Infinity, held = false, stopping = RESPONSE.stop, moving = false;
   const motion: Motion = {
-    airborne: false, rise: 0, surge: 0, impact: 0, climb: { on: false, stage: 0, up: 0, gap: 0 },
+    airborne: false, rise: 0, surge: 0, impact: 0, tread: 0, climb: { on: false, stage: 0, up: 0, gap: 0 },
     ground(side, ahead) {
       const sin = Math.sin(body.rotation.y), cos = Math.cos(body.rotation.y);
       return ground(position.x + side * cos + ahead * sin, position.z - side * sin + ahead * cos, level).height - position.y;
     },
   };
-  const animate = createShirazAnimation(assets, rig, { motion });
+  const mood: Mood = { talk: 0, lids: 0 }, idle = createIdle(rig, mood);
+  /** Standing about with no key pressed. */
+  let resting = false;
+  const animate = createShirazAnimation(assets, rig, { motion, mood, pose: (dt) => idle.pose(dt, resting), dress: idle.dress });
   let crowd: Footprint | undefined;
   /** The climb under way: its key positions, the way in, and seconds per stage. */
   let climb: { ledge: Ledge; spots: Vector3[]; from: number; pace: number[]; heading: number; leave: number; over: boolean } | undefined;
@@ -65,7 +70,7 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   function settle(x: number, z: number) {
     position.set(x, 0, z);
     velocity.setScalar(0);
-    level = motion.rise = motion.surge = motion.impact = sinceGround = 0;
+    level = motion.rise = motion.surge = motion.impact = motion.tread = sinceGround = 0;
     motion.airborne = motion.climb.on = wet = moving = held = false;
     climb = undefined;
     kicks = 0;
@@ -77,10 +82,12 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     settle(spawn[0], spawn[1]);
     body.visible = true;
     body.rotation.y = Math.PI;
+    idle.reset();
     animate(0, 0, true);
   }
 
-  function update(dt: number, { dx, dz, running, jump = false }: Pick<Movement, "dx" | "dz" | "running"> & { jump?: boolean }, yaw: number) {
+  function update(dt: number, { dx, dz, running, jump = false }: Pick<Movement, "dx" | "dz" | "running"> & { jump?: boolean }, yaw: number, busy = false) {
+    resting = false;
     if (climb) {
       held = jump;
       return pull(dt);
@@ -119,8 +126,10 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     collide(previous, position, velocity);
     cars?.collide(previous, position, velocity);
     fall(dt, jump);
+    resting = !steering && !jump && !motion.airborne && !wet && !busy && velocity.lengthSq() < 0.01;
     motion.surge = dt && !motion.airborne ? (Math.hypot(velocity.x, velocity.z) - before) / dt : 0;
-    animate(Math.hypot(position.x - previous.x, position.z - previous.z), dt, false, dt ? (body.rotation.y - previousYaw) / dt : 0);
+    const east = position.x - previous.x, south = position.z - previous.z, sin = Math.sin(body.rotation.y), cos = Math.cos(body.rotation.y);
+    animate(east * sin + south * cos, dt, false, dt ? (body.rotation.y - previousYaw) / dt : 0, east * cos - south * sin);
   }
 
   /** Free to stand at `spot`, clear of walls. */

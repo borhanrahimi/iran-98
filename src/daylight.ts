@@ -8,8 +8,8 @@ import type { Lighting } from "./lighting";
 
 const { clamp, damp, smoothstep, degToRad } = T.MathUtils;
 
-/** The opening light, the length of each half in real seconds, and the hours the clock key stops at. */
-const START = 13.7, DAY_LENGTH = 420, NIGHT_LENGTH = 240;
+/** The opening light, the length of each half in real seconds (a minute passes in a second by day and in half of one at night), and the hours the clock key stops at. */
+const START = 13.7, DAY_LENGTH = 600, NIGHT_LENGTH = 420;
 const STOPS = [7.6, 13.7, 16.4, 21];
 /** Shiraz in late December. At START this puts the sun exactly where the scene was painted. */
 const LATITUDE = degToRad(30), DECLINATION = Math.asin(SUN.y * Math.sin(LATITUDE) - SUN.z * Math.cos(LATITUDE));
@@ -86,7 +86,7 @@ export function createDaylight(scene: T.Scene, { sun, fill, aim }: Lighting) {
     /** Icon for the sky as it is now. */
     get sky(): IconName { return CLOUDS.cover > 0.72 ? "cloud" : NIGHT.value > 0.6 ? "moon" : CLOUDS.cover > 0.45 ? "fair" : "sun"; },
     get label() {
-      const minutes = Math.floor(hour * 6) * 10;
+      const minutes = Math.floor(hour * 60 + 1e-6);
       return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
     },
     update(dt: number) {

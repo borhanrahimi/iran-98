@@ -1,4 +1,7 @@
-/** All sound is synthesized, so the game ships no audio files. It starts with the first key or click. */
+import { createEngine } from "./engine";
+import { createFootsteps, type Surface } from "./footsteps";
+
+/** Everything but the footsteps is synthesized. Sound starts with the first key or click. */
 export function createAudio() {
   let muted = false, live: ReturnType<typeof build> | undefined;
   const start = () => {
@@ -11,7 +14,7 @@ export function createAudio() {
     if (live) for (const event of ["keydown", "pointerdown"]) window.removeEventListener(event, start);
   };
   for (const event of ["keydown", "pointerdown"]) window.addEventListener(event, start);
-  let walked = 0, chirp = 2;
+  let chirp = 2;
 
   return {
     get muted() { return muted; },
@@ -20,25 +23,29 @@ export function createAudio() {
       live?.master.gain.setTargetAtTime(muted ? 0 : 0.5, live.context.currentTime, 0.05);
     },
     pause(on: boolean) { live?.master.gain.setTargetAtTime(on || muted ? 0 : 0.5, live.context.currentTime, 0.05); },
+    /** Somebody else's step, `far` meters away and `pan` to the right, -1 to 1. */
+    passer(surface: Surface, tread: number, far: number, pan: number, indoors: number) {
+      const loud = 0.75 / (1 + (far / 2.6) ** 2);
+      if (loud > 0.03) live?.steps.play(surface, tread, indoors, false, undefined, loud, pan);
+    },
     /** A car door swinging open, or falling shut. */
     door(shut: boolean) { live?.thud(shut); },
-    /** `indoors` runs from 0 in the street to 1 inside the bazaar. */
-    update(dt: number, { step, speed, engine, growl: pitch, horn, indoors, night, impact, wet }: { step: number; speed: number; engine: boolean; growl: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean }) {
+    /**
+     * `tread` is how firmly a shoe came down this frame, or 0, and `skid` how much the tyres slide, 0 to 1.
+     * `indoors` runs from 0 in the street to 1 inside the bazaar.
+     */
+    update(dt: number, { tread, surface, speed, engine: on, throttle, growl: pitch, skid, horn, indoors, night, impact, wet }: { tread: number; surface(): Surface; speed: number; engine: boolean; throttle: number; growl: number; skid: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean }) {
       if (!live) return;
-      const { context, motor, low, growl, beep, crowd, footstep, bird, cricket } = live, now = context.currentTime;
-      const v = Math.abs(speed), gear = Math.min(4, Math.floor(v / 4)), revs = engine ? 46 + (v - gear * 3.2) * 9 : 40;
-      for (const [i, voice] of motor.entries()) voice.frequency.setTargetAtTime(revs * pitch * [1, 2.01][i], now, 0.08);
-      low.frequency.setTargetAtTime(260 + v * 45, now, 0.1);
-      growl.gain.setTargetAtTime(engine ? 0.1 + v * 0.006 : 0, now, 0.12);
-      beep.gain.setTargetAtTime(engine && horn ? 0.12 : 0, now, 0.01);
+      const { context, engine, beep, crowd, steps, squeal, rubber, bird, cricket } = live, now = context.currentTime;
+      const v = Math.abs(speed);
+      engine.update(dt, on, speed, throttle, pitch);
+      beep.gain.setTargetAtTime(on && horn ? 0.12 : 0, now, 0.01);
       crowd.gain.setTargetAtTime(indoors * 0.16, now, 0.5);
-      walked += step;
-      const stride = step / Math.max(dt, 1e-3) > 3.6 ? 1.75 : 0.86;
-      if (walked > stride) {
-        walked %= stride;
-        footstep(stride > 1.2 ? 0.34 : 0.22, indoors, wet);
-      }
-      if (impact > 1) footstep(Math.min(0.7, 0.2 + impact * 0.05), indoors, wet);
+      squeal.gain.setTargetAtTime(skid * 0.2, now, skid ? 0.05 : 0.09);
+      rubber.frequency.setTargetAtTime(760 + v * 22, now, 0.1);
+      // Both feet come down after a jump, one just behind the other
+      if (impact > 1) for (const late of [0, 0.035]) steps.play(surface(), Math.min(1.5, 0.35 + impact * 0.13), indoors, wet, now + late);
+      else if (tread) steps.play(surface(), tread, indoors, wet);
       chirp -= dt;
       if (chirp < 0) {
         chirp = 1.5 + Math.random() * 5;
@@ -76,7 +83,7 @@ function build() {
     node.start();
     return node;
   };
-  const growl = gain(0), low = filter("lowpass", 300, 1, growl), motor = [tone("sawtooth", 46, low), tone("square", 92, low)];
+  const engine = createEngine(context, master, noise);
   const beep = gain(0);
   tone("square", 415, filter("lowpass", 1600, 1, beep));
   tone("square", 523, filter("lowpass", 1600, 1, beep));
@@ -94,15 +101,15 @@ function build() {
     source.start();
   }
 
-  function footstep(loud: number, indoors: number, wet: boolean) {
-    const now = context.currentTime, source = context.createBufferSource(), level = gain(0);
-    source.buffer = noise;
-    source.connect(filter("bandpass", (wet ? 1150 : 520) + Math.random() * 260, 0.9, level));
-    level.gain.setValueAtTime(loud, now);
-    level.gain.exponentialRampToValueAtTime(0.001, now + (wet ? 0.24 : 0.09) + indoors * 0.12);
-    source.start(now, Math.random() * 1.5, 0.35);
-    source.onended = () => level.disconnect();
-  }
+  // Tyres sing on a narrow, slightly wavering band
+  const squeal = gain(0), rubber = filter("bandpass", 800, 9, squeal), tyres = context.createBufferSource();
+  tyres.buffer = noise;
+  tyres.loop = true;
+  tyres.connect(rubber);
+  tyres.connect(filter("bandpass", 1650, 6, gain(0.4, squeal)));
+  tyres.start();
+
+  const steps = createFootsteps(context, master);
 
   function thud(shut: boolean) {
     const now = context.currentTime, source = context.createBufferSource(), level = gain(0);
@@ -144,5 +151,5 @@ function build() {
     voice.stop(now + 1.1);
     voice.onended = () => level.disconnect();
   }
-  return { context, master, motor, low, growl, beep, crowd, footstep, thud, bird, cricket };
+  return { context, master, engine, beep, crowd, steps, squeal, rubber, thud, bird, cricket };
 }

@@ -110,7 +110,7 @@ export function createDriver(assets: Assets, vehicles: Vehicle[]) {
     const side = Math.cos(body.rotation.y), front = -Math.sin(body.rotation.y), spread = 0.095;
     // Right foot over the sill first, then the left one
     for (let i = 0; i < 2; i++) {
-      legs[i].position.y = 0.9;
+      legs[i].position.set(i ? 0.088 : -0.088, 0.9, 0);
       const s = i ? spread : -spread, share = i ? left : right, over = Math.sin(Math.PI * share);
       const outX = lerp(origin.x, standing.x, arrive) + s * side, outZ = lerp(origin.z, standing.z, arrive) + s * front;
       const inX = seat.x + s * 1.15, inZ = seat.z + (i ? 0.56 : 0.66);

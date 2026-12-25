@@ -17,7 +17,7 @@ try {
   const rigs = [], pending = [];
   const assets = {
     person(look, x, z) { const rig = createCharacter(look); rig.body.position.set(x, 0, z); rigs.push(rig); return rig; },
-    mesh: () => ({ material: { emissive: { set() {} } }, rotation: {}, position: new Vector3(), visible: true }),
+    mesh: () => ({ material: { emissive: { set() {} } }, rotation: {}, position: new Vector3(), visible: true, userData: {} }),
     loadGLB(url) {
       const file = readFile(new URL("../public/" + url, import.meta.url))
         .then(bytes => new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ""));
@@ -43,6 +43,7 @@ try {
     town.crowd.forEach((person, i) => {
       walked[i] += person.position.distanceTo(last[i]);
       last[i].copy(person.position);
+      if (i && shiraz.people[i - 1].seat) return;
       collide(spot.copy(person.position), spot, slip.set(0, 0, 0));
       assert(spot.distanceTo(person.position) < 1e-6, `person ${i} walks into scenery at ${person.position.x.toFixed(1)}, ${person.position.z.toFixed(1)}`);
       for (const other of town.crowd) assert(other === person || other.position.distanceTo(person.position) > 0.45, `person ${i} touches somebody at ${person.position.x.toFixed(1)}, ${person.position.z.toFixed(1)}`);
@@ -51,6 +52,23 @@ try {
   const strollers = shiraz.people.flatMap(({ route }, i) => route ? i + 1 : []);
   for (const i of strollers) assert(walked[i] > 120, `stroller ${i} only walked ${walked[i].toFixed(0)} m`);
   console.log("walked in 4 minutes:", strollers.map(i => walked[i].toFixed(0) + " m").join(", "));
+
+  // Seated people stay on their bench with bent knees, and walkers are heard step by step
+  town.reset();
+  const sitters = shiraz.people.flatMap(({ seat }, i) => seat ? i + 1 : []);
+  assert(sitters.length >= 3, "somebody sits");
+  live(4, start[sitters[0]].clone().add(new Vector3(6, 0, 0)));
+  for (const i of sitters) {
+    assert(town.crowd[i].position.distanceTo(start[i]) < 0.01, `sitter ${i} stays`);
+    const joint = name => rigs[i].body.getObjectByName(name).getWorldPosition(new Vector3());
+    rigs[i].body.updateWorldMatrix(true, true);
+    const thigh = joint("ThighR").sub(joint("ShinR"));
+    assert(thigh.y < 0.2 * thigh.length() + 0.1, `sitter ${i}: thigh level`);
+  }
+  let steps = 0, foot0 = 0;
+  const heard = strollers[0];
+  for (let t = 0; t < 20; t += dt) { live(dt / 2, town.crowd[heard].position.clone().add(new Vector3(4, 0, 0))); if (town.crowd[heard].tread && !foot0) steps++; foot0 = town.crowd[heard].tread; }
+  assert(steps > 8 && steps < 60, `${steps} steps heard in 20 s`);
 
   // Feet stay planted while someone strolls past
   town.reset();

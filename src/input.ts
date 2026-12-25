@@ -10,6 +10,9 @@ export interface Actions {
   interact(): void;
   map(open?: boolean): void;
   mute(): void;
+  /** Opens or closes the nearest car door. */
+  door(): void;
+  wipers(): void;
   /** Moves the clock on to the next part of the day. */
   skip(): void;
   /** While true the keys belong to the map. */
@@ -54,6 +57,8 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actio
     if (event.code === "KeyT") actions.skip();
     if (event.code === "KeyR") actions.reset();
     if (event.code === "KeyE") actions.interact();
+    if (event.code === "KeyF") actions.door();
+    if (event.code === "KeyX") actions.wipers();
     if (event.code === "KeyN") actions.mute();
     if (event.code === "KeyV") view.cycle();
     if (event.code === "KeyC") view.behind(true);

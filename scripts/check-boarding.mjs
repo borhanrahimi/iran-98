@@ -35,10 +35,17 @@ try {
   let longest = 0;
   for (const { car, spec, shell } of cars) {
     const door = car.root.getObjectByName("Door");
+    assert(!door.visible, "drawn in one piece while shut");
+    car.swing(0);
+    car.tend(1 / 60);
     // The cut leaves every bit of paint: the same area as before, now in two parts
     const area = mesh => { const p = mesh.geometry.attributes.position, a = new Vector3(), b = new Vector3(), c = new Vector3(); let sum = 0; for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); sum += b.cross(c).length() / 2; } return sum; };
-    const whole = 2 * (1.6 * 1.2 + 1.2 * 3.8 + 1.6 * 3.8), parts = area(shell) + area(door.children[0]);
-    assert(Math.abs(parts - whole) < 0.01 && area(door.children[0]) > 0.4, `${spec.name}: door cut ${parts.toFixed(2)} of ${whole.toFixed(2)}`);
+    const whole = 2 * (1.6 * 1.2 + 1.2 * 3.8 + 1.6 * 3.8), doors = car.root.children.filter(node => node.name === "Door"), parts = doors.reduce((sum, { children }) => sum + area(children[0]), area(shell));
+    assert.equal(doors.length, 4, "four doors");
+    assert(Math.abs(parts - whole) < 0.01 && doors.every(({ children }) => area(children[0]) > 0.4), `${spec.name}: door cut ${parts.toFixed(2)} of ${whole.toFixed(2)}`);
+
+    car.reset();
+    assert(!door.visible && shell.geometry.index, "whole again");
 
     for (const fps of [30, 60]) for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2, spot = car.point(Math.sin(a) * (spec.boxes[0].width / 2 + 0.7), Math.cos(a) * (spec.boxes[0].depth / 2 + 0.7));
@@ -77,6 +84,20 @@ try {
       driver.show();
       assert(Math.abs(door.rotation.y) < 1e-6, "door closed behind");
     }
+    // Each door is found from beside it and opens outwards by hand, without anything left over when closed
+    const leaves = car.root.children.filter(node => node.name === "Door"), { front, back } = spec.door;
+    for (const [i, [side, z]] of [[1, (front + back) / 2], [-1, (front + back) / 2], [1, (back + spec.rear) / 2], [-1, (back + spec.rear) / 2]].entries()) {
+      const where = car.point(side * (spec.boxes[0].width / 2 + 0.4), z);
+      assert.equal(car.doorNear(where), i, `${spec.name}: door ${i}`);
+      assert(!car.swing(i) && car.isOpen(i));
+      for (let k = 0; k < 90; k++) car.tend(1 / 60);
+      assert(-side * leaves[i].rotation.y > 1 && leaves.every(({ rotation }, k) => k === i || !rotation.y), "only this door opens");
+      assert(!car.busy, "comes to rest");
+      assert(car.shut() && !car.shut(), "shuts once");
+      for (let k = 0; k < 90; k++) car.tend(1 / 60);
+      assert(leaves[i].rotation.y === 0 || Object.is(leaves[i].rotation.y, -0), "closes");
+    }
+    assert.equal(car.doorNear(car.point(6, 0)), -1, "out of reach");
     // Every car drives: speeds up, corners without tipping over, and stops
     car.reset();
     for (let i = 0; i < 180; i++) car.update(1 / 60, { dx: i > 90 ? 1 : 0, dz: -1, braking: false });
@@ -84,7 +105,9 @@ try {
     assert(speed > 4.5 && lean > 0.002 && lean < 0.06, `${spec.name}: ${speed} m/s, lean ${lean}`);
     for (let i = 0; i < 240; i++) car.update(1 / 60, { dx: 0, dz: 0, braking: true });
     assert.equal(car.speed, 0);
+    assert(car.grime.amount > spec.dust && car.grime.amount < spec.dust + 0.05, "gathers a little dust");
     car.reset();
+    assert.equal(car.grime.amount, spec.dust);
     console.log(`${spec.name}: ${(speed * 3.6).toFixed(0)} km/h after 3 s, leans ${(lean * 57.3).toFixed(1)} degrees`);
   }
   console.log("longest way in:", longest.toFixed(1), "s");

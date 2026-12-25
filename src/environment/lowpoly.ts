@@ -79,6 +79,8 @@ export function limb(a: Point, b: Point, from: number, to: number, paint: Paint,
 
 type Lobe = [x: number, y: number, z: number, radius: number];
 const fresh = [0x6fa21f, 0x83b52a, 0x5b8f1c, 0x97c433, 0x4b7d1a];
+/** Plane trees and elms in autumn. */
+const golden = [0xe0a21c, 0xeebb2e, 0xc9871a, 0xf3cc48, 0xb9a02c];
 const deep = [0x3f7a24, 0x56912a, 0x336a20, 0x6aa232, 0x2c5c1c];
 
 function direction(rnd: () => number) {
@@ -110,9 +112,10 @@ function crown(lobes: Lobe[], density: number, size: number, palette: number[], 
 const bark = 0x7a4a2c;
 
 /** Round street tree, about 4.6 m tall. */
-export function plantStreetTrees(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
+export function plantStreetTrees(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[], autumn = false) {
+  if (!places.length) return;
   const { leaves, hearts } = crown([[0, 3.35, 0, 1.25], [0.85, 2.95, 0.2, 0.85], [-0.8, 3.0, -0.25, 0.9], [0.1, 2.9, 0.8, 0.8], [0.1, 4.0, -0.1, 0.8]],
-    75, 0.34, fresh, 401);
+    75, 0.34, autumn ? golden : fresh, 401);
   instances(parent, merge([...hearts,
     limb([0, 0, 0], [0.05, 1.7, 0], 0.17, 0.12, bark), limb([0.05, 1.6, 0], [0.75, 2.8, 0.2], 0.1, 0.05, bark),
     limb([0.05, 1.6, 0], [-0.6, 2.9, -0.3], 0.1, 0.05, bark), limb([0.05, 1.6, 0], [0.1, 3, 0.4], 0.09, 0.05, bark),
@@ -138,7 +141,7 @@ export function plantFruitTrees(parent: T.Object3D, leafy: T.Material, painted: 
 export function plantBushes(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
   const { leaves, hearts } = crown([[0, 0.42, 0, 0.45], [0.25, 0.3, 0.1, 0.32], [-0.25, 0.32, -0.08, 0.34]], 200, 0.21, deep, 403);
   instances(parent, merge(hearts), painted, places, { detail: true });
-  instances(parent, leaves, leafy, places, { cast: false, detail: true });
+  instances(parent, leaves, leafy, places, { cast: false, detail: true, near: 45 });
 }
 
 /** Slender cypress, 8 m tall at scale 1, built from upswept shards around a dark spindle. */
@@ -208,7 +211,7 @@ export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Mate
       new T.Color(deep[i % 5]).multiplyScalar(0.8 + rnd() * 0.4));
   }
   const heart = tint(faceted(new T.IcosahedronGeometry(0.22, 1).scale(1, 1.3, 1)), 0x2f5f1e);
-  instances(parent, merge([leaves.build(), heart]), leafy, places, { cast: false, detail: true });
+  instances(parent, merge([leaves.build(), heart]), leafy, places, { cast: false, detail: true, near: 30 });
   const pinks = [0xff94b8, 0xffa8c6, 0xfa7ea8, 0xffbccf];
   for (const { x, y = 0, z, scale = 1 } of places) {
     const k = scale as number;
@@ -219,8 +222,8 @@ export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Mate
     }
   }
   const stem = blooms.map(({ color: _, ...p }) => p);
-  instances(parent, limb([0, -0.3, -0.03], [0, -0.02, 0], 0.011, 0.008, 0x4c7a2a, 4), leafy, stem, { cast: false, detail: true });
-  instances(parent, rose(0.105).rotateX(0.35), petals, blooms, { cast: false, detail: true });
+  instances(parent, limb([0, -0.3, -0.03], [0, -0.02, 0], 0.011, 0.008, 0x4c7a2a, 4), leafy, stem, { cast: false, detail: true, near: 9 });
+  instances(parent, rose(0.105).rotateX(0.35), petals, blooms, { cast: false, detail: true, near: 30 });
 }
 
 /** Trailing bougainvillea: each place is a cluster about 60 cm across. */
@@ -236,9 +239,9 @@ export function plantBougainvillea(parent: T.Object3D, leafy: T.Material, petals
     const head = bloom(0.075 + rnd() * 0.03, [[0.55, 0.9, 3], [1.05, 0.5, 5]]).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), out));
     flowers.push(at(head, out.x * 0.3, out.y * 0.26, out.z * 0.3));
   }
-  instances(parent, leaves.build(), leafy, places.map(({ color: _, ...p }) => p), { cast: false, detail: true });
+  instances(parent, leaves.build(), leafy, places.map(({ color: _, ...p }) => p), { cast: false, detail: true, near: 45 });
   const pinks = [0xff84b6, 0xfb70a6, 0xff9cc4];
-  instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 3)] })), { cast: false, detail: true });
+  instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 3)] })), { cast: false, detail: true, near: 45 });
 }
 
 /** Large framing tree whose limbs carry leaves over the pavement. Lobes are relative to its foot. */

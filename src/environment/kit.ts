@@ -171,7 +171,7 @@ export function instances(
   geo: T.BufferGeometry,
   material: T.Material,
   places: Place[],
-  { cast = true, receive = true, detail = false } = {},
+  { cast = true, receive = true, detail = false, near = 0 } = {},
 ) {
   const mesh = new T.InstancedMesh(geo, material, places.length);
   const dummy = new T.Object3D(), color = new T.Color();
@@ -188,6 +188,7 @@ export function instances(
   mesh.receiveShadow = receive;
   mesh.matrixAutoUpdate = false;
   if (detail) mesh.layers.set(DETAIL_LAYER);
+  if (near) mesh.userData.near = near;
   parent.add(mesh);
   return mesh;
 }
