@@ -10,12 +10,16 @@ export interface Actions {
   interact(): void;
   map(open?: boolean): void;
   mute(): void;
+  /** Moves the clock on to the next part of the day. */
+  skip(): void;
   /** While true the keys belong to the map. */
   readonly busy: boolean;
 }
 
 export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actions: Actions) {
   const keys = new Set<string>();
+  /** Remembers a tap shorter than a frame. */
+  let tapped = false;
   canvas.addEventListener("click", async () => {
     if (document.pointerLockElement !== canvas) {
       try {
@@ -46,6 +50,8 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actio
     if (actions.busy) return;
     keys.add(event.code);
     if (event.repeat) return;
+    if (event.code === "Space") tapped = true;
+    if (event.code === "KeyT") actions.skip();
     if (event.code === "KeyR") actions.reset();
     if (event.code === "KeyE") actions.interact();
     if (event.code === "KeyN") actions.mute();
@@ -65,6 +71,11 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actio
     get dx() { return Number(keys.has("KeyD")) - Number(keys.has("KeyA")); },
     get dz() { return Number(keys.has("KeyS")) - Number(keys.has("KeyW")); },
     get horn() { return keys.has("KeyH"); },
+    get jump() {
+      const jump = tapped || keys.has("Space");
+      tapped = false;
+      return jump;
+    },
     get braking() { return keys.has("Space"); },
     get running() { return keys.has("ShiftLeft") || keys.has("ShiftRight"); },
   };

@@ -45,26 +45,28 @@ export function buildMountains(parent: T.Object3D) {
   mesh.renderOrder = BEHIND.mountains;
 }
 
-/** Rounded, sunlit hills with broad facets, closing the view on every side. */
+/** Bare, rugged grey-brown limestone ranges that stand close behind the roofs of Shiraz on every side. */
 export function buildHills(parent: T.Object3D) {
-  const around = 200, along = 18, near = 130, far = 330;
+  const around = 260, along = 22, near = 150, far = 330;
   const points: T.Vector3[] = [];
   for (let j = 0; j <= along; j++)
     for (let i = 0; i <= around; i++) {
       const t = j / along, r = near + (far - near) * t, a = ((i % around) / around) * Math.PI * 2;
       const x = Math.sin(a) * r, z = -Math.cos(a) * r;
       const bearing = Math.atan2(x, -z) + 0.36;
-      const swell = fbm(x / 110 + 40, z / 110 + 90, 2), gully = 1 - Math.abs(fbm(x / 58 + 7, z / 58 + 12, 2) * 2 - 1);
-      points.push(new T.Vector3(x, -4 + T.MathUtils.smoothstep(t, 0, 0.8) * (12 + 27 * Math.exp(-bearing * bearing * 9) + 26 * swell * swell + 12 * gully), z));
+      const swell = fbm(x / 110 + 40, z / 110 + 90, 2);
+      // Sharp crests with steep gullies running down from them
+      const crest = 1 - Math.abs(fbm(x / 70 + 7, z / 70 + 12, 2) * 2 - 1), gully = 1 - Math.abs(fbm(x / 26 + 3, z / 26 + 31, 2) * 2 - 1);
+      points.push(new T.Vector3(x, -4 + T.MathUtils.smoothstep(t, 0, 0.8) * 1.45 * (14 + 20 * Math.exp(-bearing * bearing * 9) + 34 * swell * swell + 30 * crest * crest + 13 * gully * t), z));
     }
   const position: number[] = [], color: number[] = [];
-  const low = new T.Color(0xbf9a80), high = new T.Color(0xdcb08c), c = new T.Color();
+  const low = new T.Color(0xa58c72), high = new T.Color(0xc4a98c), c = new T.Color();
   for (let j = 0; j < along; j++)
     for (let i = 0; i < around; i++) {
       const k = j * (around + 1) + i, up = k + around + 1;
       for (const face of [[k, k + 1, up], [k + 1, up + 1, up]]) {
         const height = face.reduce((sum, n) => sum + points[n].y, 0) / 3;
-        c.copy(low).lerp(high, T.MathUtils.smoothstep(height, 4, 42)).multiplyScalar(0.88 + 0.2 * fbm(i * 0.35, j * 0.5, 2));
+        c.copy(low).lerp(high, T.MathUtils.smoothstep(height, 10, 85)).multiplyScalar(0.74 + 0.4 * fbm(height * 0.28 + i * 0.05, j * 0.2, 2));
         for (const n of face) {
           points[n].toArray(position, position.length);
           c.toArray(color, color.length);

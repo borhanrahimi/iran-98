@@ -1,12 +1,22 @@
 import * as T from "three";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
+function multisamplesHDR(gl: WebGL2RenderingContext) {
+  if (!gl.getExtension("EXT_color_buffer_float")) return false;
+  return (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array).includes(4);
+}
+
+/** Checks on a throwaway context, because antialiasing is fixed when the real one is created. */
+export function supportsFinish() {
+  const gl = document.createElement("canvas").getContext("webgl2");
+  const supported = !!gl && multisamplesHDR(gl);
+  gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  return supported;
+}
+
 /** Resolve the scene once, then shade nearby creases and grade the linear HDR image. */
 export function createFinish(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  if (!renderer.extensions.has("EXT_color_buffer_float")) return;
-  const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array;
-  if (!samples.includes(4)) return;
+  if (!multisamplesHDR(renderer.getContext() as WebGL2RenderingContext)) return;
 
   const target = new T.WebGLRenderTarget(1, 1, {
     type: T.HalfFloatType, samples: 4, depthTexture: new T.DepthTexture(1, 1),

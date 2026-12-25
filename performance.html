@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shiraz performance check</title>
+<style>
+  body { margin: 0; background: #20232a; color: white; font: 16px system-ui }
+  body > :not(pre):not(canvas) { display: none }
+  body > pre { position: fixed; margin: 0; padding: 8px; background: #000b; z-index: 9 }
+  canvas { display: block }
+</style>
+<body><pre>Loading…</pre></body>
+<script type="module">
+// Times real frames at fixed places. Reading one pixel back forces the GPU to finish, so each
+// figure covers all the work of a frame. Compare runs only on the same machine and window size.
+import { createRenderer, startGame } from "./src/game";
+import { shiraz } from "./src/shiraz";
+
+const report = document.querySelector("pre");
+const check = (ok, message) => { if (!ok) throw Error(message); };
+/** Name, x, z and camera yaw. Yaw 0 looks north, half a turn looks south. */
+const spots = [
+  ["Spawn", 0, 10, 0],
+  ["Garden", 5.4, -7.5, 0],
+  ["Garden, looking back", 5.4, -7.5, Math.PI],
+  ["Shops", 1, -38, 0],
+  ["Shops, looking south", 1, -38, Math.PI],
+  ...[["Bazaar gate", -3, 0], ["Bazaar lane", 8, 0], ["Bazaar crossroads", 23, 0], ["Caravanserai", 50, 0], ["Caravanserai, looking back", 62, 1]],
+];
+try {
+  const page = new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html");
+  document.body.append(...page.querySelectorAll("header, aside, footer"));
+  const { inBazaar } = await import("./src/environment/bazaar");
+  const { TURN } = await import("./src/environment/street");
+  for (const spot of spots) if (spot.length === 3) {
+    const [name, along, back] = spot;
+    spot.splice(0, 3, name, ...inBazaar(0, along), back ? TURN : TURN + Math.PI);
+  }
+  const renderer = createRenderer();
+  renderer.info.autoReset = false;
+  let frame, scene, camera, draw = false;
+  renderer.setAnimationLoop = callback => frame = callback;
+  const render = renderer.render;
+  renderer.render = function (world, view) {
+    if (world.isScene && view.isPerspectiveCamera && !scene) { scene = world; camera = view; }
+    if (draw) render.call(this, world, view);
+  };
+  const game = await startGame(shiraz, renderer);
+  const gl = renderer.getContext(), pixel = new Uint8Array(4);
+  const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => renderer.domElement });
+  let now = performance.now();
+  const tick = (count = 1) => { for (let i = 0; i < count; i++) frame(now += 1000 / 60); };
+  tick();
+  const player = scene.children.find(child => child.isGroup);
+  // Wait for every figure and the car
+  for (let i = 0, last = -1, calm = 0; i < 200 && calm < 10; i++) {
+    let count = 0;
+    scene.traverse(() => count++);
+    calm = count === last ? calm + 1 : 0;
+    last = count;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  /** Stands the player somewhere, looking along `yaw`, with the camera settled. */
+  function go([, x, z, yaw]) {
+    dispatchEvent(new KeyboardEvent("keydown", { code: "KeyR" }));
+    dispatchEvent(new KeyboardEvent("keyup", { code: "KeyR" }));
+    player.position.set(x, 0, z);
+    document.dispatchEvent(new MouseEvent("mousemove", { movementX: Math.round(-yaw / 0.0025) }));
+    player.rotation.y = yaw + Math.PI;
+    tick(40);
+  }
+  const median = list => list.sort((a, b) => a - b)[list.length >> 1];
+  function measure(frames = 40) {
+    draw = true;
+    tick(6); finish();
+    const total = [], script = [];
+    renderer.info.reset();
+    for (let i = 0; i < frames; i++) {
+      const start = performance.now();
+      tick();
+      script.push(performance.now() - start);
+      finish();
+      total.push(performance.now() - start);
+    }
+    draw = false;
+    const { calls, triangles } = renderer.info.render;
+    return { ms: +median(total).toFixed(1), script: +median(script).toFixed(1), calls: Math.round(calls / frames), triangles: Math.round(triangles / frames) };
+  }
+  const info = gl.getExtension("WEBGL_debug_renderer_info");
+  const gpu = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+  window.bench = { game, setDraw(on) { draw = on; }, spots, go, measure, tick, scene, camera, renderer, player, gpu, show(spot) { go(spot); draw = true; tick(2); finish(); draw = false; } };
+  if (!new URLSearchParams(location.search).has("manual")) {
+    const rows = [];
+    for (const spot of spots) {
+      report.textContent = "Measuring " + spot[0];
+      await new Promise(resolve => setTimeout(resolve, 30));
+      go(spot);
+      rows.push({ spot: spot[0], ...measure() });
+    }
+    check(gl.getError() === 0, "WebGL error");
+    window.results = { gpu, size: [renderer.domElement.width, renderer.domElement.height], rows };
+    report.textContent = `${gpu}\n${renderer.domElement.width} × ${renderer.domElement.height}\n\n` +
+      rows.map(r => `${r.spot.padEnd(28)}${String(r.ms).padStart(6)} ms  ${String(r.calls).padStart(4)} draws  ${(r.triangles / 1e6).toFixed(2)} M triangles`).join("\n");
+  } else report.textContent = "Ready";
+} catch (error) { report.textContent = "FAIL " + error.stack; window.failed = error.stack; }
+</script>

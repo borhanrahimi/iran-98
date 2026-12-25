@@ -1,19 +1,20 @@
 import { Quaternion, Vector3, type Object3D } from "three";
 import type { Assets } from "./assets";
 import type { Rig } from "./character";
-import { createWalkAnimation, type Gait } from "./animation";
+import { createWalkAnimation, type Gait, type Motion } from "./animation";
 
 interface Options {
   /** File name under `public/models/characters`. Every figure shares the player's skeleton. */
   model?: string;
   gait?: Gait;
+  motion?: Motion;
   /** Adjusts the rig after the gait and before the model copies it. */
   pose?: (dt: number) => void;
 }
 
 /** Transfer the shared gait to the generated skeleton and compensate for its root pivot. */
-export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig, { model = "shiraz-streetwear", gait, pose }: Options = {}) {
-  const step = createWalkAnimation(rig, gait);
+export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig, { model = "shiraz-streetwear", gait, motion, pose }: Options = {}) {
+  const step = createWalkAnimation(rig, gait, motion);
   let sync: (() => void) | undefined;
 
   async function attach() {

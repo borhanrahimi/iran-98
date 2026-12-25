@@ -1,5 +1,8 @@
 import * as T from "three";
 import type { Assets } from "../assets";
+import { GARAGE, type CarSpec } from "../garage";
+import { buildPaykan } from "./classics";
+import { TAXI } from "./district";
 import { contactMaterial, contactPlane } from "./contact";
 import { at, instances, merge, solid, tint, type Place } from "./kit";
 import { Facets, faceted, type Point } from "./lowpoly";
@@ -113,7 +116,7 @@ async function loadHatchback(load: Loader) {
 }
 
 /** Draws any number of parked copies with one call per material. Paint takes the colour of each place. */
-function parkCopies(parent: T.Object3D, model: T.Object3D, places: Place[]) {
+function parkCopies(parent: T.Object3D, model: T.Object3D, places: Place[], name = "hatchbacks") {
   const surfaces = new Map<T.Material, T.BufferGeometry[]>();
   model.updateMatrixWorld(true);
   model.traverse(node => {
@@ -126,8 +129,23 @@ function parkCopies(parent: T.Object3D, model: T.Object3D, places: Place[]) {
     const paint = source.name === "Pearl", material = source.clone() as T.MeshStandardMaterial;
     if (paint) material.color.set(0xffffff);
     const mesh = instances(parent, merge(parts), material, paint ? places : places.map(({ color: _, ...p }) => p), { cast: paint || source.name === "Rubber" });
-    if (paint) mesh.name = parent.name + "hatchbacks";
+    if (paint) mesh.name = parent.name + name;
   }
+}
+
+/** Parks a drivable car built in code, with its plates and the shade under it. */
+export function parkClassic(parent: T.Object3D, model: T.Object3D, spec: CarSpec, { x, y = 0, z, turn = 0 }: Place) {
+  model.name = spec.object;
+  model.position.set(x, y, z);
+  model.rotation.y = turn;
+  // It drives off, so it must stay in one piece
+  model.userData.whole = true;
+  parent.add(model);
+  const length = spec.boxes[0].depth, low = spec === GARAGE.patrol ? 0.72 : 0.57;
+  instances(model, contactPlane, contactMaterial(), [{ x: 0, y: 0.012, z: 0, scale: [2.6, 1, length + 1.5] }], { cast: false, receive: false, detail: true });
+  const plate = plateMaterial(), tail = spec.nose + (spec === GARAGE.patrol ? 0.145 : 0.038);
+  solid(model, at(new T.PlaneGeometry(0.5, 0.109).rotateY(Math.PI), spec === GARAGE.patrol ? 0.45 : 0, low, -tail), plate, false);
+  solid(model, at(new T.PlaneGeometry(0.5, 0.109), 0, spec === GARAGE.patrol ? 0.58 : 0.44, spec.nose + 0.09), plate, false);
 }
 
 export type Parking = { parent: T.Object3D; places: Place[] };
@@ -135,10 +153,14 @@ export type Parking = { parent: T.Object3D; places: Place[] };
 /** Parks a small 206 style hatchback, 3.6 m long and facing +Z, at `near`, and simpler copies in every other bay. */
 export async function parkCars(parent: T.Object3D, painted: T.Material, near: Place, others: Parking[], load: Loader) {
   const detailed = await loadHatchback(load);
+  const taxi = buildPaykan(0xffffff, true), isTaxi = ({ color }: Place) => color === TAXI;
+  for (const { parent, places } of others) if (places.some(isTaxi)) parkCopies(parent, taxi, places.filter(isTaxi), "taxis");
+  others = others.map(({ parent, places }) => ({ parent, places: places.filter((place) => !isTaxi(place)) }));
   if (detailed) for (const { parent, places } of others) parkCopies(parent, detailed, places);
   else others.forEach(({ parent: bay, places }) => parkSimpleCars(bay, painted, bay === parent ? [near, ...places] : places));
   const root = new T.Object3D();
   root.name = "Parked 206";
+  root.userData.whole = true;
   root.position.set(near.x, near.y ?? 0, near.z);
   root.rotation.y = near.turn ?? 0;
   parent.add(root);

@@ -12,6 +12,7 @@ try {
   const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
   const { createVehicle } = await server.ssrLoadModule("/src/vehicle.ts");
   const { createThirdPersonCamera } = await server.ssrLoadModule("/src/camera.ts");
+  const { GARAGE } = await server.ssrLoadModule("/src/garage.ts");
   const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
   const rigs = [], pending = [];
   const assets = {
@@ -35,7 +36,7 @@ try {
   const start = town.crowd.map(p => p.position.clone()), walked = town.crowd.map(() => 0), last = start.map(p => p.clone());
   let now = 0;
   const live = (seconds, player, car, driving, partner) => {
-    for (let t = 0; t < seconds; t += dt) town.update(dt, now += dt * 1000, player, driving, car, partner, town.guide);
+    for (let t = 0; t < seconds; t += dt) town.update(dt, now += dt * 1000, player, driving, car ? [car] : [], partner, town.guide);
   };
   for (let t = 0; t < 240; t += dt) {
     live(dt / 2, away);
@@ -96,9 +97,9 @@ try {
 
   // The car stops at people
   const scene = new Scene(), root = new Object3D();
-  root.name = shiraz.car;
+  root.name = GARAGE.hatchback.object;
   scene.add(root);
-  const car = createVehicle(scene, { ...shiraz, blocks: [] }), victim = { position: new Vector3(0, 0, -30) };
+  const car = createVehicle(scene, { ...shiraz, blocks: [] }, GARAGE.hatchback), victim = { position: new Vector3(0, 0, -30) };
   car.share([victim]);
   car.place(0, -10, Math.PI);
   let gap = 99;

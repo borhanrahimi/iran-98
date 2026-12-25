@@ -1,8 +1,8 @@
 ﻿# IRAN 98 | Shiraz 071
 
-An original third-person Three.js game set in a small, fictional Shiraz. Walk or drive between a garden inspired by Hafezieh, a residential block and Vakil Bazaar, and talk to the people you meet. Most scenery is generated at startup. The people and the Peugeot 206 are Blender models.
+An original third-person Three.js game set in a small, fictional Shiraz. Walk, climb, jump or drive along a boulevard modelled on Zand Boulevard, between a garden inspired by Hafezieh, the Arg of Karim Khan, a residential block and Vakil Bazaar, through changing days, nights and clouds. Most scenery is generated at startup. The people and the Peugeot 206 are Blender models. The Paykan and the Nissan Patrol are built in code.
 
-![The gate of Vakil Bazaar](docs/images/bazaar-gate.jpg)
+![The boulevard with orange trees, palms and the mountains behind](docs/images/boulevard.jpg)
 
 See [docs/WORLD.md](docs/WORLD.md) for the places, the map and how to add to the world, and [ROADMAP.md](ROADMAP.md) for what comes next.
 
@@ -12,13 +12,14 @@ See [docs/WORLD.md](docs/WORLD.md) for the places, the map and how to add to the
 | --- | --- | --- |
 | W A S D | Walk | Accelerate, brake or reverse, steer |
 | Shift | Run | |
-| E | Talk, or get in beside the white 206 | Get out, once slow |
-| Space | | Handbrake |
+| E | Talk, or get into the 206, Paykan or Patrol | Get out, once slow |
+| Space | Jump, climb what is ahead, or kick off a wall in mid-air | Handbrake |
 | H | | Horn |
 | Mouse | Look (click to capture, or drag) | Look |
 | Wheel, V | Zoom freely, or step through three distances | Same |
 | C | Hold to look back | Same |
 | M | Open or close the map | Same |
+| T | Skip to the next time of day | Same |
 | N | Sound on or off | Same |
 | R | Start again | Same |
 | Esc | Close the map or release the mouse | Same |
@@ -38,9 +39,15 @@ On the development server, open `/character.html` for four gameplay poses, `/cha
 
 Run `node scripts/check-gait.mjs` to simulate walks, sprints, turns, stops and resets at 30, 60 and 120 frames per second. The test measures forward ankle drift on flat ground during steady straight travel. Each contact spans consecutive samples within 3 mm of resting ankle height. The tolerance is 12 mm of drift per contact.
 
+## Cars
+
+![Getting into the Paykan, and driving the Patrol](docs/images/cars.jpg)
+
+Three parked cars can be driven: the white Peugeot 206 at spawn, and an orange Paykan Javanan and a green Nissan Patrol down the street behind it. `src/garage.ts` holds each car's size, handling, seat and door. `src/environment/classics.ts` builds the Paykan and the Patrol, and `src/door.ts` cuts an opening driver's door out of any of them. The yellow taxis are Paykans too. To add a car, describe it in `garage.ts`, place it with `parkClassic()` and list it under `cars` in `shiraz.ts`.
+
 ## Parked 206
 
-The white car at spawn uses `public/models/vehicles/shiraz-206.glb`. Its editable Blender file is `art/vehicles/shiraz-206.blend`. Keep the object name `Shiraz206`, the origin on the road and the nose toward game +Z. The game adds the Persian plates and 206 badge. Every parked car is an instanced copy of the same model in its own colour. If loading fails, simpler code-built cars take their place. The lion on the hatch is an original drawing.
+The white car at spawn uses `public/models/vehicles/shiraz-206.glb`. Its editable Blender file is `art/vehicles/shiraz-206.blend`. Keep the object name `Shiraz206`, the origin on the road and the nose toward game +Z. The game adds the Persian plates and 206 badge. Every other parked hatchback is an instanced copy of the same model in its own colour. If loading fails, simpler code-built cars take their place. The lion on the hatch is an original drawing.
 
 Run the following from the project root to regenerate both vehicle files. Save manual edits separately before rebuilding.
 
@@ -63,19 +70,27 @@ Open the local URL printed by Vite. Run `npm run build` to type-check in strict 
 
 ## Play and verify
 
-The default view uses a multisampled HDR buffer on supported WebGL 2 devices, with screen-space ambient occlusion and color grading. It caps the drawing buffer at 3.7 million pixels. Open `/?quality=balanced` for direct rendering at up to 2.1 million pixels. This is also the fallback when 4× multisampling on half-float color targets is unavailable. Both paths retain the garden reflection and real-time shadows.
+The default view uses a multisampled HDR buffer on supported WebGL 2 devices, with screen-space ambient occlusion and color grading. It caps the drawing buffer at 3.7 million pixels. Open `/?quality=balanced` for direct rendering at up to 2.1 million pixels. This is also the fallback when 4× multisampling on half-float color targets is unavailable. Both paths keep real-time shadows.
+
+If frames stay slower than about 33 per second, the 3D view lowers its resolution in steps, to 70% per side at most, and sharpens again when there is time to spare. On a PC with two graphics chips the browser may pick the slower one. In Windows, set the browser to High performance under Settings > System > Display > Graphics, then restart it.
 
 The camera follows on its own: it sits behind the walker's right shoulder and swings round when you change direction. Click the game to steer it with the mouse, or drag if the mouse cannot be captured. It takes over again about a second after the mouse stops. Press V to step through three distances, scroll to zoom freely, hold C to look back and press Escape to release the mouse. Walk relative to the camera with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The objective then moves to Haj Rahim in Vakil Bazaar, and talking to him completes the mission. Press E again to close a conversation, or walk away. Return to reopen it. Press E near anyone else to say hello. R restores the spawn, camera, marker, objective and car.
+
+Walk up steps and stairs without a key; anything up to 42 cm is a step. The pavilion and the stair to the caravanserai roof can both be climbed. Space jumps about 85 cm. Facing a wall, a planter or a parked car, it climbs instead: low things in one bound, walls up to about 3 m by pulling up. Running over something narrow vaults it. In the air you grab any edge you steer towards, and a second press kicks off a wall, twice at most. House walls have no edge to hold. You can wade through the pools, which slows you down.
+
+A day lasts seven minutes and a night four. Cloud cover drifts between clear and overcast. The header shows the time. Press T to skip ahead. Lamps, windows, signs and headlights come on at dusk.
 
 Press M for the full map. Click a spot or choose a place to set a waypoint, then follow the purple route on the corner map and the column of light in the street. The header shows the distance left. The game pauses while the map is open.
 
 Sound starts with the first key or click. Footsteps, engine, horn, birds and the bazaar crowd are synthesized in the browser, so there are no audio files.
 
-Press E beside the white 206 to drive. W accelerates, S brakes and then reverses, A and D steer, and Space is the handbrake. The camera swings in behind the car unless you move the mouse. Slow down and press E to get out.
+Press E beside a car to drive. The player walks round to the driver's door, opens it, sits down and shuts it, which takes about two seconds at the door. W accelerates, S brakes and then reverses, A and D steer, and Space is the handbrake. The camera swings in behind the car unless you move the mouse. Slow down and press E to get out.
 
-`node scripts/check-district.mjs` walks every street loop in both directions. `node scripts/check-driving.mjs` tests steering, braking, crashes, getting out and full laps. `node scripts/check-people.mjs` lets the townspeople walk for four minutes and tests their routes, foot contact, manners and the follow camera. `node scripts/check-map.mjs` compares the map with the solid world and follows its directions to every listed place. None needs a browser.
+`node scripts/check-district.mjs` walks every street loop in both directions. `node scripts/check-driving.mjs` tests steering, braking, crashes, and full laps. `node scripts/check-boarding.mjs` gets into and out of all three cars from every side and checks the door, the hands on the wheel and the headroom. `node scripts/check-people.mjs` lets the townspeople walk for four minutes and tests their routes, foot contact, manners and the follow camera. `node scripts/check-map.mjs` compares the map with the solid world and follows its directions to every listed place. It also fails if a tree, lamp or post stands in the road. `node scripts/check-movement.mjs` tests jumping, climbing, vaulting, wall kicks, running, steps, stairs, roofs and wading at several frame rates. None needs a browser.
 
 For a repeatable smoke test open `/smoke.html` on the development server. The page renders the first frame in WebGL, then advances the actual game loop in 50 ms steps with synthetic keyboard events. It plays the whole mission, opens the map, sets a waypoint and reports PASS or the failing assertion. This checks game state and DOM behavior. Inspect visual smoothness separately on the main page.
+
+Open `/performance.html` to time ten fixed views at full resolution. It lists the graphics chip, frame time, draw calls and triangles. Every frame waits for the GPU, so times read higher than in play. Compare them only with runs on the same machine and window size, and close other programs that use the GPU, including editors.
 
 ## Architecture
 
@@ -83,9 +98,13 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 
 - `main.ts` selects the city. `game.ts` initializes the renderer, handles resizing, and connects controls to gameplay and UI.
 - `world.ts` creates the scene, installs `lighting.ts`, and awaits the city's scenery builder. `assets.ts` supplies basic meshes, characters and the shared animation clock. Its optional `loadGLB(url)` imports the Three.js loader on demand and returns the parsed model and clips. A builder can add the returned model's scene to the world.
+- `resolution.ts` lowers the drawing resolution on slow machines.
 - `loop.ts` caps elapsed time at 250 ms. `input.ts` handles pointer lock, mouse look, zoom and held keys, filters repeated actions and clears movement on blur.
 - `player.ts` smooths camera-relative velocity in the XZ plane, clamps movement to city bounds, slides around the city's `blocks` through `collision.ts` and drives `animation.ts` from actual distance traveled. Units are meters and seconds. `camera.ts` orbits a shoulder-height target and checks static scenery for obstructions before placing the camera.
-- `vehicle.ts` drives the scenery object named by the city's `car`. It uses a kinematic bicycle model about the rear axle and tests three circles along the body against the city's `blocks`. `game.ts` switches between walking and driving.
+- `daylight.ts` runs the clock and the weather. It moves the sun, blends the light and sky colours, and sets the shared `NIGHT` value from `environment/night.ts`.
+- `driver.ts` moves the player's figure into the car and seats it at the wheel. `boarding.ts` runs the walk to the door and the way in and out. `reach.ts` bends an arm so its hand rests on a point: the wheel, the door or a ledge.
+- `icons.ts` holds the drawn icons for the map, the place list and the clock. Use these instead of emojis.
+- `vehicle.ts` drives one scenery object from the city's `cars`, with the handling given in `garage.ts`. It uses a kinematic bicycle model about the rear axle and tests three circles along the body against the city's `blocks` and the other cars. `game.ts` switches between walking and driving.
 - `npc.ts` owns the guide, interaction radius and marker, and brings the townspeople in `shirazPeople.ts` to life. They stand, chat or walk a route, notice the player, answer when spoken to and give way to the player, the car and each other. `scripts/author-player.py` builds them on the player's skeleton; name people after `--` to rebuild only those. `dialogue.ts` controls conversation visibility independently of progress in `mission.ts`, which runs the city's `mission.steps` in order. Leaving range closes the panel while progress persists until reset. `ui.ts` updates the DOM when displayed values change.
 - `map.ts` draws the corner map and the full map from the city's `map` outlines and `places`, and owns the waypoint. `navigation.ts` finds walking and driving routes with A* on a 1 m grid made from the same `blocks` that stop the player and the car.
 - `audio.ts` synthesizes every sound with Web Audio.
@@ -97,14 +116,19 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 - `lowpoly.ts` builds faceted trees, cypresses, roses and bougainvillea. Leaves do not cast shadows except on the tree beside the spawn point; the opaque hearts of the crowns do.
 - `district.ts` adds the cross streets, east street, residential block, shops and their obstacles and map outlines.
 - `bazaar.ts` builds Vakil Bazaar and its caravanserai, with their obstacles and map outlines.
-- `street.ts` builds the road, kerbs, houses and pierced screens. Lay street scenery out along a straight road; `followBend()` then shifts it onto the curve. Use `bend()` for anything added afterwards. `car.ts` builds the parked hatchback.
+- `boulevard.ts` builds the planted strip between the two carriageways, its lamps and road signs, and the water channel (jub) on the far pavement. `houses.ts` builds the apartment houses and shops, and `signs.ts` their Persian boards.
+- `arg.ts` builds the wall and towers of the Arg of Karim Khan. `skyline.ts` adds the distant city and the roofs of the old quarter.
+- `street.ts` builds the road, kerbs, rows of houses and pierced screens. Lay street scenery out along a straight road; `followBend()` then shifts it onto the curve. Use `bend()` for anything added afterwards. `car.ts` builds the parked hatchback.
 - `kit.ts` has the shared tools: seeded random, noise, geometry merging, arches, turned profiles and `instances()`, which draws any number of copies in one call.
 - `textures.ts` paints stone, brick, tilework and foliage onto canvases. `materials.ts` turns them into one shared material set and adds wind to foliage.
 - `architecture.ts` builds the pavilion, arcade bays, columned hall and pots. `plants.ts` builds cypresses, orange trees, flowers, hedges and grass. Both take lists of placements.
-- `water.ts` draws every pool with one reflection pass. All pools must share one level.
-- `sky.ts` owns the sun direction, haze, clouds and environment light. `lighting.ts` adds the matching sun and shadows. `mountains.ts` builds the skyline.
+- `cells.ts` splits city-wide meshes into 26 m cells once everything is placed, so only nearby parts are drawn. It needs no care when adding scenery, but do not keep references to static meshes.
+- `water.ts` draws flat, stylized water with foam lines, and rings around anyone wading. It has no reflection pass.
+- `night.ts` holds the materials that react to nightfall. Mark a part with `glowing(geometry, strength)` and draw it with `m.homes` to make it shine after dark. `lamps.ts` plants the street lamps and lanterns.
+- `clouds.ts` drifts faceted clouds in the vertex shader.
+- `sky.ts` owns the sky colours, stars, moon, haze and environment light. `lighting.ts` adds the matching sun and shadows. `mountains.ts` builds the skyline.
 
-`character.ts` builds the jointed figures and `animation.ts` moves them. Keep two rules when adding scenery: parent it to a plain `Object3D`, because the smoke test finds the player as the first `Group` in the scene, and pass `detail: true` for small ground cover so reflections skip it.
+`character.ts` builds the jointed figures and `animation.ts` moves them. Keep two rules when adding scenery: parent it to a plain `Object3D`, because the smoke test finds the player as the first `Group` in the scene, and pass `detail: true` for small ground cover.
 
 ## Adding cities
 

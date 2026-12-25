@@ -66,6 +66,9 @@
       font-size: 14px;
       transform: none;
     }
+    footer:empty {
+      display: none;
+    }
     footer.hint {
       animation: none;
     }
@@ -77,6 +80,17 @@
       font-size: 15px;
       font-weight: 500;
       color: #ffd95a;
+    }
+    #clock {
+      font-size: 15px;
+      font-weight: 500;
+      opacity: 0.85;
+    }
+    .icon {
+      width: 1.35em;
+      height: 1.35em;
+      margin-inline-end: 0.5em;
+      vertical-align: -0.3em;
     }
     #far.waypoint {
       color: #d3a0ff;
@@ -131,7 +145,7 @@
       position: absolute;
       top: 24px;
       left: 24px;
-      width: 270px;
+      width: 300px;
       padding: 18px;
       border-radius: 12px;
       background: #1b1d1fe6;
@@ -182,6 +196,6 @@
     <p lang="fa" dir="rtl" id="fa"></p>
     <div id="en"></div>
   </aside>
-  <footer>WASD · Walk &nbsp; Shift · Run &nbsp; Click · Mouse look &nbsp; M · Map &nbsp; V · Camera &nbsp; N · Sound &nbsp; R · Reset</footer>
+  <footer>WASD · Walk &nbsp; Shift · Run &nbsp; Space · Jump, climb &nbsp; Click · Mouse look &nbsp; M · Map &nbsp; V · Camera &nbsp; N · Sound &nbsp; T · Time of day &nbsp; R · Reset</footer>
   <script type="module" src="/src/main.ts"></script>
 </html>

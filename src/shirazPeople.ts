@@ -37,7 +37,7 @@ export const people: City["people"] = [
     greeting: "سلام! ببخشید، یه کم عجله دارم.", translation: "Hi! Sorry, I'm in a bit of a hurry.",
   },
   {
-    model: "shiraz-student", look: student, at: pavement(-8, -22), turn: 0, route: along(-8, -22, 4), speed: 1.45, habit: "phone",
+    model: "shiraz-student", look: student, at: pavement(-15.9, -22), turn: 0, route: along(-15.9, -22, 4), speed: 1.45, habit: "phone",
     greeting: "سلام! کلاسم دیر شد، ولی هوا عالیه.", translation: "Hi! I'm late for class, but the weather is lovely.",
   },
   {

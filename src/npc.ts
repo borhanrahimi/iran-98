@@ -102,9 +102,9 @@ function createPerson(assets: Assets, load: Assets["loadGLB"], who: Person, seed
   }
 
   /** Walks towards the next point, giving way to the player, other people and the car. */
-  function walk(dt: number, player: Vector3, others: { position: Vector3 }[], car?: Vector3) {
+  function walk(dt: number, player: Vector3, others: { position: Vector3 }[], cars: Vector3[]) {
     if (!route) return 0;
-    const stop = ahead(player, 1.25, 0.6) || (car && ahead(car, 3.2, 1.5)) || others.some((o) => o.position !== position && ahead(o.position, 1.1, 0.5));
+    const stop = ahead(player, 1.25, 0.6) || cars.some((car) => ahead(car, 3.2, 1.5)) || others.some((o) => o.position !== position && ahead(o.position, 1.1, 0.5));
     blocked = stop ? blocked + dt : 0;
     if (blocked > 3.5 && !talking) turnBack();
     waiting = Math.max(0, waiting - dt);
@@ -125,13 +125,13 @@ function createPerson(assets: Assets, load: Assets["loadGLB"], who: Person, seed
     return travel;
   }
 
-  function update(dt: number, player: Vector3, others: { position: Vector3 }[], car: Vector3 | undefined, driving: { speed: number } | undefined, inTalk: boolean) {
+  function update(dt: number, player: Vector3, others: { position: Vector3 }[], cars: Vector3[], driving: { speed: number } | undefined, inTalk: boolean) {
     time += dt;
     talking = inTalk;
     waving = Math.max(0, waving - dt);
     nod = nod >= 1 ? 0 : nod > 0 ? nod + dt * 1.5 : 0;
     const before = body.rotation.y, distance = player.distanceTo(position);
-    const travel = walk(dt, player, others, car);
+    const travel = walk(dt, player, others, cars);
 
     const bearing = Math.atan2(player.x - position.x, player.z - position.z);
     const side = wrap(bearing - body.rotation.y);
@@ -204,12 +204,12 @@ export function createPeople(assets: Assets, city: City) {
       if (current?.near(pos)) return current;
       return crowd.filter((person) => person.near(pos)).sort((a, b) => a.position.distanceToSquared(pos) - b.position.distanceToSquared(pos))[0];
     },
-    update(dt: number, now: number, player: Vector3, driving: { speed: number } | undefined, car: Vector3 | undefined, partner: Townsperson | undefined, target: Townsperson | undefined) {
+    update(dt: number, now: number, player: Vector3, driving: { speed: number } | undefined, cars: Vector3[], partner: Townsperson | undefined, target: Townsperson | undefined) {
       if (target && beckoned !== target.id && player.distanceToSquared(target.position) < 81) {
         beckoned = target.id;
         target.wave();
       }
-      for (const person of crowd) person.update(dt, player, crowd, car, driving, person === partner);
+      for (const person of crowd) person.update(dt, player, crowd, cars, driving, person === partner);
       marker.rotation.y = now * 0.002;
       marker.visible = !!target;
       if (target) marker.position.set(target.position.x, 2.5, target.position.z);

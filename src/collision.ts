@@ -3,11 +3,15 @@ import type { Block } from "./city";
 
 /** Shoulder clearance in meters. */
 const BODY = 0.3;
+/** Highest edge that can be walked up without jumping. */
+export const STEP = 0.42;
 
 /** Keeps `to` out of people, who move, so their places are read on every call. */
 export function createCrowd(people: { position: Vector3 }[], reach: number) {
   return (_from: Vector3, to: Vector3, velocity: Vector3) => {
     for (const { position } of people) {
+      // Someone on the roof does not bump into people below
+      if (Math.abs(to.y - position.y) > 1.6) continue;
       const dx = to.x - position.x, dz = to.z - position.z, gap = Math.hypot(dx, dz);
       if (gap >= reach) continue;
       const nx = gap ? dx / gap : 1, nz = gap ? dz / gap : 0, into = velocity.x * nx + velocity.z * nz;
@@ -22,16 +26,20 @@ export function createCrowd(people: { position: Vector3 }[], reach: number) {
 }
 export type Footprint = ReturnType<typeof createCrowd>;
 
-/** Pushes the player out of solid footprints, so movement slides along walls and corners. */
-export function createCollider(blocks: Block[] = [], body = BODY) {
-  const solids = blocks.map(({ x, z, radius = 0, width = 0, depth = 0, turn = 0 }) => ({
-    x, z, reach: radius && radius + body, w: width / 2 + body, d: depth / 2 + body, cos: Math.cos(turn), sin: Math.sin(turn),
+/**
+ * Pushes the player out of solid footprints, so movement slides along walls and corners.
+ * `climb` is how far above the feet a walkable top may be before its sides stop the mover; by default they always do.
+ */
+export function createCollider(blocks: Block[] = [], body = BODY, climb = -Infinity) {
+  const solids = blocks.map(({ x, z, radius = 0, width = 0, depth = 0, turn = 0, top = Infinity }) => ({
+    top, x, z, reach: radius && radius + body, w: width / 2 + body, d: depth / 2 + body, cos: Math.cos(turn), sin: Math.sin(turn),
   }));
 
   /** Moves `pos` clear of every block and removes the velocity heading into it. */
   function settle(pos: Vector3, velocity: Vector3) {
     let hit = false;
     for (const s of solids) {
+      if (pos.y + climb >= s.top) continue;
       const dx = pos.x - s.x, dz = pos.z - s.z;
       let nx = 0, nz = 0, push = 0;
       if (s.reach) {
@@ -71,12 +79,86 @@ export function createCollider(blocks: Block[] = [], body = BODY) {
     }
     const goalX = to.x, goalZ = to.z;
     let hit = false;
-    to.set(from.x, 0, from.z);
+    to.set(from.x, to.y, from.z);
     for (let i = 0; i < steps; i++) {
       to.x += dx / steps;
       to.z += dz / steps;
       hit = settle(to, velocity) || hit;
     }
-    if (!hit) to.set(goalX, 0, goalZ);
+    if (!hit) to.set(goalX, to.y, goalZ);
+  };
+}
+
+/** Finds the ground under a point: the highest top within a step of height `y`, or the street at 0. */
+export function createGround(blocks: Block[] = []) {
+  // A little margin, so nobody balances on an edge they are being pushed off
+  const EDGE = 0.1;
+  const tops = blocks.flatMap(({ x, z, radius = 0, width = 0, depth = 0, turn = 0, top, basin }) =>
+    top === undefined ? [] : [{ x, z, radius, w: width / 2, d: depth / 2, cos: Math.cos(turn), sin: Math.sin(turn), top, basin }]);
+  const found = { height: 0, wet: false };
+  return (x: number, z: number, y: number) => {
+    found.height = 0;
+    found.wet = false;
+    for (const s of tops) {
+      if (s.top > y + STEP && !s.basin) continue;
+      const dx = x - s.x, dz = z - s.z;
+      if (s.radius) {
+        if (s.top > found.height && Math.hypot(dx, dz) < s.radius + EDGE) found.height = s.top;
+        continue;
+      }
+      const inset = Math.min(s.w - Math.abs(dx * s.cos - dz * s.sin), s.d - Math.abs(dx * s.sin + dz * s.cos));
+      if (inset < -EDGE) continue;
+      if (s.basin && inset > s.basin.rim) {
+        found.height = s.basin.floor;
+        found.wet = true;
+        return found;
+      }
+      if (s.top > found.height && s.top <= y + STEP) found.height = s.top;
+    }
+    return found;
+  };
+}
+
+/** A face the player can climb or kick off: the nearest point of its edge, the way out from it, its height and thickness. */
+export interface Ledge { x: number; z: number; nx: number; nz: number; gap: number; top: number; thick: number }
+
+/** Finds the nearest face within `reach` whose top is `low` to `high` above the feet. With a direction, only faces ahead count. */
+export function createLedges(blocks: Block[] = []) {
+  const faces = blocks.flatMap(({ x, z, radius = 0, width = 0, depth = 0, turn = 0, top = Infinity, basin }) =>
+    basin ? [] : [{ x, z, radius, w: width / 2, d: depth / 2, cos: Math.cos(turn), sin: Math.sin(turn), top }]);
+  return (pos: Vector3, reach: number, low: number, high: number, dx = 0, dz = 0): Ledge | undefined => {
+    let best: Ledge | undefined;
+    for (const s of faces) {
+      if (s.top < pos.y + low || s.top > pos.y + high) continue;
+      const ax = pos.x - s.x, az = pos.z - s.z;
+      let nx = 0, nz = 0, gap = 0, x = 0, z = 0, thick = 0;
+      if (s.radius) {
+        const far = Math.hypot(ax, az);
+        gap = far - s.radius;
+        if (gap > reach || far < 0.001) continue;
+        nx = ax / far;
+        nz = az / far;
+        x = s.x + nx * s.radius;
+        z = s.z + nz * s.radius;
+        thick = s.radius * 2;
+      } else {
+        const lx = ax * s.cos - az * s.sin, lz = ax * s.sin + az * s.cos, ox = Math.abs(lx) - s.w, oz = Math.abs(lz) - s.d;
+        const side = ox > oz;
+        gap = side ? ox : oz;
+        // Past the corner there is nothing to hold
+        if (gap > reach || (side ? oz : ox) > 0.1) continue;
+        const ux = side ? Math.sign(lx) || 1 : 0, uz = side ? 0 : Math.sign(lz) || 1;
+        const inX = Math.max(0, s.w - 0.12), inZ = Math.max(0, s.d - 0.12);
+        const ex = side ? ux * s.w : Math.max(-inX, Math.min(inX, lx)), ez = side ? Math.max(-inZ, Math.min(inZ, lz)) : uz * s.d;
+        nx = ux * s.cos + uz * s.sin;
+        nz = uz * s.cos - ux * s.sin;
+        x = s.x + ex * s.cos + ez * s.sin;
+        z = s.z + ez * s.cos - ex * s.sin;
+        thick = 2 * (side ? s.w : s.d);
+      }
+      if (gap < -0.05 || (best && gap >= best.gap) || ((dx || dz) && dx * nx + dz * nz > -0.5)) continue;
+      best = { x, z, nx, nz, gap, top: s.top, thick };
+    }
+    return best;
   };
 }

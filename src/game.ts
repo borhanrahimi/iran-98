@@ -8,26 +8,42 @@ import { createCrowd } from "./collision";
 import { Dialogue } from "./dialogue";
 import { createMission } from "./mission";
 import { createUI } from "./ui";
-import { createVehicle } from "./vehicle";
+import { createVehicle, type Vehicle } from "./vehicle";
+import { createBoarding } from "./boarding";
+import { createDriver } from "./driver";
+import { WADER } from "./environment/water";
 import { createAudio } from "./audio";
 import { createMaps } from "./map";
 import { bindInput } from "./input";
 import { startLoop } from "./loop";
-import { createFinish } from "./finish";
+import { createResolution } from "./resolution";
+import { createFinish, supportsFinish } from "./finish";
 import type { City } from "./city";
 
-export async function startGame(city: City, renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" })) {
-  const { scene, assets, followSun } = await createWorld(city);
-  const vehicle = createVehicle(scene, city);
+const isBalanced = () => new URLSearchParams(location.search).get("quality") === "balanced";
+
+/** The finish smooths edges in its own buffer, so the canvas only needs to when drawing to it directly. */
+export function createRenderer() {
+  const renderer = new T.WebGLRenderer({ antialias: isBalanced() || !supportsFinish(), powerPreference: "high-performance" });
+  // Near to far, so hidden surfaces are rejected before they are shaded
+  renderer.setOpaqueSort((a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id);
+  return renderer;
+}
+
+export async function startGame(city: City, renderer = createRenderer()) {
+  const { scene, assets, followSun, daylight, live } = await createWorld(city);
+  const vehicles = (city.cars ?? []).flatMap((spec) => createVehicle(scene, city, spec) ?? []);
+  /** The car being driven, or getting in and out of. */
+  let vehicle: Vehicle | undefined;
   const view = createThirdPersonCamera(scene);
   const { camera } = view;
-  const balanced = new URLSearchParams(location.search).get("quality") === "balanced";
-  const finish = balanced ? undefined : createFinish(renderer, camera);
+  const finish = isBalanced() ? undefined : createFinish(renderer, camera);
 
   document.body.append(renderer.domElement);
+  let sharpness = 1;
   function resize() {
     const pixelBudget = finish ? 2560 * 1440 : 1920 * 1080;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75, Math.sqrt(pixelBudget / (innerWidth * innerHeight))));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75, Math.sqrt(pixelBudget / (innerWidth * innerHeight))) * sharpness);
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -35,37 +51,56 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
   }
   resize();
   window.addEventListener("resize", resize);
+  const adapt = createResolution((scale) => {
+    sharpness = scale;
+    resize();
+  });
   renderer.shadowMap.enabled = true;
   renderer.toneMapping = T.NeutralToneMapping;
   renderer.toneMappingExposure = 1.04;
 
   const player = createPlayer(assets, city);
   view.reset(player.position);
+  const driver = createDriver(assets, vehicles), boarding = createBoarding(player, driver, (shut) => audio.door(shut));
   const people = createPeople(assets, city);
   const { guide } = people;
   player.share(createCrowd(people.crowd, 0.55));
-  vehicle?.share(people.crowd);
+  for (const car of vehicles) car.share(people.crowd);
   const dialogue = new Dialogue();
   const mission = createMission(city.mission);
   const renderUI = createUI(city);
   const maps = createMaps(city), audio = createAudio();
   const waypoint = createBeacon(scene);
   let driving = false;
+  /** Tells everyone where the parked cars stand now. */
+  function survey() {
+    player.avoid(vehicles.flatMap((car) => car.footprint()));
+    for (const car of vehicles) car.avoid(vehicles.filter((other) => other !== car).flatMap((other) => other.footprint()));
+  }
+  /** The nearest car within reach of its door. */
+  function ride() {
+    const [car] = vehicles.map((car) => ({ car, far: car.distance(player.position) })).sort((a, b) => a.far - b.far);
+    return car && car.far < 1.5 ? car.car : undefined;
+  }
   /** Whoever E would talk to. The guide comes first, then the car, then anyone else close by. */
   function listener() {
-    if (driving) return;
+    if (driving || boarding.active) return;
     if (dialogue.open) return people.nearest(player.position, partner);
     if (guide.near(player.position)) return guide;
-    if (!vehicle?.near(player.position)) return people.nearest(player.position);
+    if (!ride()) return people.nearest(player.position);
   }
   let partner: Townsperson | undefined;
-  if (vehicle) player.avoid(vehicle.footprint());
+  survey();
 
   function reset() {
     driving = false;
+    boarding.cancel();
+    driver.show();
+    vehicle = undefined;
+    daylight.reset();
     maps.clear();
-    vehicle?.reset();
-    if (vehicle) player.avoid(vehicle.footprint());
+    for (const car of vehicles) car.reset();
+    survey();
     player.reset();
     view.reset(player.position);
     dialogue.close();
@@ -74,15 +109,34 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
     mission.reset();
   }
 
-  /** Steps out once the car has almost stopped and a door has room to open. */
+  /** Gets out once the car has almost stopped. With the driver's side blocked, the player leaves by any free side. */
   function leaveCar() {
-    const spot = vehicle && Math.abs(vehicle.speed) < 1 ? vehicle.exit() : undefined;
-    if (!vehicle || !spot) return;
+    const car = vehicle, spot = car && Math.abs(car.speed) < 1 ? car.exit()?.clone() : undefined;
+    if (!car || !spot) return;
     driving = false;
-    vehicle.park();
-    player.avoid(vehicle.footprint());
-    player.stepOut(spot);
-    view.drive();
+    car.park();
+    survey();
+    const out = () => {
+      driver.show();
+      car.park();
+      player.stepOut(spot, car.heading);
+      vehicle = undefined;
+      view.drive();
+    };
+    const { step, door } = car.spec;
+    if (boarding.leave(car, () => { car.point(step.x, Math.min(step.z, door.back + 0.12), spot); out(); })) return;
+    out();
+  }
+
+  function takeCar(car: Vehicle) {
+    vehicle = car;
+    const start = () => {
+      driving = true;
+      car.park();
+      driver.show(car);
+      view.drive(car.root);
+    };
+    if (!boarding.enter(car, start)) start();
   }
 
   function hint() {
@@ -91,17 +145,17 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
       return Math.abs(vehicle.speed) < 1 ? `${speed} · W/S · Drive\u2002 A/D · Steer\u2002 E · Get out` : `${speed} · W/S · Drive\u2002 A/D · Steer\u2002 Space · Brake\u2002 H · Horn`;
     }
     if (partner) return dialogue.open ? "E · Close" : partner === guide ? "E · Talk to guide" : "E · Say hello";
-    if (vehicle?.near(player.position)) return "E · Drive";
+    if (boarding.active) return "";
+    const car = ride();
+    if (car) return `E · Drive the ${car.spec.name}`;
   }
 
   function interact() {
+    if (boarding.active || player.climbing) return;
     if (driving) return leaveCar();
     partner = listener();
-    if (!partner && vehicle?.near(player.position)) {
-      driving = true;
-      view.drive(vehicle.root);
-      return;
-    }
+    const car = !partner && ride();
+    if (car) return takeCar(car);
     if (!partner) return;
     dialogue.toggle();
     if (dialogue.open) partner.greet();
@@ -109,7 +163,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
   }
 
   const input = bindInput(renderer.domElement, view, {
-    reset, interact, mute: audio.toggle,
+    reset, interact, mute: audio.toggle, skip: daylight.skip,
     map() {
       maps.toggle();
       audio.pause(maps.open);
@@ -122,26 +176,36 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
   startLoop(renderer, (dt, now) => {
     // The city waits while the map is open
     if (maps.open) return;
+    adapt(dt);
     assets.clock.value += dt;
+    daylight.update(dt);
+    live?.(dt);
     const yaw = view.update(dt);
     if (driving && vehicle) {
       vehicle.update(dt, input);
+      driver.update(dt);
       view.chase(vehicle.heading, vehicle.speed, dt);
       player.ride(vehicle.position, vehicle.heading);
+    } else if (boarding.active && vehicle) {
+      boarding.update(dt);
+      if (boarding.aboard) view.attend(vehicle.root, vehicle.heading, dt);
+      else view.trail(player.rotation.y, player.velocity, dt);
     } else {
       player.update(dt, input, yaw);
       view.trail(player.rotation.y, player.velocity, dt);
     }
+    for (const car of vehicles) car.light(driving && car === vehicle, daylight.night);
+    WADER.value.set(player.position.x, player.position.z, player.wet && !driving ? 1 : 0);
     partner = listener();
     if (!partner) dialogue.close();
-    people.update(dt, now, player.position, driving && vehicle ? vehicle : undefined, vehicle?.position, dialogue.open ? partner : undefined, people.find(mission.target));
-    maps.update({ pos: player.position, heading: player.rotation.y, yaw, driving, car: vehicle?.position, objective: people.find(mission.target) });
+    people.update(dt, now, player.position, driving && vehicle ? vehicle : undefined, vehicles.map((car) => car.position), dialogue.open ? partner : undefined, people.find(mission.target));
+    maps.update({ pos: player.position, heading: player.rotation.y, yaw, driving, cars: vehicles.filter((car) => car !== vehicle).map((car) => car.position), objective: people.find(mission.target) });
     waypoint(maps.waypoint, now);
-    renderUI(dialogue.open ? partner : undefined, mission.label, hint(), { distance: maps.distance, waypoint: !!maps.waypoint, pos: player.position });
-    const step = driving ? 0 : before.distanceTo(player.position);
+    renderUI(dialogue.open ? partner : undefined, mission.label, hint(), { distance: maps.distance, waypoint: !!maps.waypoint, pos: player.position }, daylight.label, daylight.sky);
+    const step = driving || boarding.aboard || player.climbing || player.motion.airborne ? 0 : Math.hypot(before.x - player.position.x, before.z - player.position.z);
     before.copy(player.position);
     audio.update(dt, {
-      step: step < 2 ? step : 0, speed: driving && vehicle ? vehicle.speed : 0, engine: driving, horn: input.horn,
+      step: step < 2 ? step : 0, speed: driving && vehicle ? vehicle.speed : 0, engine: driving, growl: vehicle?.spec.growl ?? 1, horn: input.horn, night: daylight.night, impact: driving ? 0 : player.motion.impact, wet: player.wet,
       indoors: bazaar ? T.MathUtils.smoothstep(bazaar.radius + 6 - Math.hypot(player.position.x - bazaar.x, player.position.z - bazaar.z), 0, 12) : 0,
     });
     view.follow(player.position, dt);
@@ -149,6 +213,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
     if (finish) finish.render(scene);
     else renderer.render(scene, camera);
   });
+  return { scene, camera, player, vehicles, vehicle: vehicles[0], daylight };
 }
 
 /** Column of light over the waypoint, tall enough to see above the houses. */

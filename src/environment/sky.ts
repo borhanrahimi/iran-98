@@ -1,26 +1,30 @@
 import * as T from "three";
 import { BEHIND, type Clock } from "./kit";
+import { NIGHT } from "./night";
 
 /** Direction towards the sun: mid-afternoon, over the visitor's left shoulder. */
 export const SUN = new T.Vector3(-0.54, 0.68, 1.08).normalize();
 
 export const HAZE = new T.Color(0xcfe4f7);
-const zenith = new T.Color(0x4a93ec), middle = new T.Color(0x86bdf8);
+/** Upper sky colours, and where the sun and moon stand. `daylight.ts` changes them, and HAZE, in place. */
+export const SKY = { zenith: new T.Color(0x4a93ec), middle: new T.Color(0x86bdf8), sun: SUN.clone(), moon: SUN.clone().negate(), glow: new T.Color(1, 0.75, 0.45) };
+const { zenith, middle } = SKY;
 
 /** Gradient dome with drifting high cloud, plus a matching low-resolution environment map. */
 export function buildSky(scene: T.Scene, clock: Clock) {
   const material = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { clock, sun: { value: SUN }, haze: { value: HAZE }, middle: { value: middle }, zenith: { value: zenith } },
+    uniforms: { clock, night: NIGHT, sun: { value: SKY.sun }, moon: { value: SKY.moon }, glowing: { value: SKY.glow }, haze: { value: HAZE }, middle: { value: middle }, zenith: { value: zenith } },
     vertexShader: /* glsl */ `
       varying vec3 vDirection;
       void main() {
         vDirection = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        // Centred on the camera, so no walk can reach its edge
+        gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
-      uniform float clock;
-      uniform vec3 sun, haze, middle, zenith;
+      uniform float clock, night;
+      uniform vec3 sun, moon, glowing, haze, middle, zenith;
       varying vec3 vDirection;
       #include <common>
       float value(vec2 p) {
@@ -40,8 +44,18 @@ export function buildSky(scene: T.Scene, clock: Clock) {
         c = mix(c, zenith, smoothstep(0.12, 0.64, h));
         vec2 p = d.xz / (h + 0.16) * vec2(1.1, 2.0) + clock * 0.004;
         float cover = smoothstep(0.5, 0.82, cloud(p + cloud(p * 1.7) * 0.7)) * smoothstep(0.04, 0.26, h);
-        c = mix(c, vec3(1.0, 0.95, 0.88), cover * 0.1);
-        c += vec3(1.0, 0.75, 0.45) * (pow(glow, 8.0) * 0.18 + pow(glow, 900.0) * 6.0);
+        c = mix(c, vec3(1.0, 0.95, 0.88), cover * 0.1 * (1.0 - night));
+        c += glowing * (pow(glow, 8.0) * 0.18 + pow(glow, 900.0) * 6.0);
+        // Stars twinkle in a grid laid over the dome; the moon is a flat disc with two seas
+        if (night > 0.01 && d.y > 0.0) {
+          vec2 g = d.xz / (d.y + 0.35) * 46.0, cell = floor(g);
+          float seed = rand(cell);
+          float star = step(0.93, seed) * smoothstep(0.17, 0.05, length(fract(g) - 0.3 - 0.4 * vec2(rand(cell + 5.0), rand(cell + 9.0))));
+          c += vec3(0.75, 0.85, 1.0) * star * (0.6 + 0.4 * sin(clock * 2.0 + seed * 400.0)) * night * smoothstep(0.02, 0.25, d.y);
+          float m = dot(d, moon);
+          vec3 face = vec3(0.95, 0.96, 0.88) * (1.0 - 0.14 * step(length(d - moon - vec3(0.012, 0.012, 0.0)), 0.014) - 0.12 * step(length(d - moon + vec3(0.012, 0.004, 0.0)), 0.01));
+          c = mix(c, face, smoothstep(0.99925, 0.99935, m) * night) + vec3(0.35, 0.45, 0.7) * pow(max(m, 0.0), 160.0) * 0.35 * night;
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

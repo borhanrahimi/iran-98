@@ -2,11 +2,15 @@ import * as T from "three";
 import type { Block, City } from "../city";
 import { block } from "./architecture";
 import { shopSign } from "./district";
+import type { Clock } from "./kit";
 import { archWall, at, instances, merge, random, solid, tint, turned, worldUV, type Place } from "./kit";
 import { faceted, limb, plantBushes, plantFruitTrees } from "./lowpoly";
 import type { StreetMaterials } from "./neighborhood";
 import { groundShape, TURN, world, type XZ } from "./street";
+import { floodlit } from "./night";
+import { plantLamps } from "./lamps";
 import * as tex from "./textures";
+import { buildWater } from "./water";
 
 // Vakil Bazaar in miniature: a portal on the south square, a vaulted lane of shops, the domed
 // crossroads (chahar-suq), more shops, then an open caravanserai court. Everything is laid out in
@@ -16,7 +20,7 @@ const HALF = 2.3, BAY = 4, NORTH_BAYS = 6, SOUTH_BAYS = 3, APOTHEM = 5.6;
 const CROSS_FROM = NORTH_BAYS * BAY, CROSS = CROSS_FROM + APOTHEM, CROSS_TO = CROSS + APOTHEM;
 const COURT_FROM = CROSS_TO + SOUTH_BAYS * BAY, COURT_TO = COURT_FROM + 18, COURT_HALF = 11;
 const SPRING = 3.6, RISE = 2.55, CROWN = SPRING + RISE;
-const FRONT_WEST = -23, FRONT_EAST = 16, DOOR = 2.1;
+const FRONT_WEST = -24, FRONT_EAST = 16, DOOR = 2.1;
 
 /** World position of a point in the bazaar: `x` meters across the lane (+X east), `z` meters in from the portal. */
 export const inBazaar = (x: number, z: number): XZ => world(AXIS + x, START + z);
@@ -36,17 +40,27 @@ const benches: XZ[] = [[-5, 9], [5, 9]].map(([x, z]) => [x, COURT_FROM + z]);
 const squareTrees: XZ[] = [[-5, -11], [-5, -18], [-5, -25], [5.2, -11], [5.2, -18]];
 const bollards: XZ[] = [-1.05, 0, 1.05].map((x) => [x, -1.2]);
 
-const box = (x0: number, x1: number, z0: number, z1: number): Block => {
+/** The court's flat roof, reached by a stair along its west wall. */
+const ROOF = 5.2, STAIR = { from: COURT_FROM + 5.5, inner: -9.5, steps: 26, run: 0.3 };
+const LAMPS: XZ[] = [[-5, -14.5], [5.2, -14.5]];
+
+const box = (x0: number, x1: number, z0: number, z1: number, top?: number): Block => {
   const [x, z] = inBazaar((x0 + x1) / 2, (z0 + z1) / 2);
-  return { x, z, width: x1 - x0, depth: z1 - z0, turn: TURN };
+  return { x, z, width: x1 - x0, depth: z1 - z0, turn: TURN, ...(top !== undefined && { top }) };
 };
-const round = ([lx, lz]: XZ, radius: number): Block => {
+/** Low walls around the outer edge of the roof: x from and to, z from and to. */
+const parapets = [
+  [-COURT_HALF - 1.9, -COURT_HALF - 1.5, COURT_FROM, COURT_TO + 1.9], [COURT_HALF + 1.5, COURT_HALF + 1.9, COURT_FROM, COURT_TO + 1.9],
+  [-COURT_HALF - 1.9, COURT_HALF + 1.9, COURT_TO + 1.5, COURT_TO + 1.9],
+  [-COURT_HALF - 1.9, -COURT_HALF + 0.4, COURT_FROM, COURT_FROM + 0.4], [COURT_HALF - 0.4, COURT_HALF + 1.9, COURT_FROM, COURT_FROM + 0.4],
+];
+const round = ([lx, lz]: XZ, radius: number, top?: number): Block => {
   const [x, z] = inBazaar(lx, lz);
-  return { x, z, radius };
+  return { x, z, radius, ...(top !== undefined && { top }) };
 };
 export const bazaarBlocks: Block[] = [
   // Portal wall, and the corners that close the square
-  box(FRONT_WEST, -DOOR, -0.8, 0.6), box(DOOR, FRONT_EAST, -0.8, 0.6), box(7, FRONT_EAST, -2.4, 0), box(-16.2, -15.4, -9, 0),
+  box(FRONT_WEST, -DOOR, -0.8, 0.6), box(DOOR, FRONT_EAST, -0.8, 0.6), box(7, FRONT_EAST, -2.4, 0), box(-23.9, -23.1, -9, 0),
   // Shops on both sides of the lane
   ...[[0, CROSS_FROM], [CROSS_TO, COURT_FROM]].flatMap(([a, b]) => [box(-5.4, -HALF + 0.12, a, b), box(HALF - 0.12, 5.4, a, b)]),
   ...sides.map((turn): Block => {
@@ -55,17 +69,20 @@ export const bazaarBlocks: Block[] = [
   }),
   // Courtyard walls
   box(-COURT_HALF - 1.5, -HALF, COURT_FROM - 0.2, COURT_FROM + 0.5), box(HALF, COURT_HALF + 1.5, COURT_FROM - 0.2, COURT_FROM + 0.5),
-  box(-COURT_HALF - 1.5, COURT_HALF + 1.5, COURT_TO - 0.4, COURT_TO + 1.5),
-  box(-COURT_HALF - 1.5, -COURT_HALF + 0.4, COURT_FROM, COURT_TO), box(COURT_HALF - 0.4, COURT_HALF + 1.5, COURT_FROM, COURT_TO),
-  round([0, CROSS], 1.2), box(-2.3, 2.3, COURT_FROM + 6, COURT_FROM + 12),
-  ...courtTrees.map((p) => round(p, 0.4)), ...squareTrees.map((p) => round(p, 0.5)), ...bollards.map((p) => round(p, 0.12)),
-  ...benches.map(([x, z]) => box(x - 0.8, x + 0.8, z - 1.1, z + 1.1)),
+  box(-COURT_HALF - 1.5, COURT_HALF + 1.5, COURT_TO - 0.4, COURT_TO + 1.5, ROOF),
+  box(-COURT_HALF - 1.5, -COURT_HALF + 0.4, COURT_FROM, COURT_TO, ROOF), box(COURT_HALF - 0.4, COURT_HALF + 1.5, COURT_FROM, COURT_TO, ROOF),
+  // Stair, then the parapets around the roof
+  ...Array.from({ length: STAIR.steps }, (_, i) => box(-COURT_HALF, STAIR.inner, STAIR.from + i * STAIR.run, STAIR.from + (i + 1) * STAIR.run, ((i + 1) * ROOF) / STAIR.steps)),
+  ...parapets.map(([x0, x1, z0, z1]) => box(x0, x1, z0, z1)), ...LAMPS.map((p) => round(p, 0.13)),
+  round([0, CROSS], 1.2), { ...box(-2.35, 2.35, COURT_FROM + 5.95, COURT_FROM + 12.05, 0.4), basin: { rim: 0.32, floor: 0 } },
+  ...courtTrees.map((p) => round(p, 0.4)), ...squareTrees.map((p) => round(p, 0.5)), ...bollards.map((p) => round(p, 0.12, 0.81)),
+  ...benches.map(([x, z]) => box(x - 0.8, x + 0.8, z - 1.1, z + 1.1, 0.47)),
 ];
 
 const outline = (...points: XZ[]) => points.map(([x, z]) => inBazaar(x, z));
 export const bazaarMap: City["map"] = [
-  { kind: "paved", points: outline([-15.6, 0], [-15.6, -2], [FRONT_EAST - 9, -2], [FRONT_EAST - 9, 0]) },
-  { kind: "building", points: outline([-15.6, 0], [FRONT_EAST - 6, 0], [FRONT_EAST - 6, 2], [5.4, 2], [5.4, COURT_FROM - 2], [COURT_HALF + 2, COURT_FROM - 2], [COURT_HALF + 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_FROM - 2], [-5.4, COURT_FROM - 2], [-5.4, 2], [-15.6, 2]) },
+  { kind: "paved", points: outline([-23.1, 0], [-23.1, -2], [FRONT_EAST - 9, -2], [FRONT_EAST - 9, 0]) },
+  { kind: "building", points: outline([-23.1, 0], [FRONT_EAST - 6, 0], [FRONT_EAST - 6, 2], [5.4, 2], [5.4, COURT_FROM - 2], [COURT_HALF + 2, COURT_FROM - 2], [COURT_HALF + 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_FROM - 2], [-5.4, COURT_FROM - 2], [-5.4, 2], [-23.1, 2]) },
   { kind: "bazaar", points: outline([-HALF, -1], [HALF, -1], [HALF, COURT_FROM], [-HALF, COURT_FROM]) },
   { kind: "bazaar", points: Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) * Math.PI) / 4, r = APOTHEM / Math.cos(Math.PI / 8); return inBazaar(Math.sin(a) * r, CROSS + Math.cos(a) * r); }) },
   { kind: "paved", points: outline([-COURT_HALF, COURT_FROM], [COURT_HALF, COURT_FROM], [COURT_HALF, COURT_TO], [-COURT_HALF, COURT_TO]) },
@@ -237,10 +254,10 @@ function portalSign() {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  return new T.MeshStandardMaterial({ map, roughness: 0.45 });
+  return floodlit(new T.MeshStandardMaterial({ map, roughness: 0.45 }));
 }
 
-export function buildBazaar(scene: T.Object3D, m: StreetMaterials) {
+export function buildBazaar(scene: T.Object3D, m: StreetMaterials, clock: Clock) {
   const root = new T.Object3D(), rnd = random(1343);
   root.name = "Vakil Bazaar";
   const [ox, oz] = inBazaar(0, 0);
@@ -259,7 +276,7 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials) {
   const both = [Math.PI / 2, -Math.PI / 2];
 
   // Ground
-  solid(root, merge([groundShape([[-15.6, 2], [-15.6, -2], [FRONT_EAST - 3, -2], [FRONT_EAST - 3, 2]], 0, 4)]), m.paving, false);
+  solid(root, merge([groundShape([[-23, 2], [-23, -2], [FRONT_EAST - 3, -2], [FRONT_EAST - 3, 2]], 0, 4)]), m.paving, false);
   solid(root, merge([
     groundShape([[-HALF, 0], [HALF, 0], [HALF, CROSS_FROM + 1], [-HALF, CROSS_FROM + 1]].map(([x, z]): XZ => [x, z]), 0.012, 3),
     groundShape([[-7, CROSS_FROM - 1], [7, CROSS_FROM - 1], [7, CROSS_TO + 1], [-7, CROSS_TO + 1]], 0.008, 3),
@@ -279,7 +296,7 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials) {
   ]), painted, fronts.map((x) => ({ x, z: 0 })));
   solid(root, worldUV(merge([
     at(archWall(7.6, 8.8, 1.3, portal).rotateY(Math.PI), 0, 0, 0.6), block(0.7, 9.4, 1.7, -3.75, 0, -0.1), block(0.7, 9.4, 1.7, 3.75, 0, -0.1),
-    block(2.6, 3.1, 8.2, -16, 0, -5), block(1, 3.1, 2.4, 7.5, 0, -1.2),
+    block(1.6, 3.1, 8.2, -23.9, 0, -5), block(1, 3.1, 2.4, 7.5, 0, -1.2),
   ]), 2), plain);
   const spandrel = archWall(6.6, 6.7, 0.05, { width: portal.width + 0.5, spring: portal.spring, rise: portal.rise + 0.25 });
   solid(root, worldUV(at(spandrel.rotateY(Math.PI), 0, 0.02, -0.72), 1.7), tile, false);
@@ -375,7 +392,6 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials) {
   const px = 2.2, pz = 2.9, mid = COURT_FROM + 9;
   solid(root, merge([
     piece(px * 2, 0.4, 0.3, 0, 0, mid - pz, 0xe6d7bd), piece(px * 2, 0.4, 0.3, 0, 0, mid + pz, 0xe6d7bd), piece(0.3, 0.4, pz * 2 + 0.3, -px, 0, mid, 0xe6d7bd), piece(0.3, 0.4, pz * 2 + 0.3, px, 0, mid, 0xe6d7bd),
-    piece(px * 2, 0.28, pz * 2, 0, 0, mid, 0x2f9aa8),
     // Wooden day beds with cushions
     ...benches.flatMap(([x, z]) => [piece(1.5, 0.08, 2.1, x, 0.38, z, wood), piece(0.06, 0.4, 2.1, x + Math.sign(x) * 0.74, 0.44, z, wood),
       ...[-1, 1].flatMap((a) => [-1, 1].map((b) => piece(0.09, 0.4, 0.09, x + a * 0.66, 0, z + b * 0.95, darkWood))),
@@ -384,6 +400,21 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials) {
     ...squareTrees.flatMap(([x, z]) => [piece(1, 0.3, 1, x, 0, z, 0xe6d7bd), piece(0.84, 0.04, 0.84, x, 0.3, z, 0x7a5a3e)]),
     ...bollards.flatMap(([x, z]) => [drum(0.09, 0.11, 0.75, x, 0, z, 0x3a3d42), drum(0.1, 0.1, 0.06, x, 0.75, z, brass)]),
   ]), painted);
+  buildWater(root, clock, 0.28, [{ x: 0, z: mid, width: px * 2 - 0.3, length: pz * 2 - 0.3 }]);
+  // Stair and roof terrace
+  const flight = Array.from({ length: STAIR.steps }, (_, i) => ({ height: ((i + 1) * ROOF) / STAIR.steps, z: STAIR.from + (i + 0.5) * STAIR.run }));
+  const wide = COURT_HALF + STAIR.inner, centre = (STAIR.inner - COURT_HALF) / 2, deep = 1.9;
+  solid(root, worldUV(merge([
+    ...flight.map(({ height, z }) => block(wide, height - 0.05, STAIR.run, centre, 0, z)),
+    ...parapets.map(([x0, x1, z0, z1]) => block(x1 - x0, 0.8, z1 - z0, (x0 + x1) / 2, ROOF, (z0 + z1) / 2)),
+  ]), 2), plain);
+  solid(root, merge([
+    ...flight.map(({ height, z }) => piece(wide + 0.06, 0.05, STAIR.run + 0.03, centre, height - 0.05, z, 0xf0dfc0)),
+    ...[-1, 1].map((s) => piece(deep, 0.16, COURT_TO - COURT_FROM, s * (COURT_HALF + 0.55), ROOF - 0.16, (COURT_FROM + COURT_TO) / 2, 0xe2cba8)),
+    piece(2 * COURT_HALF + 3, 0.16, deep, 0, ROOF - 0.16, COURT_TO + 0.55, 0xe2cba8),
+    ...parapets.map(([x0, x1, z0, z1]) => piece(x1 - x0 + 0.12, 0.08, z1 - z0 + 0.12, (x0 + x1) / 2, ROOF + 0.8, (z0 + z1) / 2, 0xf0dfc0)),
+  ]), painted);
+  plantLamps(root, m.homes, LAMPS.map(([x, z]) => ({ x, z, turn: x < 0 ? 0 : Math.PI })));
   instances(root, new T.PlaneGeometry(1.4, 2).rotateX(-Math.PI / 2), carpets, benches.map(([x, z], i) => ({ x, y: 0.47, z, color: wool[i * 2] })), { cast: false });
   plantFruitTrees(root, m.leafy, painted, [...courtTrees, ...squareTrees].map(([x, z], i) => ({ x, y: 0.25, z, turn: i * 1.7, scale: 0.92 + (i % 3) * 0.06 })));
   // Pots of green along the front

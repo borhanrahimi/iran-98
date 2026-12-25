@@ -2,7 +2,7 @@
 
 ## Where we left off
 
-Shiraz is playable on `feature/game-architecture`. The working tree includes uncommitted character, pedestrian, camera and Peugeot 206 changes. Keep the untracked Blender and GLB files with their authoring scripts. Nothing was staged or committed in this session.
+Shiraz is playable on `feature/game-architecture`. The character, pedestrian, camera, Peugeot 206, bazaar and map work is committed in 9c23a59. The performance pass, movement, driver, day and night, clouds, stylized water, the Shiraz restyling, climbing, boarding, the Paykan and Patrol and the drawn icons after it are not committed yet.
 
 This pass changed `src/player.ts` and `scripts/check-gait.mjs`. A turn now eases out at the same angle even if a frame crosses the speed limit transition. At matching times across 30, 60 and 120 FPS, the maximum heading difference for a 90° turn dropped from 0.436° to under 0.000001°. Both directions passed.
 
@@ -16,7 +16,9 @@ The production build and the gait, district, driving and people scripts passed. 
 
 ## Added later the same night
 
-Vakil Bazaar, the full map with directions, a second mission step, synthesized sound and a loading screen. [docs/WORLD.md](docs/WORLD.md) describes them. These changes are uncommitted too.
+Vakil Bazaar, the full map with directions, a second mission step, synthesized sound and a loading screen. [docs/WORLD.md](docs/WORLD.md) describes them.
 
 - Listen to the sound and adjust the levels in `src/audio.ts`. It has only been tested without speakers.
-- Frame time is 37–44 ms on Intel UHD 770. Do a performance pass before adding more scenery.
+- The performance pass is done. See item 18 in [ROADMAP.md](ROADMAP.md) and `/performance.html`.
+- The flat pale disc behind the bazaar was the sky dome cut off by the draw distance. It is fixed.
+- Items 19 and 20 in [ROADMAP.md](ROADMAP.md) list what changed last and what is still open.

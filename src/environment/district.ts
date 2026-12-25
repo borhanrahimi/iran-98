@@ -1,16 +1,21 @@
 import * as T from "three";
 import type { Block, City } from "../city";
+import { carBlocks, GARAGE } from "../garage";
 import { block } from "./architecture";
 import { at, instances, merge, random, solid, tint, worldUV, type Place } from "./kit";
+import { Row as Houses } from "./houses";
+import { shopBoards } from "./signs";
 import { plantBushes, plantStreetTrees } from "./lowpoly";
 import type { StreetMaterials } from "./neighborhood";
-import { alongAt, groundShape, house, strip, STREET, world, type XZ } from "./street";
+import { floodlit } from "./night";
+import { alongAt, groundShape, strip, STREET, world, type XZ } from "./street";
 
 // Two blocks share the bent main street: the garden, and a residential block north of it.
 // Three cross streets and one east street close a loop around each. World coordinates in meters.
 type Span = [low: number, high: number];
 const SOUTH: Span = [14.5, 20.5], MIDDLE: Span = [-39.5, -33.5], NORTH: Span = [-73, -67], EAST: Span = [20.8, 26.8];
-const CROSS = [SOUTH, MIDDLE, NORTH];
+/** The three side streets, as spans of world z. */
+export const CROSS = [SOUTH, MIDDLE, NORTH];
 
 /** World x of a line running `across` meters from the axis of the main street, at world z. */
 const mainX = (across: number, z: number) => world(across, alongAt(across, z))[0];
@@ -52,10 +57,12 @@ const trees: XZ[] = [
   ...treeLine([rows[2].from[0] + 3, -73.6], [24, -73.6]),
 ];
 
+/** Taxi yellow. Parked cars of this colour are Paykans. */
+export const TAXI = 0xf2b51d;
 /** Cars parked along the new streets. */
 export const districtCars: (Place & { turn: number })[] = [
-  { x: 25.75, z: -8, turn: Math.PI, color: 0x7f8a92 }, { x: 25.75, z: -53, turn: Math.PI, color: 0xf0ede4 },
-  { x: 2, z: -38.45, turn: -Math.PI / 2, color: 0x35506b }, { x: -12, z: -71.95, turn: -Math.PI / 2, color: 0x8a3430 },
+  { x: 25.75, z: -8, turn: Math.PI, color: 0x3a3f46 }, { x: 25.75, z: -53, turn: Math.PI, color: TAXI },
+  { x: 2, z: -38.45, turn: -Math.PI / 2, color: 0xdfe1e2 }, { x: -12, z: -71.95, turn: -Math.PI / 2, color: 0x8a3430 },
 ].map((p) => ({ ...p, y: 0.01 }));
 
 export const districtBlocks: Block[] = [
@@ -63,9 +70,9 @@ export const districtBlocks: Block[] = [
     const { x, z, width } = strip(from, to, 1), back = HOUSE_DEPTH / 2 - 0.1;
     return { x: x - Math.sin(turn) * back, z: z - Math.cos(turn) * back, width, depth: HOUSE_DEPTH + 0.2, turn };
   }),
-  ...yardWalls.map(([a, b]) => strip(a, b, 0.5)),
+  ...yardWalls.map(([a, b]) => ({ ...strip(a, b, 0.5), top: 2.74 })),
   ...trees.map(([x, z]) => ({ x, z, radius: 0.2 })),
-  ...districtCars.map(({ x, z, turn }) => ({ x, z, width: 1.7, depth: 3.8, turn })),
+  ...districtCars.flatMap(({ x, z, turn, color }) => carBlocks(color === TAXI ? GARAGE.paykan : GARAGE.hatchback, x, z, turn)),
 ];
 
 const crossRoad = ([low, high]: Span): XZ[] => [[kerbX(low), low], [kerbX(high), high], [EAST[1], high], [EAST[1], low]];
@@ -99,7 +106,7 @@ export function shopSign(text: string, color: string) {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  return new T.MeshStandardMaterial({ map, roughness: 0.6 });
+  return floodlit(new T.MeshStandardMaterial({ map, roughness: 0.6 }));
 }
 
 /** Cross streets, pavements, houses, shops and street trees that close both walking loops. */
@@ -107,7 +114,7 @@ export function buildDistrict(parent: T.Object3D, m: StreetMaterials) {
   const rnd = random(206);
   // Paving lies just under the older pavements; roads and markings are layered with depth offsets
   const edge = Array.from({ length: 19 }, (_, i) => world(0.3, -8 - i * 5));
-  solid(parent, groundShape([...edge, [44, -92], [44, 36]], -0.01, 4), m.paving, false);
+  solid(parent, groundShape([...edge, [44, -92], [44, 36]], -0.01, 3.2), m.sidewalk, false);
   const asphalt = m.asphalt.clone(), marking = m.painted.clone();
   Object.assign(asphalt, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   Object.assign(marking, { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
@@ -143,39 +150,31 @@ export function buildDistrict(parent: T.Object3D, m: StreetMaterials) {
   instances(parent, merge([piece(-0.6, 0x2f8f3f), piece(0.6, 0xf3efe4)]), m.painted, kerbs);
 
   // One mesh per row keeps culling and camera probes cheap
-  const shops = [["نانوایی", "#8c4a24"], ["کتاب‌فروشی حافظ", "#0b6b7d"], ["فالوده شیرازی", "#7a2f4d"], ["عطاری", "#3f6b3a"]];
-  const bushes: Place[] = [], pots: T.BufferGeometry[] = [];
+  const bushes: Place[] = [], pots: T.BufferGeometry[] = [], boards = shopBoards();
   rows.forEach(({ from, to, turn }, r) => {
-    const length = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.round(length / 9.2);
-    const share = Array.from({ length: n }, (_, i) => [8.4, 10.2, 7.6, 9.4][(i + r) % 4]), sum = share.reduce((a, b) => a + b);
-    const walls: T.BufferGeometry[] = [], details: T.BufferGeometry[] = [];
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1]), n = Math.round(length / 11);
+    const share = Array.from({ length: n }, (_, i) => [9.6, 12.4, 10.4, 11.4][(i + r) % 4]), sum = share.reduce((a, b) => a + b);
+    const houses = new Houses();
     let done = 0;
     share.forEach((part, i) => {
-      const width = (part / sum) * length, t = (done + width / 2) / length, back = [0, 0.5, 0.15, 0.7][(i + r) % 4];
+      const width = (part / sum) * length, t = (done + width / 2) / length, back = [0, 0.5, 0.15, 0.7][(i + r) % 4], style = i + r * 5 + 2;
       const x = from[0] + (to[0] - from[0]) * t - Math.sin(turn) * back, z = from[1] + (to[1] - from[1]) * t - Math.cos(turn) * back;
-      const put = (geo: T.BufferGeometry) => at(geo, x, 0, z, turn);
-      const { wall, detail } = house({ width: width - 0.12, depth: HOUSE_DEPTH - back, floors: [2, 3, 2, 2, 3][(i + r * 2) % 5], bays: width > 9 ? 4 : 3, balcony: (i + r) % 2 === 0, style: i + r * 3 });
-      walls.push(...wall.map(put));
-      details.push(...detail.map(put));
-      if (i === 1) {
-        // A shop awning and sign over the ground floor
-        details.push(put(tint(at(new T.BoxGeometry(width * 0.7, 0.06, 1).rotateX(0.32), 0, 2.72, 0.5), [0xb5472f, 0x1f7f86, 0xc26a8c, 0x5f8a45][r])));
-        const sign = new T.Mesh(at(new T.PlaneGeometry(2.9, 0.63), 0, 3.12, 0.26), shopSign(shops[r][0], shops[r][1]));
-        sign.position.set(x, 0, z);
-        sign.rotation.y = turn;
-        parent.add(sign);
-        details.push(put(tint(block(3.0, 0.72, 0.16, 0, 2.76, 0.17), 0x2a2d33)));
-      } else if (back > 0.4) {
-        pots.push(put(block(1.5, 0.45, 0.5, -width * 0.3, 0, 0.3)));
+      // The row north of the garden is the shopping street; elsewhere there is a shop now and then
+      const shop = r === 0 ? i < 3 : i % 4 === 1;
+      houses.add({ width: width - 0.12, depth: HOUSE_DEPTH - back, floors: [3, 4, 3, 2, 4][(i + r * 2) % 5], style, shop: shop ? 1 + i * 3 + r * 5 : undefined }, x, z, turn);
+      if (!shop && back > 0.4) {
+        pots.push(at(block(1.5, 0.45, 0.5, -style % 2 ? width * 0.05 : -width * 0.05, 0, 0.3), x, 0, z, turn));
         for (const e of [-0.4, 0.4]) {
-          const p = new T.Vector3(-width * 0.3 + e, 0, 0.3).applyAxisAngle(T.Object3D.DEFAULT_UP, turn);
+          const p = new T.Vector3((-style % 2 ? width * 0.05 : -width * 0.05) + e, 0, 0.3).applyAxisAngle(T.Object3D.DEFAULT_UP, turn);
           bushes.push({ x: x + p.x, y: 0.38, z: z + p.z, scale: 0.6 + rnd() * 0.15, turn: rnd() * 6 });
         }
       }
       done += width;
     });
-    solid(parent, worldUV(merge(walls), 3), m.facade);
-    solid(parent, merge(details), m.painted);
+    if (houses.brick.length) solid(parent, worldUV(merge(houses.brick), 2), m.brick);
+    if (houses.stone.length) solid(parent, worldUV(merge(houses.stone), 3), m.facade);
+    solid(parent, merge(houses.detail), m.homes);
+    if (houses.boards.length) solid(parent, merge(houses.boards), boards, false);
   });
   solid(parent, worldUV(merge(pots), 2), m.stone);
   plantBushes(parent, m.leafy, m.painted, bushes);

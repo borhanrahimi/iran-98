@@ -2,14 +2,23 @@ import * as T from "three";
 import type { Block, City } from "../city";
 import type { Assets } from "../assets";
 import { block, buildPavilion } from "./architecture";
+import { argBlocks, argMap, buildArg } from "./arg";
 import { bazaarBlocks, bazaarMap, buildBazaar } from "./bazaar";
-import { parkCars } from "./car";
+import { boulevardBlocks, boulevardMap, buildBoulevard } from "./boulevard";
+import { buildOldQuarter, buildSkyline } from "./skyline";
+import { carBlocks, GARAGE } from "../garage";
+import { parkCars, parkClassic } from "./car";
+import { buildPatrol, buildPaykan } from "./classics";
+import { splitIntoCells } from "./cells";
 import { at, instances, merge, random, solid, tint, worldUV, type Clock, type Place } from "./kit";
 import { plantBougainvillea, plantCanopy, plantFruitTrees, plantRoses, plantSpires } from "./lowpoly";
 import { foliage } from "./materials";
+import { daylit, floodlit, lamplit } from "./night";
+import { placeLanterns, plantLamps } from "./lamps";
+import { buildClouds } from "./clouds";
 import { buildHills } from "./mountains";
-import { buildSky } from "./sky";
-import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction } from "./district";
+import { buildSky, SKY } from "./sky";
+import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction, TAXI } from "./district";
 import { bend, buildStreet, followBend, groundShape, ORIGIN, pier, starScreen, STREET, streetTrees, strip, TURN, world, type XZ } from "./street";
 import * as tex from "./textures";
 import { buildWater } from "./water";
@@ -18,20 +27,25 @@ function createMaterials(clock: Clock) {
   const lit = (options: T.MeshStandardMaterialParameters) => new T.MeshStandardMaterial({ roughness: 0.88, ...options });
   const relief = (k: number) => ({ normalScale: new T.Vector2(k, k) });
   const stone = lit({ map: tex.stoneTexture(), roughness: 0.8 });
-  const facade = tex.facadeTextures();
+  const facade = tex.facadeTextures(), buff = tex.buffBrickTextures(), brick = tex.buffBrickTextures(0xe4d0ab, "#c9b590");
   return {
     stone,
     paving: lit({ ...tex.pavingTextures(), ...relief(0.35) }),
     ashlar: lit({ ...tex.ashlarTextures(), ...relief(0.3) }),
     // The house fronts face away from the sun; a little self-light stands in for the bright street
-    facade: lit({ ...facade, ...relief(0.3), vertexColors: true, emissive: 0xfff0dc, emissiveMap: facade.map, emissiveIntensity: 0.3 }),
-    buff: lit({ ...tex.buffBrickTextures(), ...relief(0.4) }),
+    facade: daylit(lit({ ...facade, ...relief(0.3), vertexColors: true, emissive: 0xfff0dc, emissiveMap: facade.map, emissiveIntensity: 0.3 })),
+    // The pale yellow brick of newer houses
+    brick: daylit(lit({ ...brick, ...relief(0.4), vertexColors: true, emissive: 0xfff0dc, emissiveMap: brick.map, emissiveIntensity: 0.26 })),
+    buff: lit({ ...buff, ...relief(0.4) }),
+    sidewalk: lit({ ...tex.sidewalkTextures(), ...relief(0.3) }),
     asphalt: lit({ map: tex.asphaltTexture(), roughness: 0.95 }),
     lawn: lit({ map: tex.lawnTexture(), color: 0xd6f09a, roughness: 1 }),
     earth: lit({ color: 0xc9a77c, roughness: 1 }),
-    sign: lit({ color: 0xc2dbef, map: tex.signTexture(), roughness: 0.35 }),
+    sign: floodlit(lit({ color: 0xc2dbef, map: tex.signTexture(), roughness: 0.35 })),
     painted: lit({ vertexColors: true, roughness: 0.8 }),
-    petals: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x7a2c48 }),
+    /** Painted parts of houses and lamps. Those marked as glowing light up at night. */
+    homes: lamplit(lit({ vertexColors: true, roughness: 0.8 })),
+    petals: daylit(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, emissive: 0x7a2c48 })),
     leafy: foliage(null, clock, 0.005, 0.16),
     // The pavilion keeps its mosaic ceiling; outside it is plain stone under green copper
     frieze: stone,
@@ -49,15 +63,19 @@ const GATE: XZ = [3.58, 5.28], GATE_TURN = -0.35, GATE_LENGTH = 12.5;
 const gate = (x: number, z: number): XZ => [
   GATE[0] + x * Math.cos(GATE_TURN) + z * Math.sin(GATE_TURN), GATE[1] - x * Math.sin(GATE_TURN) + z * Math.cos(GATE_TURN),
 ];
+const PAVILION_TALL = 1.08;
 const PAVILION = { x: 7.9, z: -16, scale: 0.96 };
 const POOL = { x: 4.95, z: -3.7, width: 3.6, length: 8.6 };
 /** The drivable car, parked with its nose angled slightly towards the kerb. */
 export const CAR = { x: -2.08, z: -3.45, turn: Math.PI - 0.1 };
+/** The two classics stand further down the kerb, south of the first corner. */
+const PAYKAN = { x: -2.05, z: 14.2, turn: Math.PI }, PATROL = { x: -2.12, z: 22.6, turn: Math.PI };
 /** Simple cars parked along the main street, in street coordinates. */
 const STREET_CARS = [
-  { x: -6.65, z: -17, turn: 0, color: 0xf4f2ea }, { x: -6.65, z: -34, turn: 0, color: 0x7d2f2c }, { x: -6.65, z: 12, turn: 0, color: 0x4d6a86 },
-];
-const TREE: XZ = [-3.0, -0.6];
+  { z: -17, color: 0xf4f2ea }, { z: -34, color: TAXI }, { z: -39.5, color: 0xb9bec1 }, { z: 12, color: TAXI }, { z: 25, color: 0xe9e8ec }, { z: -58, color: 0x30343a },
+].map((car) => ({ ...car, x: STREET.westKerb + 1.05, turn: 0 }));
+/** The big shade tree, in world coordinates. It stands on the wide pavement, clear of the road and the way to the gate. */
+const TREE: XZ = [6.2, 10.4];
 const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];
 const FRUIT: XZ[] = [[1.5, -11.2], [-2.6, -7.5], [-4.2, -12.5], [-1.4, -16.5], [11.6, -7.6], [12.6, -2.6], [13.4, -12.8], [12.4, 3.2], [-0.4, -21], [-2.9, -4.6], [-6.4, -15.6]];
 // The wall swings out from the gate pier towards the kerb, turning its pierced screens to the visitor
@@ -66,25 +84,49 @@ const wallLine = Array.from({ length: BAYS + 1 }, (_, i) => world(wallX(i), WALL
 const wallEnd = wallLine[BAYS], gateEnd = gate(GATE_LENGTH, 0);
 const EAST = 18.5, NORTH = wallEnd[1];
 
+/** The pavilion's round steps, columns and tomb, which nobody climbs on. Matches buildPavilion. */
+const pavilionBlocks: Block[] = [
+  ...Array.from({ length: 5 }, (_, i): Block => ({ x: PAVILION.x, z: PAVILION.z, radius: (5.75 - i * 0.33) * PAVILION.scale, top: (i + 1) * 0.17 * PAVILION_TALL })),
+  ...Array.from({ length: 8 }, (_, i): Block => {
+    const a = ((i + 0.5) * Math.PI) / 4;
+    return { x: PAVILION.x + 3.75 * PAVILION.scale * Math.cos(a), z: PAVILION.z + 3.75 * PAVILION.scale * Math.sin(a), radius: 0.33 };
+  }),
+  { x: PAVILION.x, z: PAVILION.z, width: 1.5, depth: 2.65, turn: 0 },
+];
+/** Lamps around the garden block, in world coordinates. Those on the main street belong to `boulevard.ts`. */
+const LAMPS = [
+  ...[[20.3, 4.6], [20.3, -14], [20.3, -57.6]].map(([x, z]) => ({ x, z, turn: 0 })),
+  ...[[27.4, -4.4], [27.4, -30.6], [27.4, -47.9]].map(([x, z]) => ({ x, z, turn: Math.PI })),
+  { x: 8.2, z: -40.3, turn: -Math.PI / 2 }, { x: 6.4, z: -66.2, turn: Math.PI / 2 },
+];
 const onStreet = (x: number, z: number, width: number, depth: number): Block => {
   const [wx, wz] = world(x, z);
   return { x: wx, z: wz, width, depth, turn: TURN + Math.atan(bend(z).slope) };
 };
-const round = ([x, z]: XZ, radius: number): Block => ({ x, z, radius });
+const round = ([x, z]: XZ, radius: number, top?: number): Block => ({ x, z, radius, ...(top !== undefined && { top }) });
+/** Gives the top of a wall or box, which makes it something to climb on. */
+const topped = (block: Block, top: number): Block => ({ ...block, top });
+/** Tops of the garden walls, their piers and the raised rose bed, as built below. */
+const WALLS = { street: 2.54, pier: 2.91, gate: 3.51, far: 2.74, name: 3.29, corner: 3.72, bed: 0.72, tub: 0.55 };
 
 const CORNER = strip([25.6, 23.9], [29.4, 21.3], 0.5);
 /** Solid footprints the player walks around. They follow the constants that place the scenery. */
 export const blocks: Block[] = [
-  ...wallLine.slice(1).map((end, i) => strip(wallLine[i], end, 0.6)), strip(gate(0, 0), gateEnd, 0.85), strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3),
-  strip(gateEnd, [EAST, NORTH], 0.6), strip(wallEnd, [EAST, NORTH], 0.6), onStreet(WALL_X, WALL_FROM, 1, 1),
-  onStreet(TREE[0], TREE[1], 0.9, 0.9),
+  ...wallLine.slice(1).map((end, i) => topped(strip(wallLine[i], end, 0.6), WALLS.street)), ...wallLine.slice(1).map(([x, z]): Block => ({ x, z, width: 0.56, depth: 0.7, turn: TURN, top: WALLS.pier })),
+  topped(strip(gate(0, 0), gateEnd, 0.85), WALLS.name), topped(strip(gate(0, 0), gate(0.86, 0), 0.9), WALLS.corner), topped(strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3), WALLS.bed),
+  topped(strip(gateEnd, [EAST, NORTH], 0.6), WALLS.far), topped(strip(wallEnd, [EAST, NORTH], 0.6), WALLS.far), topped(onStreet(WALL_X, WALL_FROM, 1, 1), WALLS.gate),
+  round(TREE, 0.5), ...boulevardBlocks, ...argBlocks,
   ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(17.4, 33.2, 9.4, 27.4),
-  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.map(({ x, z }) => onStreet(x, z, 1.7, 3.8)), ...districtBlocks, ...bazaarBlocks,
+  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.flatMap(({ x, z, color }) => {
+    const { x: wx, z: wz, turn = 0 } = onStreet(x, z, 1, 1);
+    return carBlocks(color === TAXI ? GARAGE.paykan : GARAGE.hatchback, wx, wz, turn);
+  }), ...districtBlocks, ...bazaarBlocks,
   // Garden wall between the corner houses of the square
   CORNER,
-  { x: POOL.x, z: POOL.z, width: POOL.width + 0.7, depth: POOL.length + 0.7, turn: 0 },
-  round([PAVILION.x, PAVILION.z], 5.8 * PAVILION.scale),
-  ...TUBS.map((p) => round(p, 0.5)), ...FRUIT.map((p) => round(p, 0.2)),
+  { x: POOL.x, z: POOL.z, width: POOL.width + 0.7, depth: POOL.length + 0.7, turn: 0, top: 0.2, basin: { rim: 0.33, floor: -0.1 } },
+  ...pavilionBlocks,
+  ...LAMPS.map(({ x, z }) => round([x, z], 0.13)),
+  ...TUBS.map((p) => round(p, 0.5, WALLS.tub)), ...FRUIT.map((p) => round(p, 0.2)),
 ];
 
 const lawns: XZ[][] = [
@@ -100,11 +142,13 @@ const alongStreet = (x0: number, x1: number, from: number, to: number): XZ[] => 
 /** Everything on the map is drawn from the constants that place the scenery, so it cannot drift from the game world. */
 export const map: City["map"] = [
   // Walkable ground, then what stands on it
-  { kind: "paved", points: [...[46, -9, -14, -19, -24, -29, -96].map((z) => world(STREET.west, z)), [28.8, -75], [28.8, 21.7], [25.8, 23.7], world(13, 20), world(13, 46)] },
+  { kind: "paved", points: [...[46, -9, -14, -19, -24, -29, -101].map((z) => world(STREET.west, z)), [28.8, -86], [28.8, 21.7], [25.8, 23.7], world(13, 20), world(13, 46)] },
   { kind: "road", points: alongStreet(STREET.westKerb, STREET.eastKerb, STREET.from, STREET.to) },
-  { kind: "building", points: alongStreet(STREET.west - 9, STREET.west, 40, -96) },
+  { kind: "building", points: alongStreet(STREET.west - 9, STREET.west, 40, -90) },
   { kind: "building", points: alongStreet(13, 22, 46, 20) },
   ...districtMap,
+  ...boulevardMap,
+  ...argMap,
   { kind: "garden", points: [GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()] },
   ...lawns.map((points) => ({ kind: "park" as const, points })),
   { kind: "water", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]): XZ => [POOL.x + (x * POOL.width) / 2, POOL.z + (z * POOL.length) / 2]) },
@@ -113,7 +157,7 @@ export const map: City["map"] = [
 ];
 
 /** A Shiraz street corner opening into a fictional garden inspired by Hafezieh. */
-export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
+export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   const m = createMaterials(clock), rnd = random(1998);
   // Plain Object3Ds: the characters stay the only groups at the top of the scene
   const garden = new T.Object3D(), street = new T.Object3D(), gateway = new T.Object3D();
@@ -124,10 +168,15 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   gateway.rotation.y = GATE_TURN;
   scene.add(garden, street, gateway);
   buildSky(scene, clock);
+  const drift = buildClouds(scene, SKY.sun);
   buildHills(garden);
   buildStreet(street, m, isJunction);
+  buildBoulevard(street, m);
   buildDistrict(garden, m);
-  buildBazaar(garden, m);
+  buildArg(garden, m);
+  buildSkyline(garden, { minX: -62, maxX: 40, minZ: -84, maxZ: 125 });
+  buildOldQuarter(garden, m);
+  buildBazaar(garden, m, clock);
   solid(garden, worldUV(at(block(CORNER.width!, 2.8, 0.5), CORNER.x, 0, CORNER.z, CORNER.turn), 2), m.buff);
 
   // Ground
@@ -187,7 +236,7 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   // Pavilion and pool
   const shrine = new T.Object3D();
   shrine.position.set(PAVILION.x, 0, PAVILION.z);
-  shrine.scale.set(PAVILION.scale, 1.08, PAVILION.scale);
+  shrine.scale.set(PAVILION.scale, PAVILION_TALL, PAVILION.scale);
   garden.add(shrine);
   buildPavilion(shrine, m, 0, 0);
   for (const s of [-1, 1]) {
@@ -199,6 +248,9 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   edging.push(at(block(sillAcross.width!, 0.02, 0.7), sillAcross.x, 0, sillAcross.z, sillAcross.turn));
   solid(garden, worldUV(merge(edging), 2), m.stone);
   buildWater(garden, clock, 0.12, [POOL]);
+  const cornerX = POOL.width / 2 + 0.18, cornerZ = POOL.length / 2 + 0.18;
+  placeLanterns(garden, m.homes, [-1, 1].flatMap((a) => [-1, 0, 1].map((b) => ({ x: POOL.x + a * cornerX, y: 0.2, z: POOL.z + b * cornerZ }))));
+  plantLamps(garden, m.homes, LAMPS);
 
   // Planting
   const spires: Place[] = [], beds: Place[] = [];
@@ -215,21 +267,23 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
       beds.push({ x: x0 + ((x1 - x0) * i) / n + (rnd() - 0.5) * 0.15, y: 0.03, z: z0 + ((z1 - z0) * i) / n, scale: 0.8 + rnd() * 0.35, turn: rnd() * 6 });
   plantRoses(garden, m.leafy, m.petals, beds);
 
-  // Parked cars, and the shade tree in a planted bay behind them
+  // The shade tree in its stone ring, with bougainvillea grown through one side
   const [tx, tz] = TREE;
-  solid(street, worldUV(merge([block(0.9, 0.1, 0.9, tx, -0.02, tz)]), 2), m.stone);
-  plantCanopy(street, m.leafy, m.painted, [tx, 0.1, tz], [
+  solid(garden, worldUV(merge([block(0.98, 0.16, 0.98, tx, 0, tz)]), 2), m.stone);
+  plantCanopy(garden, m.leafy, m.painted, [tx, 0.1, tz], [
     [-0.1, 4.4, 1.2, 1.1], [-1.4, 3.55, -0.3, 1.15], [-0.3, 3.65, -1.0, 0.95], [0.9, 4.1, -1.2, 0.85], [-2.4, 3.75, -1.4, 0.95], [-1.3, 4.35, -1.9, 0.9], [-1.6, 4.2, 1.7, 1],
   ]);
   const sprays: Place[] = [];
   for (let i = 0; i < 34; i++) {
     const t = rnd();
-    sprays.push({ x: tx + 0.4 + t * 2.4, y: 3.45 + rnd() * 0.75 - t * 0.12, z: tz - 1.5 - rnd() * 0.7, scale: 0.5 + rnd() * 0.4, turn: rnd() * 6 });
+    sprays.push({ x: tx - 0.4 - t * 2.4, y: 3.45 + rnd() * 0.75 - t * 0.12, z: tz - 1.5 - rnd() * 0.7, scale: 0.5 + rnd() * 0.4, turn: rnd() * 6 });
   }
-  // More bougainvillea spills from the first balconies across the road
-  for (let i = 0; i < 46; i++) sprays.push({ x: STREET.west + 1 + rnd() * 0.3, y: 4.2 - rnd() * 1.3, z: [-6, -24][i % 2] - rnd() * 3, scale: 0.8 + rnd() * 0.6, turn: rnd() * 6 });
-  plantBougainvillea(street, m.leafy, m.petals, sprays);
+  plantBougainvillea(garden, m.leafy, m.petals, sprays);
   followBend(street);
   const bays = STREET_CARS.map((p) => ({ ...p, y: -0.02, x: p.x + bend(p.z).x, turn: p.turn + Math.atan(bend(p.z).slope) }));
-  return parkCars(street, m.painted, { ...CAR, y: -0.02, color: 0xe9e8ec }, [{ parent: street, places: bays }, { parent: garden, places: districtCars }], loadGLB);
+  await parkCars(street, m.painted, { ...CAR, y: -0.02, color: 0xe9e8ec }, [{ parent: street, places: bays }, { parent: garden, places: districtCars }], loadGLB);
+  parkClassic(street, buildPaykan(), GARAGE.paykan, { ...PAYKAN, y: -0.02 });
+  parkClassic(street, buildPatrol(), GARAGE.patrol, { ...PATROL, y: -0.02 });
+  splitIntoCells(scene);
+  return drift;
 }

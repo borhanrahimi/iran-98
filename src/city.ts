@@ -1,8 +1,13 @@
 import type { Scene } from "three";
 import type { Assets } from "./assets";
 import type { Look } from "./character";
+import type { CarSpec } from "./garage";
+import type { IconName } from "./icons";
 
-/** Solid footprint on the ground: a circle, or a box turned about its centre. */
+/**
+ * Solid footprint on the ground: a circle, or a box turned about its centre. With a `top` the player can
+ * stand on it, stepping up if it is low enough and jumping otherwise. Cars and directions go around every block.
+ */
 export interface Block {
   x: number;
   z: number;
@@ -10,6 +15,10 @@ export interface Block {
   width?: number;
   depth?: number;
   turn?: number;
+  /** Height of its walkable upper face. Leave it out for walls and anything nobody should climb. */
+  top?: number;
+  /** A basin: inside a rim this wide, the floor lies at `floor` under shallow water. */
+  basin?: { rim: number; floor: number };
 }
 
 /** A townsperson: either standing at `at`, or walking `route`. */
@@ -49,15 +58,16 @@ export interface City {
     translation: string;
   };
   people?: Person[];
-  /** Name of the scenery object the player can drive. */
-  car?: string;
-  /** Obstacles inside the bounds, except the drivable car. */
+  /** Cars the player can drive. Each finds its scenery object by name. */
+  cars?: CarSpec[];
+  /** Obstacles inside the bounds, except the drivable cars. */
   blocks?: Block[];
   /** Ground outlines for the map, drawn in order. */
   map: { kind: Ground; points: [x: number, z: number][] }[];
   /** Named spots. Entering `radius` shows the name; the map lists them as destinations. */
-  places: { name: string; persian: string; x: number; z: number; radius: number; icon: string }[];
+  places: { name: string; persian: string; x: number; z: number; radius: number; icon: IconName }[];
   /** People to visit, in order, by `id`. The guide's id is "guide". */
   mission: { steps: { objective: string; who: string }[]; completed: string };
-  build(scene: Scene, assets: Assets): void | Promise<void>;
+  /** Builds the scenery. May return a function that moves it, called with the seconds since the last frame. */
+  build(scene: Scene, assets: Assets): Promise<((dt: number) => void) | void>;
 }

@@ -518,11 +518,11 @@ export function facadeTextures() {
   }, 0.04);
 }
 
-/** Slim buff brick, 2 m square. */
-export function buffBrickTextures() {
-  return masonry(1024, "#d9ae7c", (slab) => {
+/** Slim brick, 2 m square. The default is the warm buff of the old walls. */
+export function buffBrickTextures(tone = 0xecc491, joint = "#d9ae7c") {
+  return masonry(1024, joint, (slab) => {
     const rows = 24, d = 1024 / rows;
-    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -64 : 0; x < 1024; x += 128) slab(x, r * d, 128, d, 0xecc491, 0.045, 1.6);
+    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -64 : 0; x < 1024; x += 128) slab(x, r * d, 128, d, tone, 0.045, 1.6);
   }, 0.06);
 }
 
@@ -631,4 +631,120 @@ export function signTexture() {
       ctx.fillRect(0, i - 24, 1024, 2);
     }
   }));
+}
+
+/** Small concrete pavement tiles in two tones, 3.2 m square. */
+export function sidewalkTextures() {
+  return masonry(512, "#a89b8b", (slab) => {
+    const n = 8, d = 512 / n;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) slab(c * d, r * d, d, d, (r % 4 === 1 && c % 4 === 1) || (r % 4 === 2 && c % 4 === 2) ? 0xb98f78 : 0xcfc3b1, 0.035, 1.4);
+  }, 0.08);
+}
+
+/** Brickwork of the Arg's towers: bands of zigzag and stacked diamonds in raised, darker brick. One eighth of the way round, foot to top. */
+export function argTowerTexture() {
+  return texture(paint(256, 1024, (ctx) => {
+    const rnd = random(1766), w = 16, h = 8, dark = 0x8a6139, plain = 0xd9ae78;
+    for (let r = 0; r < 128; r++) for (let c = 0; c < 16; c++) {
+      const up = 127 - r, x = Math.abs(c - 7.5), band = up % 34;
+      const zigzag = band < 14 && (band + Math.round(x)) % 7 < 3;
+      const y = Math.abs(band - 24), diamond = band >= 16 && band < 32 && (Math.abs(y + x - 7) < 1 || y + x < 3);
+      const line = band === 14 || band === 15 || band >= 32;
+      ctx.fillStyle = shade(up < 12 ? plain : zigzag || diamond ? dark : line ? 0xb98a55 : plain, 0.93 + rnd() * 0.12);
+      ctx.fillRect(c * w, r * h, w - 1, h - 1);
+    }
+    weather(ctx, 0.08, 2);
+  }));
+}
+
+/** Tile picture over the Arg's gate, after the legend of Rostam and the white demon. */
+export function rostamTexture() {
+  return texture(paint(704, 512, (ctx) => {
+    const rnd = random(5), oval = (x: number, y: number, a: number, b: number, color: string, turn = 0) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x, y, a, b, turn, 0, TAU);
+      ctx.fill();
+    };
+    const line = (color: string, width: number, ...points: [number, number][]) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.lineCap = ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (const [x, y] of points) ctx.lineTo(x, y);
+      ctx.stroke();
+    };
+    ctx.fillStyle = "#e9eee6";
+    ctx.fillRect(0, 0, 704, 512);
+    ctx.fillStyle = "#b9d4a0";
+    ctx.fillRect(0, 400, 704, 112);
+    for (const x of [70, 640]) { oval(x, 250, 34, 150, "#2f7f56"); line("#6b4526", 12, [x, 400], [x, 440]); }
+    for (let i = 0; i < 46; i++) rosette(ctx, 40 + rnd() * 624, i % 3 ? 420 + rnd() * 80 : 40 + rnd() * 200, 9 + rnd() * 7, 6, ["#d9518a", "#e8a03a", "#4a7fc0"][i % 3], "#fff3c4");
+    // The red horse Rakhsh
+    oval(200, 330, 82, 42, "#c8503c");
+    line("#c8503c", 34, [140, 310], [112, 240]);
+    oval(98, 226, 34, 17, "#c8503c", -0.5);
+    for (const x of [140, 170, 235, 262]) line("#a83f30", 14, [x, 350], [x - 6, 438]);
+    line("#2c2a33", 12, [120, 215], [150, 290]);
+    // Rostam in his spotted coat, sword raised
+    line("#7a5a34", 22, [330, 380], [318, 446]);
+    line("#7a5a34", 22, [372, 380], [392, 446]);
+    oval(350, 320, 46, 76, "#e08a2c");
+    for (let i = 0; i < 16; i++) oval(320 + rnd() * 60, 265 + rnd() * 105, 5, 5, "#5a3315");
+    line("#1f8f8a", 24, [380, 285], [430, 235]);
+    line("#1f8f8a", 24, [322, 285], [292, 330]);
+    line("#e6e9ee", 9, [430, 235], [470, 130]);
+    oval(350, 215, 30, 34, "#e8b88c");
+    oval(350, 242, 26, 26, "#33241f");
+    oval(350, 188, 36, 20, "#d8b24a");
+    line("#d8b24a", 8, [322, 182], [306, 150]);
+    line("#d8b24a", 8, [378, 182], [394, 150]);
+    // The white demon
+    line("#f6f5f0", 34, [505, 370], [478, 446]);
+    line("#f6f5f0", 34, [560, 370], [586, 446]);
+    oval(530, 320, 58, 78, "#f8f7f2");
+    line("#f6f5f0", 28, [490, 285], [448, 330]);
+    line("#f6f5f0", 28, [570, 285], [612, 330]);
+    oval(530, 215, 42, 38, "#f8f7f2");
+    for (let i = 0; i < 24; i++) oval(485 + rnd() * 90, 260 + rnd() * 120, 6, 6, "#5c6f86");
+    for (const s of [-1, 1]) { line("#c99a3a", 11, [530 + s * 28, 190], [530 + s * 48, 150]); oval(530 + s * 15, 210, 6, 8, "#b3261f"); }
+    line("#b3261f", 7, [512, 234], [548, 234]);
+    // Tile joints and a flowered border
+    ctx.strokeStyle = "rgba(90,110,120,.35)";
+    ctx.lineWidth = 2;
+    for (let x = 64; x < 704; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke(); }
+    for (let y = 64; y < 512; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(704, y); ctx.stroke(); }
+    ctx.strokeStyle = "#1d6fa3";
+    ctx.lineWidth = 30;
+    ctx.strokeRect(15, 15, 674, 482);
+    for (let x = 15; x < 704; x += 48) for (const y of [15, 497]) rosette(ctx, x, y, 11, 6, "#f3dc8c", "#c8503c");
+  }));
+}
+
+/** Four storeys of plain windows, 12.4 m square, and which of them are lit at night. */
+export function skylineTextures() {
+  const rnd = random(33), lit: [number, number, number, number][] = [];
+  const map = texture(paint(256, 256, (ctx) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 4; r++) {
+      ctx.fillStyle = "#dcd6cc";
+      ctx.fillRect(8, r * 64 + 60, 248, 4);
+      for (let c = 0; c < 4; c++) {
+        const w = [44, 30, 44, 22][c], x = c * 64 + 34 - w / 2, y = r * 64 + 14;
+        ctx.fillStyle = "#5c6c74";
+        ctx.fillRect(x, y, w, 30);
+        ctx.fillStyle = "#7c8d95";
+        ctx.fillRect(x + 2, y + 2, w / 2 - 3, 26);
+        if (rnd() < 0.4) lit.push([x, y, w, 30]);
+      }
+    }
+  }));
+  const lights = texture(paint(256, 256, (ctx) => {
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = "#ffffff";
+    for (const spot of lit) ctx.fillRect(...spot);
+  }));
+  return { map, lights };
 }

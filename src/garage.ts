@@ -1,0 +1,60 @@
+import type { Block } from "./city";
+
+/** Everything that sets one car apart from another. Coordinates: +X is the car's left, +Z its nose, meters from its centre on the ground. */
+export interface CarSpec {
+  /** Name of its object in the scene. */
+  object: string;
+  name: string;
+  persian: string;
+  /** Axle positions along the car, and the rolling radius of the wheels. */
+  axles: [rear: number, front: number];
+  wheelRadius: number;
+  /** m/s and m/s². `lock` is the steering angle when parking, in radians, and `lean` how far the body rolls in a corner. */
+  speed: number;
+  engine: number;
+  brakes: number;
+  lock: number;
+  lean: number;
+  /** Pitch of the engine sound. */
+  growl: number;
+  /** The body is tested against walls as circles of radius `room` along its length. */
+  probes: number[];
+  room: number;
+  /** Boxes to walk around and stand on, bonnet and boot first, then the roof. */
+  boxes: { z: number; width: number; depth: number; top: number }[];
+  seat: { x: number; hip: number; z: number };
+  wheel: { y: number; z: number; tilt: number; radius: number };
+  /** Driver's door: hinge at `front`, latch at `back`, from `low` to `high`, and the slope of the windscreen post above `belt`. */
+  door: { front: number; back: number; low: number; belt: number; high: number; slope: number; inner: number; upper: number; hinge: number };
+  /** Where the driver stands to use the door, and the size of the headlamp pool. */
+  step: { x: number; z: number };
+  nose: number;
+}
+
+const HATCHBACK: CarSpec = {
+  object: "Parked 206", name: "Peugeot 206", persian: "پژو ۲۰۶", axles: [-1.13, 1.09], wheelRadius: 0.302,
+  speed: 15, engine: 4.2, brakes: 9.5, lock: 0.6, lean: 0.0035, growl: 1, probes: [1.02, 0, -1.02], room: 0.86,
+  boxes: [{ z: 0, width: 1.62, depth: 3.6, top: 0.95 }, { z: -0.62, width: 1.2, depth: 1.75, top: 1.44 }],
+  seat: { x: 0.37, hip: 0.57, z: -0.13 }, wheel: { y: 0.91, z: 0.33, tilt: -0.5, radius: 0.165 },
+  door: { front: 0.7, back: -0.06, low: 0.27, belt: 0.93, high: 1.36, slope: 1.05, inner: 0.72, upper: 0.5, hinge: 0.8 }, step: { x: 1.22, z: 0.02 }, nose: 1.8,
+};
+const PAYKAN: CarSpec = {
+  object: "Parked Paykan", name: "Paykan Javanan", persian: "پیکان جوانان", axles: [-1.13, 1.22], wheelRadius: 0.292,
+  speed: 13.5, engine: 3.4, brakes: 7.8, lock: 0.56, lean: 0.0062, growl: 0.82, probes: [1.22, 0, -1.25], room: 0.82,
+  boxes: [{ z: -0.02, width: 1.54, depth: 4.06, top: 0.93 }, { z: -0.24, width: 1.14, depth: 1.3, top: 1.44 }],
+  seat: { x: 0.35, hip: 0.5, z: -0.14 }, wheel: { y: 0.9, z: 0.34, tilt: -0.42, radius: 0.185 },
+  door: { front: 0.68, back: -0.2, low: 0.27, belt: 0.92, high: 1.365, slope: 0.92, inner: 0.7, upper: 0.52, hinge: 0.765 }, step: { x: 1.18, z: -0.06 }, nose: 2.02,
+};
+const PATROL: CarSpec = {
+  object: "Parked Patrol", name: "Nissan Patrol", persian: "نیسان پاترول", axles: [-1.28, 1.42], wheelRadius: 0.37,
+  speed: 12.5, engine: 3.7, brakes: 7.4, lock: 0.52, lean: 0.0085, growl: 0.66, probes: [1.32, 0, -1.4], room: 0.9,
+  boxes: [{ z: -0.05, width: 1.66, depth: 4.2, top: 1.14 }, { z: -0.72, width: 1.36, depth: 2.6, top: 1.79 }],
+  seat: { x: 0.37, hip: 0.84, z: -0.02 }, wheel: { y: 1.19, z: 0.44, tilt: -0.5, radius: 0.19 },
+  door: { front: 0.8, back: -0.12, low: 0.5, belt: 1.14, high: 1.68, slope: 0.52, inner: 0.74, upper: 0.6, hinge: 0.815 }, step: { x: 1.28, z: 0.04 }, nose: 2.1,
+};
+export const GARAGE = { hatchback: HATCHBACK, paykan: PAYKAN, patrol: PATROL };
+
+/** Footprints of a car standing at a spot. Its bonnet and roof can be climbed on. */
+export function carBlocks({ boxes }: Pick<CarSpec, "boxes">, x: number, z: number, turn: number): Block[] {
+  return boxes.map((b) => ({ x: x + Math.sin(turn) * b.z, z: z + Math.cos(turn) * b.z, width: b.width, depth: b.depth, turn, top: b.top }));
+}

@@ -1,5 +1,6 @@
 import type { Vector3 } from "three";
 import type { City, Ground } from "./city";
+import { iconElement, paintIcon, type IconName } from "./icons";
 import { createNavigator, lengthOf } from "./navigation";
 
 type XZ = [x: number, z: number];
@@ -10,7 +11,8 @@ export interface MapState {
   /** Camera direction; the corner map turns with it. */
   yaw: number;
   driving: boolean;
-  car?: Vector3;
+  /** Parked cars that can be driven. */
+  cars: Vector3[];
   objective?: { position: { x: number; z: number } };
 }
 
@@ -49,7 +51,7 @@ export function createMaps(city: City) {
 
   for (const place of city.places) {
     const item = document.createElement("li"), go = document.createElement("button");
-    go.textContent = `${place.icon}  ${place.name} · ${place.persian}`;
+    go.append(iconElement(place.icon), `${place.name} · ${place.persian}`);
     go.addEventListener("click", () => {
       waypoint = [place.x, place.z];
       centre = [place.x, place.z];
@@ -131,19 +133,18 @@ export function createMaps(city: City) {
     c.stroke();
     c.restore();
   };
-  const badge = (c: CanvasRenderingContext2D, x: number, y: number, r: number, icon: string) => {
+  const badge = (c: CanvasRenderingContext2D, x: number, y: number, r: number, icon: IconName) => {
     c.beginPath();
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fillStyle = "#1b1d1fdd";
     c.fill();
-    c.fillStyle = "#fff";
-    c.font = `${r * 1.25}px "Segoe UI Emoji", "Noto Color Emoji", system-ui`;
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText(icon, x, y + r * 0.08);
+    c.strokeStyle = "#f3e4c2";
+    c.lineWidth = r / 9;
+    c.stroke();
+    paintIcon(c, icon, x, y, r * 1.28);
   };
 
-  function drawRadar({ pos, heading, yaw, driving, car, objective }: MapState) {
+  function drawRadar({ pos, heading, yaw, driving, cars, objective }: MapState) {
     // Driving needs to see further ahead
     const k = SCALE * 2 * (driving ? 0.72 : 1), cos = Math.cos(yaw), sin = Math.sin(yaw), c = small;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -164,10 +165,12 @@ export function createMaps(city: City) {
     };
     for (const { x, z, icon } of city.places) {
       const spot = pin(x, z, 20, false);
-      if (spot) badge(c, ...spot, 15, icon);
+      if (spot) badge(c, ...spot, 17, icon);
     }
-    const parked = !driving && car && pin(car.x, car.z, 20, false);
-    if (parked) badge(c, ...parked, 14, "🚗");
+    for (const car of cars) {
+      const parked = pin(car.x, car.z, 20, false);
+      if (parked) badge(c, ...parked, 15, "car");
+    }
     if (objective) diamond(c, ...pin(objective.position.x, objective.position.z, 24)!, 17, GOAL);
     if (waypoint) diamond(c, ...pin(...waypoint, 24)!, 17, ROUTE);
     const [nx, ny] = [SIZE + (SIZE - 18) * clampUnit(sin, cos), SIZE - (SIZE - 18) * clampUnit(cos, sin)];
@@ -214,7 +217,7 @@ export function createMaps(city: City) {
         c.fillText(text, px, py + down * unit);
       }
     }
-    if (state.car && !state.driving) badge(c, ...toScreen([state.car.x, state.car.z]), 12 * unit, "🚗");
+    for (const { x, z } of state.cars) badge(c, ...toScreen([x, z]), 13 * unit, "car");
     if (state.objective) diamond(c, ...toScreen([state.objective.position.x, state.objective.position.z]), 12 * unit, GOAL);
     if (waypoint) diamond(c, ...toScreen(waypoint), 12 * unit, ROUTE);
     arrow(c, ...toScreen([state.pos.x, state.pos.z]), 15 * unit, Math.PI - state.heading);

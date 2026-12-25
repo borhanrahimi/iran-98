@@ -16,7 +16,8 @@ export function createNavigator(city: City) {
     const cost = new Uint8Array(size).fill(driving ? 5 : 1);
     if (driving) for (let i = 0; i < size; i++) if (roads.some((road) => inside(road, x(i), z(i)))) cost[i] = 1;
     // Posts thin enough to step around do not close a doorway to someone on foot
-    for (const block of city.blocks ?? []) if (driving || !block.radius || block.radius >= 0.2) stamp(cost, block, room);
+    // and low kerbs can be stepped onto
+    for (const block of city.blocks ?? []) if (driving || (block.top ?? 1) > 0.2 || block.basin) if (driving || !block.radius || block.radius >= 0.2) stamp(cost, block, room);
     return cost;
   }
 

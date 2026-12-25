@@ -6,6 +6,8 @@ How the Shiraz level is laid out, how the map and directions work, and how to ad
 
 The game map is accurate to the game world: it is drawn from the same positions as the buildings, and a test compares the two. The world itself is a small, invented version of Shiraz. In the real city Vakil Bazaar lies south-west of Hafezieh, well over a kilometre away. Here it is about 80 m south of the spawn point, so the walk stays short. Treat street shapes, distances and shop names as fiction.
 
+The look follows photographs of the real city. The main street borrows from Zand Boulevard: a planted median with bitter oranges and palms, two-armed lamps with strings of bulbs, striped kerbs, blue road signs and yellow taxis. The houses are flat-roofed brick and stone apartments with ribbon windows, shops, evaporative coolers and water tanks. The Arg copies the real wall height of 12 m and 14 m towers, but stands at the end of this street and cannot be entered.
+
 ## Places
 
 | Place | Persian | What is there |
@@ -13,8 +15,9 @@ The game map is accurate to the game world: it is drawn from the same positions 
 | Hafezieh | حافظیه | Gateway, garden, pools, pavilion and the guide |
 | Shops | مغازه‌ها | Shop fronts on the residential block, north of the garden |
 | Bazaar Gate | دروازهٔ بازار | Tiled portal at the south end of the main street. Bollards let walkers in and keep the car out |
+| Arg of Karim Khan | ارگ کریم‌خان | Fortress wall, patterned towers and the tiled picture of Rostam, at the north end of the boulevard |
 | Vakil Bazaar | بازار وکیل | Vaulted lane of shops and a domed crossroads with a fountain, carpets and Haj Rahim |
-| Caravanserai | کاروانسرا | Open court behind the bazaar with a pool, orange trees and day beds |
+| Caravanserai | کاروانسرا | Open court behind the bazaar with a pool, orange trees and day beds. A stair on its west wall leads to the roof |
 
 The shops sell spices, carpets, fabric, copper, ceramics, and nuts and sweets. They are scenery; nothing can be bought yet.
 
@@ -47,9 +50,9 @@ Units are meters. In world coordinates +X is east and +Z is south, so north is -
 
 ## Adding to the world
 
-**A building or obstacle.** Build it in one of the `src/environment/` layout modules. Add its footprint to that module's `blocks` and its outline to that module's `map` from the same constants. Movement, directions and the map then agree. Parent scenery to a plain `Object3D`.
+**A building or obstacle.** Build it in one of the `src/environment/` layout modules. Add its footprint to that module's `blocks` and its outline to that module's `map` from the same constants. Movement, directions and the map then agree. Parent scenery to a plain `Object3D`. Give the block a `top` height if people can stand on it; they step up 42 cm at most and climb up to about 3 m with Space, while cars always stop at it. Leave `top` out for house walls and anything nobody should get onto. A `basin` makes it a pool that can be waded. Keep trees and posts off the road: `check-map.mjs` fails otherwise.
 
-**A place.** Add an entry to `places` in `src/shiraz.ts` with both names, position, icon and radius. It appears on the map, in the list and as a message when the player walks in. Use a position that can be walked to.
+**A place.** Add an entry to `places` in `src/shiraz.ts` with both names, position, icon and radius. Icons are drawn in `src/icons.ts`; add a shape there for a new one. It appears on the map, in the list and as a message when the player walks in. Use a position that can be walked to.
 
 **A person.** Add an entry to `src/shirazPeople.ts` with a `model`, position, greeting and translation. Give a `route` to make them walk. For a new appearance, add it to `LOOKS` in `scripts/author-player.py` and build only that figure:
 

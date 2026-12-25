@@ -253,3 +253,26 @@ export function plantCanopy(parent: T.Object3D, leafy: T.Material, painted: T.Ma
   // One tree near the spawn point can afford true leaf shadows on the paving
   instances(parent, leaves, leafy, place, { detail: true });
 }
+
+/** Tall palm of the boulevards, about 9 m: ringed trunk, a skirt of dry fronds and a fan of arching green ones. */
+export function plantPalms(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
+  const rnd = random(55), fronds = new Facets(), height = 7.2, wood: T.BufferGeometry[] = [];
+  for (let i = 0; i < 9; i++) wood.push(tint(faceted(at(new T.CylinderGeometry(0.21 - i * 0.006, 0.17 - i * 0.006, height / 9, 7), 0, ((i + 0.5) * height) / 9, 0)), i % 2 ? 0x8b6a49 : 0x7a5b3d));
+  wood.push(tint(faceted(at(new T.IcosahedronGeometry(0.42, 1).scale(1, 1.25, 1), 0, height, 0)), 0x5d4a2a));
+  const frond = (turn: number, lift: number, length: number, paint: T.Color) => {
+    const out = new T.Vector3(Math.cos(turn), 0, Math.sin(turn)), across = new T.Vector3(-out.z, 0, out.x), n = 7;
+    const spine = (t: number) => out.clone().multiplyScalar(0.12 + t * length * Math.cos(lift * 0.7)).setY(height + 0.2 + Math.sin(lift) * length * t - t * t * length * 0.62);
+    for (let i = 0; i < n; i++) {
+      const a = spine(i / n), b = spine((i + 1) / n), t = (i + 0.5) / n, wide = 0.52 * Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.86));
+      // Leaflets sweep towards the tip and hang a little
+      for (const s of [-1, 1]) {
+        const tip = b.clone().lerp(a, -0.5).addScaledVector(across, s * wide).add(new T.Vector3(0, -wide * 0.35, 0));
+        fronds.tri(a.toArray() as Point, tip.toArray() as Point, b.toArray() as Point, paint.clone().multiplyScalar(s > 0 ? 1 : 0.86), new T.Vector3(out.x * 0.3, 1, out.z * 0.3).normalize());
+      }
+    }
+  };
+  for (let i = 0; i < 26; i++) frond(i * 2.39996, 1.15 - (i / 26) * 1.25, 2.3 + rnd() * 0.5, new T.Color([0x6d9a35, 0x5a8a2c, 0x7dab42][i % 3]).multiplyScalar(0.88 + rnd() * 0.2));
+  for (let i = 0; i < 9; i++) frond(i * 0.7 + 0.2, -0.75, 1.15, new T.Color(0xa98a55));
+  instances(parent, merge(wood), painted, places);
+  instances(parent, fronds.build(), leafy, places);
+}

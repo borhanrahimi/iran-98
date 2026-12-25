@@ -1,4 +1,5 @@
 import type { City } from "./city";
+import { iconElement, type IconName } from "./icons";
 
 export function createUI(city: City) {
   const panel = document.querySelector("aside")!;
@@ -13,6 +14,12 @@ export function createUI(city: City) {
   far.id = "far";
   sign.id = "place";
   task.after(far);
+  const clock = document.createElement("small");
+  clock.id = "clock";
+  const time24 = document.createElement("span");
+  let shown: IconName | undefined;
+  clock.append(time24);
+  far.after(clock);
   document.body.append(sign);
   let here = "";
   function arrive(x: number, z: number) {
@@ -32,7 +39,12 @@ export function createUI(city: City) {
   }
 
   /** `hint` replaces the control list and stays on screen while it applies. */
-  return (line: { greeting: string; translation: string } | undefined, label: string, hint: string | undefined, trip: { distance: number; waypoint: boolean; pos: { x: number; z: number } }) => {
+  return (line: { greeting: string; translation: string } | undefined, label: string, hint: string | undefined, trip: { distance: number; waypoint: boolean; pos: { x: number; z: number } }, time = "", sky?: IconName) => {
+    if (time24.textContent !== time) time24.textContent = time;
+    if (sky && sky !== shown) {
+      if (shown) clock.firstChild!.remove();
+      clock.prepend(iconElement(shown = sky));
+    }
     const text = hint ?? controls;
     if (help.textContent !== text) help.textContent = text;
     help.classList.toggle("hint", hint !== undefined);

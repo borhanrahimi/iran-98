@@ -90,7 +90,7 @@ try {
   const { createAssets } = await import("./src/assets");
   const walker = createPlayer(createAssets(room), shiraz);
   walker.update(0.1, {dx: 0, dz: -1, running: false}, yaw);
-  check(walker.position.x < -0.1 && Math.abs(walker.position.z - 10) < 0.001, "relative forward");
+  check(walker.position.x < -0.05 && Math.abs(walker.position.z - 10) < 0.001, "relative forward");
 
   steady = true;
   key("KeyE"); tick();
@@ -99,7 +99,7 @@ try {
   check(pos.z < 10 && pos.z > 9.9, "acceleration");
   tick(19);
   const walked = pos.z;
-  check(walked > 6.8 && walked < 7, "walk");
+  check(walked > 7.8 && walked < 8, "walk: " + walked);
   key("KeyW", false); tick();
   check(pos.z < walked, "braking");
   tick(20);
@@ -111,7 +111,7 @@ try {
   key("KeyR"); tick(10, 100);
   check(Math.abs(pos.z - walked) < 0.001, "slow frames");
   key("ShiftRight"); tick(10);
-  check(walked - pos.z > 2.8 && walked - pos.z < 3.15, "run");
+  check(walked - pos.z > 1.7 && walked - pos.z < 2.3, "run builds up: " + (walked - pos.z));
   while (pos.z > -9.6 && now < 1e9) { const before = pos.z; tick(); check(pos.z < before, "path through the gate"); }
   window.dispatchEvent(new Event("blur"));
   tick(20);
@@ -119,7 +119,7 @@ try {
   check(camera.position.z - pos.z > initialZ - 10 + 0.7 && camera.position.z - pos.z < 5 && camera.position.x > 0.2, "follow camera sits back over the shoulder");
   key("KeyE"); tick();
   check(panel.hidden, "guide needs approach");
-  key("KeyD"); tick(20); key("KeyD", false); tick(10);
+  key("KeyD"); tick(30); key("KeyD", false); tick(10);
   key("KeyE"); tick();
   const [first, second] = shiraz.mission.steps, host = shiraz.people.find(p => p.id === second.who);
   check(!panel.hidden && task.textContent === second.objective && Math.hypot(marker.position.x - host.at[0], marker.position.z - host.at[1]) < 0.1, "talk moves the mission on");
@@ -130,9 +130,9 @@ try {
   key("KeyE"); tick();
   check(panel.hidden, "close");
   key("KeyE"); tick();
-  key("KeyA"); tick(20);
+  key("KeyA"); tick(30);
   check(panel.hidden && task.textContent === second.objective, "leave");
-  key("KeyA", false); tick(10); key("KeyD"); tick(20); key("KeyD", false); tick(10);
+  key("KeyA", false); tick(10); key("KeyD"); tick(30); key("KeyD", false); tick(10);
   key("KeyE"); tick();
   check(!panel.hidden, "return");
   key("KeyR"); tick();
@@ -141,9 +141,28 @@ try {
   check(player.rotation.y > Math.PI / 2 && player.rotation.y < Math.PI, "smooth turn");
   key("ShiftLeft"); tick(80); key("KeyD", false);
   check(pos.x > 5 && pos.z > 10.05, "slide along the rose bed");
-  key("KeyR"); key("KeyS"); tick(60); key("KeyS", false);
+  key("KeyR"); key("KeyS"); tick(75); key("KeyS", false);
   check(pos.z > 26 && pos.z < 48, "stopped by the houses to the south");
   key("ShiftLeft", false);
+
+  // Jump once per press, and come back down
+  key("KeyR"); key("Space"); tick(4);
+  const lifted = pos.y;
+  tick(16);
+  check(lifted > 0.4 && pos.y === 0, "jump: " + lifted);
+  key("Space", false);
+
+  // The clock runs, the key moves it on to sunset and night, and reset brings back the afternoon
+  const clock = document.querySelector("#clock"), sun = scene.children.find(child => child.isDirectionalLight);
+  key("KeyR"); tick();
+  check(clock.textContent.endsWith("13:40"), "opening time: " + clock.textContent);
+  const noon = sun.intensity;
+  key("KeyT"); tick(); key("KeyT"); tick();
+  check(clock.textContent.endsWith("21:00") && sun.intensity < noon / 2, "night: " + clock.textContent);
+  tick(1000, 200);
+  check(/^(0\d|2\d):/.test(clock.textContent), "night passes: " + clock.textContent);
+  key("KeyR"); tick();
+  check(Math.abs(sun.intensity - noon) < 0.01, "afternoon again");
 
   // Open the map, choose a place, close it again
   const atlas = document.querySelector("#bigmap"), far = document.querySelector("#far");
@@ -186,19 +205,24 @@ try {
   key("KeyR"); tick();
 
   // Say hello to the visitor beside the gate
-  key("KeyR"); key("KeyW"); tick(43); key("KeyW", false); tick(10);
+  key("KeyR"); key("KeyW"); tick(63); key("KeyW", false); tick(10);
   check(help.textContent === "E · Say hello", "greeting offered");
   key("KeyE"); tick(20);
   check(!panel.hidden && marker.visible && panel.querySelector("#fa").textContent === shiraz.people[0].greeting, "visitor answers without finishing the mission");
   key("KeyE"); tick();
   check(panel.hidden, "visitor closes");
 
-  // Walk up to the parked car, drive off, stop, get out and reset
-  const car = scene.getObjectByName(shiraz.car), home = car.position.clone();
-  key("KeyR"); key("KeyW"); tick(6); key("KeyW", false); key("KeyA"); tick(20); key("KeyA", false); tick(10);
-  check(help.textContent === "E · Drive" && pos.distanceTo(car.position) > 1.1, "car blocks the walker and offers a drive");
+  // Walk up to a parked car, watch the driver get in, drive off, stop, get out and reset
+  const car = scene.getObjectByName(shiraz.cars[0].object), home = car.position.clone(), door = car.getObjectByName("Door");
+  key("KeyR"); key("KeyW"); tick(9); key("KeyW", false); key("KeyA"); tick(30); key("KeyA", false); tick(10);
+  check(help.textContent === "E · Drive the Peugeot 206" && pos.distanceTo(car.position) > 1.1, "car blocks the walker and offers a drive: " + help.textContent);
   key("KeyE"); tick();
-  check(!player.visible && help.textContent.includes("km/h"), "get in");
+  check(player.visible, "walks round to the driver's door first");
+  let widest = 0;
+  for (let i = 0; i < 200 && !help.textContent.includes("km/h"); i++) { tick(); widest = Math.max(widest, Math.abs(door.rotation.y)); }
+  const driver = car.children.findLast(child => child.isGroup);
+  check(widest > 1 && Math.abs(door.rotation.y) < 0.01, "door opens and closes");
+  check(!player.visible && driver.visible && help.textContent.includes("km/h"), "get in");
   key("KeyW"); tick(30);
   check(car.position.distanceTo(home) > 3 && pos.distanceTo(car.position) < 0.1, "drive");
   key("KeyE"); tick();
@@ -208,9 +232,21 @@ try {
   tick(10);
   check(rest.distanceTo(car.position) < 0.001, "handbrake");
   key("KeyE"); tick();
-  check(player.visible && pos.distanceTo(car.position) > 1.1 && pos.distanceTo(car.position) < 3, "get out");
+  check(!player.visible && driver.visible, "getting out takes a moment");
+  tick(50);
+  check(player.visible && !driver.visible && pos.distanceTo(car.position) > 1.1 && pos.distanceTo(car.position) < 3, "get out");
   key("KeyR"); tick();
   check(car.position.distanceTo(home) < 0.001 && pos.z === 10 && player.visible, "car reset");
+
+  // Over the garden wall
+  const { world: along } = await import("./src/environment/street");
+  const [wallX, wallZ] = along(-0.5, -13);
+  key("KeyR"); pos.set(wallX, 0, wallZ); key("KeyD"); tick(8); key("Space"); tick(2); key("Space", false); tick(16);
+  check(pos.y > 2.4, "climbs the garden wall: " + pos.toArray().map(v => v.toFixed(1)));
+  key("KeyD", false); key("KeyR"); tick();
+
+  // Nothing on the page uses an emoji
+  check(!/\p{Extended_Pictographic}/u.test(document.querySelector("header").textContent + atlas.textContent + help.textContent) && atlas.querySelectorAll("svg.icon").length === shiraz.places.length, "drawn icons");
 
   const { createCollider } = await import("./src/collision");
   const collide = createCollider([{x: 0, z: 0, width: 10, depth: 0.4}, {x: 20, z: 0, radius: 1}, {x: 40, z: 0, width: 4, depth: 0.4, turn: Math.PI / 2}]);

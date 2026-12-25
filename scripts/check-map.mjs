@@ -53,6 +53,10 @@ try {
   console.log(`map agrees with the world at ${(agree / total * 100).toFixed(1)}% of ${total} points`, Object.fromEntries(wrong));
   assert(agree / total > 0.95);
 
+  // Trees, lamps and posts stand beside the traffic, never in it. Roofs of parked cars are not posts. The planted strip is drawn as a park over the road.
+  const inTheWay = blocks.filter(({ x, z, radius, width = 0, depth = 0, top = 0 }) => top < 1.3 && (radius ? radius < 1.5 : Math.max(width, depth) < 1.5) && shown(x, z) === "road");
+  assert(!inTheWay.length, `${inTheWay.length} obstacles stand in the road, for example at ${inTheWay[0]?.x.toFixed(1)}, ${inTheWay[0]?.z.toFixed(1)}`);
+
   // Walk to every place on the list
   const route = createNavigator(shiraz), warn = console.warn;
   console.warn = () => {};

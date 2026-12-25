@@ -20,26 +20,29 @@ export function createAudio() {
       live?.master.gain.setTargetAtTime(muted ? 0 : 0.5, live.context.currentTime, 0.05);
     },
     pause(on: boolean) { live?.master.gain.setTargetAtTime(on || muted ? 0 : 0.5, live.context.currentTime, 0.05); },
+    /** A car door swinging open, or falling shut. */
+    door(shut: boolean) { live?.thud(shut); },
     /** `indoors` runs from 0 in the street to 1 inside the bazaar. */
-    update(dt: number, { step, speed, engine, horn, indoors }: { step: number; speed: number; engine: boolean; horn: boolean; indoors: number }) {
+    update(dt: number, { step, speed, engine, growl: pitch, horn, indoors, night, impact, wet }: { step: number; speed: number; engine: boolean; growl: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean }) {
       if (!live) return;
-      const { context, motor, low, growl, beep, crowd, footstep, bird } = live, now = context.currentTime;
+      const { context, motor, low, growl, beep, crowd, footstep, bird, cricket } = live, now = context.currentTime;
       const v = Math.abs(speed), gear = Math.min(4, Math.floor(v / 4)), revs = engine ? 46 + (v - gear * 3.2) * 9 : 40;
-      for (const [i, voice] of motor.entries()) voice.frequency.setTargetAtTime(revs * [1, 2.01][i], now, 0.08);
+      for (const [i, voice] of motor.entries()) voice.frequency.setTargetAtTime(revs * pitch * [1, 2.01][i], now, 0.08);
       low.frequency.setTargetAtTime(260 + v * 45, now, 0.1);
       growl.gain.setTargetAtTime(engine ? 0.1 + v * 0.006 : 0, now, 0.12);
       beep.gain.setTargetAtTime(engine && horn ? 0.12 : 0, now, 0.01);
       crowd.gain.setTargetAtTime(indoors * 0.16, now, 0.5);
       walked += step;
-      const stride = step / Math.max(dt, 1e-3) > 4.6 ? 1.55 : 1.02;
+      const stride = step / Math.max(dt, 1e-3) > 3.6 ? 1.75 : 0.86;
       if (walked > stride) {
         walked %= stride;
-        footstep(stride > 1.2 ? 0.34 : 0.22, indoors);
+        footstep(stride > 1.2 ? 0.34 : 0.22, indoors, wet);
       }
+      if (impact > 1) footstep(Math.min(0.7, 0.2 + impact * 0.05), indoors, wet);
       chirp -= dt;
       if (chirp < 0) {
         chirp = 1.5 + Math.random() * 5;
-        if (Math.random() > indoors) bird();
+        if (Math.random() > indoors) night > 0.6 ? cricket() : bird();
       }
     },
   };
@@ -91,13 +94,23 @@ function build() {
     source.start();
   }
 
-  function footstep(loud: number, indoors: number) {
+  function footstep(loud: number, indoors: number, wet: boolean) {
     const now = context.currentTime, source = context.createBufferSource(), level = gain(0);
     source.buffer = noise;
-    source.connect(filter("bandpass", 520 + Math.random() * 260, 0.9, level));
+    source.connect(filter("bandpass", (wet ? 1150 : 520) + Math.random() * 260, 0.9, level));
     level.gain.setValueAtTime(loud, now);
-    level.gain.exponentialRampToValueAtTime(0.001, now + 0.09 + indoors * 0.12);
-    source.start(now, Math.random() * 1.5, 0.25);
+    level.gain.exponentialRampToValueAtTime(0.001, now + (wet ? 0.24 : 0.09) + indoors * 0.12);
+    source.start(now, Math.random() * 1.5, 0.35);
+    source.onended = () => level.disconnect();
+  }
+
+  function thud(shut: boolean) {
+    const now = context.currentTime, source = context.createBufferSource(), level = gain(0);
+    source.buffer = noise;
+    source.connect(filter(shut ? "lowpass" : "bandpass", shut ? 190 : 1500, shut ? 2 : 3, level));
+    level.gain.setValueAtTime(shut ? 0.9 : 0.12, now);
+    level.gain.exponentialRampToValueAtTime(0.001, now + (shut ? 0.22 : 0.07));
+    source.start(now, Math.random() * 1.5, 0.35);
     source.onended = () => level.disconnect();
   }
 
@@ -117,5 +130,19 @@ function build() {
     voice.stop(now + 0.8);
     voice.onended = () => level.disconnect();
   }
-  return { context, master, motor, low, growl, beep, crowd, footstep, bird };
+  function cricket() {
+    const now = context.currentTime, level = gain(0), voice = context.createOscillator();
+    voice.frequency.value = 4100 + Math.random() * 500;
+    voice.connect(level);
+    for (let i = 0; i < 9; i++) {
+      const t = now + Math.floor(i / 3) * 0.32 + (i % 3) * 0.045;
+      level.gain.setValueAtTime(0.0001, t);
+      level.gain.linearRampToValueAtTime(0.008, t + 0.012);
+      level.gain.linearRampToValueAtTime(0.0001, t + 0.034);
+    }
+    voice.start(now);
+    voice.stop(now + 1.1);
+    voice.onended = () => level.disconnect();
+  }
+  return { context, master, motor, low, growl, beep, crowd, footstep, thud, bird, cricket };
 }

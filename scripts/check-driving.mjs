@@ -6,16 +6,18 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const { createVehicle } = await server.ssrLoadModule("/src/vehicle.ts");
+  const { GARAGE } = await server.ssrLoadModule("/src/garage.ts");
   const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
+  const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
   const { CAR } = await server.ssrLoadModule("/src/environment/neighborhood.ts");
   const { alongAt, TURN, world } = await server.ssrLoadModule("/src/environment/street.ts");
   const scene = new Scene(), root = new Object3D();
-  root.name = shiraz.car;
+  root.name = GARAGE.hatchback.object;
   const [x0, z0] = world(CAR.x, CAR.z);
   root.position.set(x0, 0, z0);
   root.rotation.y = CAR.turn + TURN;
   scene.add(root);
-  const car = createVehicle(scene, shiraz);
+  const car = createVehicle(scene, shiraz, GARAGE.hatchback);
   const idle = { dx: 0, dz: 0, braking: false }, gas = { ...idle, dz: -1 };
   const run = (seconds, input, dt = 1 / 60) => { for (let t = 0; t < seconds - 1e-9; t += dt) car.update(dt, input); };
 
@@ -90,7 +92,7 @@ try {
   car.reset();
   assert(Math.hypot(car.position.x - x0, car.position.z - z0) < 1e-6 && car.speed === 0, "reset");
   const door = car.exit().clone(), blocked = new Vector3().copy(door);
-  car.footprint()(door, blocked, new Vector3());
+  createCollider(car.footprint())(door, blocked, new Vector3());
   assert(blocked.distanceTo(door) < 0.01, "driver steps out clear of the car");
   console.log("PASS");
 } finally {

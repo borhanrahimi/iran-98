@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Clock } from "./kit";
+import { NIGHT } from "./night";
 import * as tex from "./textures";
 
 /** Foliage overlaps heavily, so it uses cheap diffuse shading: outward normals on both card faces, a little light through the leaf, and wind. */
@@ -8,6 +9,7 @@ export function foliage(map: T.Texture | null, clock: Clock, sway: number, glow 
   material.customProgramCacheKey = () => `foliage-${sway}-${glow}`;
   material.onBeforeCompile = (shader) => {
     shader.uniforms.clock = clock;
+    shader.uniforms.night = NIGHT;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nuniform float clock;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -17,8 +19,9 @@ export function foliage(map: T.Texture | null, clock: Clock, sway: number, glow 
           transformed.xz += vec2(1.0, 0.45) * gust * ${sway.toFixed(4)} * max(position.y, 0.0);
         #endif`);
     shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float night;")
       .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;")
-      .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(3)};`);
+      .replace("#include <emissivemap_fragment>", `totalEmissiveRadiance += diffuseColor.rgb * ${glow.toFixed(3)} * (1.0 - 0.94 * night);`);
   };
   return material;
 }

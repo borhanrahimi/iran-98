@@ -13,7 +13,7 @@ const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 // Collect static scenery before the player, guide and marker are added.
 export function createThirdPersonCamera(scene: Scene) {
-  const camera = new PerspectiveCamera(FOV, 1, 0.05, 420);
+  const camera = new PerspectiveCamera(FOV, 1, 0.05, 520);
   camera.layers.enable(DETAIL_LAYER);
   const obstacles: Mesh[] = [], carParts = new Set<Mesh>();
   let solids = obstacles;
@@ -70,12 +70,26 @@ export function createThirdPersonCamera(scene: Scene) {
     if (sinceLook >= REST) targetPitch = FOLLOW.pitch;
   }
 
-  /** Eases behind a car heading unless the mouse moved recently. */
+  /** Eases behind a car heading unless the mouse moved recently. A little to the left while slow, so the driver stays in view. */
   function chase(heading: number, speed: number, dt: number) {
     sinceLook += dt;
     if (sinceLook < 1.5 || Math.abs(speed) < 0.6) return;
-    targetYaw += wrap(heading + Math.PI - targetYaw) * (1 - Math.exp(-2.6 * dt));
+    const aside = 0.24 * (1 - Math.min(1, Math.abs(speed) / 14));
+    targetYaw += wrap(heading + Math.PI - aside - targetYaw) * (1 - Math.exp(-2.6 * dt));
     targetPitch = damp(targetPitch, 0.15, 2, dt);
+  }
+
+  /** Watches someone get into or out of a car from behind its driver's side, unless the mouse is in use. */
+  function attend(car: Object3D, heading: number, dt: number) {
+    if (!carParts.size) {
+      car.traverse(node => { if ((node as Mesh).isMesh) carParts.add(node as Mesh); });
+      solids = obstacles.filter(mesh => !carParts.has(mesh));
+      begin();
+    }
+    sinceLook += dt;
+    if (sinceLook < 1.2) return;
+    targetYaw += wrap(heading + Math.PI - 0.62 - targetYaw) * (1 - Math.exp(-3 * dt));
+    targetPitch = damp(targetPitch, 0.2, 3, dt);
   }
 
   /** Drifts round behind a walker. Running straight at the camera leaves it alone. */
@@ -153,7 +167,7 @@ export function createThirdPersonCamera(scene: Scene) {
   /** Looks back over the shoulder while held. */
   function behind(on: boolean) { reverse = on; }
 
-  return { camera, reset, rotate, scroll, cycle, behind, update, follow, drive, chase, trail };
+  return { camera, reset, rotate, scroll, cycle, behind, update, follow, drive, attend, chase, trail };
 }
 
 const probes = [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]];
