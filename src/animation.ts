@@ -6,9 +6,10 @@ export function createWalkAnimation({ torso, head, legs, knees, arms, elbows }: 
   return (distance: number, dt: number) => {
     stride += distance * 3;
     time += dt;
-    const ease = Math.min(1, dt * 11);
-    weight += ((distance ? 1 : 0) - weight) * ease;
-    if (distance && dt) run += (Math.min(1, Math.max(0, distance / dt - 3.5) / 2.8) - run) * ease;
+    const ease = 1 - Math.exp(-11 * dt);
+    const speed = dt ? distance / dt : 0;
+    weight += (Math.min(1, speed / 2) - weight) * ease;
+    run += (Math.min(1, Math.max(0, speed - 3.5) / 2.8) - run) * ease;
 
     const breath = Math.sin(time * 1.7);
     for (const i of [0, 1]) {

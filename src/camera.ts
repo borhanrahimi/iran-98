@@ -1,12 +1,70 @@
-import { PerspectiveCamera, type Vector3 } from "three";
-import { DETAIL_LAYER } from "./environment/kit";
+import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Mesh, type Scene } from "three";
+import { BEHIND, DETAIL_LAYER } from "./environment/kit";
 
-export function createThirdPersonCamera() {
-  const camera = new PerspectiveCamera(55, 1, 0.1, 420);
+const defaultDistance = 3.28;
+const defaultPitch = 0.08;
+
+// Collect static scenery before the player, guide and marker are added.
+export function createThirdPersonCamera(scene: Scene) {
+  const camera = new PerspectiveCamera(55, 1, 0.05, 420);
   camera.layers.enable(DETAIL_LAYER);
-  function follow(pos: Vector3) {
-    camera.position.set(pos.x, 3.2, pos.z + 5.1);
-    camera.lookAt(pos.x, 1.38, pos.z - 2);
+  const obstacles: Mesh[] = [];
+  scene.updateMatrixWorld(true);
+  scene.traverseVisible(object => {
+    const mesh = object as Mesh;
+    if (mesh.isMesh && mesh.layers.isEnabled(0) && mesh.renderOrder <= BEHIND.ground) {
+      obstacles.push(mesh);
+    }
+  });
+
+  const focus = new Vector3(), pivot = new Vector3(), back = new Vector3(), origin = new Vector3();
+  const ray = new Raycaster();
+  let yaw = 0, targetYaw = 0, pitch = defaultPitch, targetPitch = defaultPitch;
+  let distance = defaultDistance, zoom = defaultDistance;
+
+  function reset(pos: Vector3) {
+    focus.copy(pos);
+    yaw = targetYaw = 0;
+    pitch = targetPitch = defaultPitch;
+    distance = zoom = defaultDistance;
   }
-  return { camera, follow };
+
+  function rotate(dx: number, dy: number) {
+    targetYaw -= dx * 0.0025;
+    targetPitch = MathUtils.clamp(targetPitch + dy * 0.0025, -0.35, 1.05);
+  }
+
+  function update(dt: number) {
+    yaw = MathUtils.damp(yaw, targetYaw, 23, dt);
+    pitch = MathUtils.damp(pitch, targetPitch, 23, dt);
+    return yaw;
+  }
+
+  function follow(pos: Vector3, dt: number) {
+    focus.lerp(pos, 1 - Math.exp(-32 * dt));
+    // Keep the guide visible over the player's right shoulder.
+    pivot.set(0.19 * Math.cos(yaw), 1.52, -0.19 * Math.sin(yaw)).add(focus);
+    camera.rotation.set(-pitch, yaw, 0, "YXZ");
+    back.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    // Probe the center and near-plane corners. Retract immediately, ease back out.
+    let limit = MathUtils.damp(distance, zoom, 12, dt);
+    const h = camera.near * Math.tan(MathUtils.degToRad(camera.fov / 2));
+    for (const [x, y] of probes) {
+      origin.set(x * h * camera.aspect, y * h, 0).applyQuaternion(camera.quaternion).add(pivot);
+      ray.set(origin, back);
+      ray.far = limit + 0.15;
+      const hit = ray.intersectObjects(obstacles, false)[0];
+      if (hit) limit = Math.min(limit, Math.max(0.05, hit.distance - 0.15));
+    }
+    distance = limit;
+    camera.position.copy(pivot).addScaledVector(back, distance);
+  }
+
+  function scroll(delta: number) {
+    zoom = MathUtils.clamp(zoom * Math.exp(delta * 0.001), 2.2, 7);
+  }
+
+  return { camera, reset, rotate, scroll, update, follow };
 }
+
+const probes = [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]];

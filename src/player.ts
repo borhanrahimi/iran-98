@@ -1,30 +1,43 @@
-import { MathUtils } from "three";
+import { MathUtils, Vector3 } from "three";
 import { createWalkAnimation } from "./animation";
 import type { Assets } from "./assets";
 import type { City } from "./city";
 import type { Movement } from "./input";
-
-const walkSpeed = 3.5;
 
 export function createPlayer(assets: Assets, { spawn, bounds }: City) {
   const rig = assets.person({ shirt: 0x202028 }, ...spawn);
   const { body } = rig;
   const animate = createWalkAnimation(rig);
   const position = body.position;
+  const velocity = new Vector3(), desired = new Vector3(), previous = new Vector3();
 
   function reset() {
     position.set(spawn[0], 0, spawn[1]);
+    velocity.set(0, 0, 0);
     body.rotation.y = Math.PI;
   }
 
-  function update(dt: number, { dx, dz, running }: Movement) {
-    if (!dx && !dz) return animate(0, dt);
-    const distance = walkSpeed * (running ? 1.8 : 1) * dt;
-    const step = distance / Math.hypot(dx, dz);
-    position.x = MathUtils.clamp(position.x + dx * step, bounds.minX, bounds.maxX);
-    position.z = MathUtils.clamp(position.z + dz * step, bounds.minZ, bounds.maxZ);
-    body.rotation.y = Math.atan2(dx, dz);
-    animate(distance, dt);
+  function update(dt: number, { dx, dz, running }: Movement, yaw: number) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    desired.set(dx * cos + dz * sin, 0, dz * cos - dx * sin).setLength(running ? 6.3 : 3.5);
+    if (dx || dz) {
+      const angle = Math.atan2(desired.x, desired.z) - body.rotation.y;
+      body.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-15 * dt));
+    }
+
+    // Integrate exponential velocity smoothing exactly over this frame.
+    const rate = dx || dz ? 9 : 14;
+    const blend = 1 - Math.exp(-rate * dt);
+    previous.copy(position);
+    position.addScaledVector(velocity, blend / rate).addScaledVector(desired, dt - blend / rate);
+    velocity.lerp(desired, blend);
+    if (velocity.lengthSq() < 0.000001) velocity.setScalar(0);
+    const x = MathUtils.clamp(position.x, bounds.minX, bounds.maxX);
+    const z = MathUtils.clamp(position.z, bounds.minZ, bounds.maxZ);
+    if (x !== position.x) velocity.x = 0;
+    if (z !== position.z) velocity.z = 0;
+    position.set(x, 0, z);
+    animate(position.distanceTo(previous), dt);
   }
 
   reset();

@@ -15,7 +15,7 @@ Open the local URL printed by Vite. Run `npm run build` to type-check in strict 
 
 ## Play and verify
 
-Walk with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The marker disappears and the objective changes. Press E again to close, or walk away. Return to reopen the conversation. R restores the spawn, marker and objective.
+Click the game to capture the mouse. Move the mouse to orbit, scroll to zoom and press Escape to release it. Walk relative to the camera with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The marker disappears and the objective changes. Press E again to close, or walk away. Return to reopen the conversation. R restores the spawn, camera, marker and objective.
 
 For a repeatable smoke test open `/smoke.html` on the development server. The page renders the first frame in WebGL, then advances the actual game loop in 50 ms steps with synthetic keyboard events. It reports PASS or the failing assertion. This checks game state and DOM behavior. Inspect visual smoothness separately on the main page.
 
@@ -25,8 +25,8 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 
 - `main.ts` selects the city. `game.ts` initializes the renderer, handles resizing, and connects controls to gameplay and UI.
 - `world.ts` creates the scene, installs `lighting.ts`, and awaits the city's scenery builder. `assets.ts` supplies basic meshes, characters and the shared animation clock. Its optional `loadGLB(url)` imports the Three.js loader on demand and returns the parsed model and clips. A builder can add the returned model's scene to the world.
-- `loop.ts` caps elapsed time at 50 ms. `input.ts` tracks held keys, filters repeated actions and clears movement on blur.
-- `player.ts` normalizes movement in the XZ plane, clamps it to city bounds and drives `animation.ts`. Units are meters and seconds. `camera.ts` follows the updated position at a fixed angle.
+- `loop.ts` caps elapsed time at 250 ms. `input.ts` handles pointer lock, mouse look, zoom and held keys, filters repeated actions and clears movement on blur.
+- `player.ts` smooths camera-relative velocity in the XZ plane, clamps movement to city bounds and drives `animation.ts` from actual distance traveled. Units are meters and seconds. `camera.ts` orbits a shoulder-height target and checks static scenery for obstructions before placing the camera.
 - `npc.ts` owns the guide, interaction radius and marker. `dialogue.ts` controls conversation visibility independently of completion in `mission.ts`. Leaving range closes the panel while completion persists until reset. `ui.ts` updates the DOM when displayed values change.
 
 ## Environment art

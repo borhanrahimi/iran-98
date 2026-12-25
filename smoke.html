@@ -1,5 +1,5 @@
 ﻿<!doctype html><body><pre>Running</pre><script type="module">
-import { WebGLRenderer } from "three";
+import { BoxGeometry, Mesh, Scene, Vector3, WebGLRenderer } from "three";
 const result = document.querySelector("pre");
 try {
   const html = await (await fetch("/")).text();
@@ -18,8 +18,8 @@ try {
   const { shiraz } = await import("./src/shiraz");
   await startGame(shiraz, renderer);
   let now = performance.now() + 100;
-  function tick(count = 1) {
-    for (let i = 0; i < count; i++) frame(now += 50);
+  function tick(count = 1, ms = 50) {
+    for (let i = 0; i < count; i++) frame(now += ms);
   }
   function key(code, down = true, repeat = false) {
     window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {code, repeat}));
@@ -33,16 +33,63 @@ try {
   const panel = document.querySelector("aside");
   const task = document.querySelector("#task");
   const pos = player.position;
+  camera.updateMatrixWorld();
+  const height = (new Vector3(0, 1.78, 10).project(camera).y - pos.clone().project(camera).y) / 2;
+  check(height > 0.5 && height < 0.55 && camera.position.z > pos.z, "spawn framing");
+  const initialZ = camera.position.z;
+  renderer.domElement.dispatchEvent(new WheelEvent("wheel", {deltaY: -300}));
+  tick();
+  const zooming = camera.position.z;
+  tick(10);
+  check(initialZ > zooming && zooming > camera.position.z, "smooth zoom");
+  key("KeyR"); tick();
+  check(Math.abs(camera.position.z - initialZ) < 0.001, "zoom reset");
+
+  const { createThirdPersonCamera } = await import("./src/camera");
+  const room = new Scene();
+  const wall = new Mesh(new BoxGeometry(5, 4, 0.2));
+  wall.position.set(0, 1, 2);
+  room.add(wall);
+  const view = createThirdPersonCamera(room);
+  const zero = new Vector3();
+  view.reset(zero);
+  view.follow(zero, 0.05);
+  check(view.camera.position.z < 1.9 && view.camera.position.z > 1, "wall collision");
+  view.rotate(-Math.PI * 200, 0);
+  const partial = view.update(0.02);
+  check(partial > 0 && partial < Math.PI / 2, "smooth orbit");
+  const yaw = view.update(1);
+  view.follow(zero, 1);
+  check(view.camera.position.x > 3, "recover after collision");
+  const { createPlayer } = await import("./src/player");
+  const { createAssets } = await import("./src/assets");
+  const walker = createPlayer(createAssets(room), shiraz);
+  walker.update(0.1, {dx: 0, dz: -1, running: false}, yaw);
+  check(walker.position.x < -0.1 && Math.abs(walker.position.z - 10) < 0.001, "relative forward");
+
   key("KeyE"); tick();
   check(panel.hidden && marker.visible, "out of range");
-  key("KeyW"); tick(20);
-  check(Math.abs(pos.z - 6.5) < 0.001, "walk");
+  key("KeyW"); tick();
+  check(pos.z < 10 && pos.z > 9.9, "acceleration");
+  tick(19);
+  const walked = pos.z;
+  check(walked > 6.8 && walked < 7, "walk");
+  key("KeyW", false); tick();
+  check(pos.z < walked, "braking");
+  tick(20);
+  const stopped = pos.z;
+  tick(5);
+  check(pos.z === stopped, "idle");
+  key("KeyR"); key("KeyW"); tick(100, 10);
+  check(Math.abs(pos.z - walked) < 0.001, "frame rate independence");
+  key("KeyR"); tick(10, 100);
+  check(Math.abs(pos.z - walked) < 0.001, "slow frames");
   key("ShiftRight"); tick(10);
-  check(Math.abs(pos.z - 3.35) < 0.001, "run");
+  check(walked - pos.z > 2.8 && walked - pos.z < 3.15, "run");
   tick(40);
   window.dispatchEvent(new Event("blur"));
-  tick();
-  check(pos.z === -5 && Math.abs(camera.position.z - 0.1) < 0.001, "path and camera");
+  tick(10);
+  check(pos.z === -5 && Math.abs(camera.position.z - pos.z - (initialZ - 10)) < 0.001, "path and camera");
   key("KeyE"); tick();
   check(!panel.hidden && !marker.visible && task.textContent === shiraz.mission.completed, "talk");
   check(panel.querySelector("#fa").textContent === shiraz.guide.greeting &&
@@ -59,7 +106,9 @@ try {
   check(!panel.hidden, "return");
   key("KeyR"); tick();
   check(panel.hidden && marker.visible && pos.z === 10 && task.textContent === shiraz.mission.objective, "reset");
-  key("KeyD"); tick(20); key("KeyD", false);
+  key("KeyD"); tick();
+  check(player.rotation.y > Math.PI / 2 && player.rotation.y < Math.PI, "smooth turn");
+  tick(19); key("KeyD", false);
   check(pos.x === 2, "right bound");
   key("KeyA"); tick(40);
   check(pos.x === -2, "left bound");

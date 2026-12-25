@@ -1,6 +1,29 @@
-export function bindInput(reset: () => void, interact: () => void) {
+interface CameraControls {
+  rotate(dx: number, dy: number): void;
+  scroll(delta: number): void;
+}
+
+export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, reset: () => void, interact: () => void) {
   const keys = new Set<string>();
+  canvas.addEventListener("click", async () => {
+    if (document.pointerLockElement !== canvas) {
+      try {
+        await canvas.requestPointerLock();
+      } catch (error) {
+        console.warn("Mouse capture unavailable", error);
+      }
+    }
+  });
+  document.addEventListener("mousemove", event => {
+    if (document.pointerLockElement === canvas) view.rotate(event.movementX, event.movementY);
+  });
+  canvas.addEventListener("wheel", event => {
+    event.preventDefault();
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientHeight : 1;
+    view.scroll(event.deltaY * unit);
+  }, { passive: false });
   window.addEventListener("keydown", (event) => {
+    if (event.code === "Escape" && document.pointerLockElement === canvas) document.exitPointerLock();
     keys.add(event.code);
     if (event.repeat) return;
     if (event.code === "KeyR") reset();

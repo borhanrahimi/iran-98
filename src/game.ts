@@ -13,7 +13,8 @@ import type { City } from "./city";
 
 export async function startGame(city: City, renderer = new T.WebGLRenderer({ antialias: true })) {
   const { scene, assets } = await createWorld(city);
-  const { camera, follow } = createThirdPersonCamera();
+  const view = createThirdPersonCamera(scene);
+  const { camera } = view;
 
   document.body.append(renderer.domElement);
   function resize() {
@@ -29,6 +30,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
   renderer.toneMappingExposure = 0.95;
 
   const player = createPlayer(assets, city);
+  view.reset(player.position);
   const guide = createGuide(assets, city.guide);
   const dialogue = new Dialogue();
   const mission = createMission(city.mission);
@@ -37,6 +39,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
 
   function reset() {
     player.reset();
+    view.reset(player.position);
     dialogue.close();
     mission.reset();
   }
@@ -47,15 +50,15 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
     mission.complete();
   }
 
-  const input = bindInput(reset, interact);
+  const input = bindInput(renderer.domElement, view, reset, interact);
   startLoop(renderer, (dt, now) => {
     assets.clock.value += dt;
-    player.update(dt, input);
+    player.update(dt, input, view.update(dt));
     const inRange = near();
     if (!inRange) dialogue.close();
     guide.update(now, mission.completed);
     renderUI(inRange, dialogue.open, mission.label);
-    follow(player.position);
+    view.follow(player.position, dt);
     renderer.render(scene, camera);
   });
 }
