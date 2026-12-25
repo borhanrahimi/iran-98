@@ -69,27 +69,74 @@ function shoulder(z: number) {
   return lerp(0.97, 0.94, T.MathUtils.clamp((z + 1.9) / 2.7, 0, 1));
 }
 
-/** A small Peugeot 206 style hatchback, 3.83 m long, facing +Z with its wheels on y = 0. */
-export async function parkCars(parent: T.Object3D, painted: T.Material, places: Place[], load: Assets["loadGLB"]) {
-  const [near, ...background] = places;
-  let detailed: T.Group | undefined;
+/** Rearing lion drawn for this game in a few strokes. */
+function lionBadge() {
+  return decal(128, 128, (c) => {
+    c.strokeStyle = c.fillStyle = "#37343a";
+    c.lineCap = c.lineJoin = "round";
+    const stroke = (width: number, ...points: [number, number][]) => {
+      c.lineWidth = width;
+      c.beginPath();
+      for (const [x, y] of points) c.lineTo(x, y);
+      c.stroke();
+    };
+    stroke(20, [62, 46], [58, 66], [50, 84]);
+    stroke(9, [64, 54], [84, 50], [98, 40]);
+    stroke(9, [62, 64], [84, 70], [100, 64]);
+    stroke(11, [52, 84], [72, 94], [66, 112], [80, 114]);
+    stroke(10, [48, 86], [38, 102], [30, 114], [44, 116]);
+    stroke(6, [46, 84], [28, 78], [24, 58], [34, 46], [24, 36]);
+    c.beginPath();
+    for (let i = 0; i < 9; i++) c.lineTo(66 + Math.cos(i * 0.7) * (i % 2 ? 15 : 22), 30 + Math.sin(i * 0.7) * (i % 2 ? 15 : 22));
+    c.fill();
+    stroke(10, [74, 26], [88, 30]);
+  });
+}
+
+type Loader = Assets["loadGLB"];
+
+/** The authored hatchback, or nothing when it cannot be loaded. */
+async function loadHatchback(load: Loader) {
   try {
     const { scene } = await load("./models/vehicles/shiraz-206.glb");
     if (!scene.getObjectByName("Shiraz206")) throw new Error("Missing hatchback mesh");
     scene.traverse(node => {
       if (!(node instanceof T.Mesh)) return;
       node.castShadow = !node.material.transparent;
-      node.receiveShadow = true;
-      if (node.material.name === "Smoke") {
-        node.material.depthWrite = false;
-        node.material.envMapIntensity = 1.55;
-      }
+      node.receiveShadow = !node.material.transparent;
+      if (node.material.name === "Smoke") Object.assign(node.material, { depthWrite: false, envMapIntensity: 0.35 });
     });
-    detailed = scene;
+    return scene;
   } catch (error) {
     console.warn("Using procedural hatchback", error);
   }
-  parkSimpleCars(parent, painted, detailed ? background : places);
+}
+
+/** Draws any number of parked copies with one call per material. Paint takes the colour of each place. */
+function parkCopies(parent: T.Object3D, model: T.Object3D, places: Place[]) {
+  const surfaces = new Map<T.Material, T.BufferGeometry[]>();
+  model.updateMatrixWorld(true);
+  model.traverse(node => {
+    if (!(node instanceof T.Mesh)) return;
+    const list = surfaces.get(node.material) ?? [];
+    list.push(node.geometry.clone().applyMatrix4(node.matrixWorld));
+    surfaces.set(node.material, list);
+  });
+  for (const [source, parts] of surfaces) {
+    const paint = source.name === "Pearl", material = source.clone() as T.MeshStandardMaterial;
+    if (paint) material.color.set(0xffffff);
+    const mesh = instances(parent, merge(parts), material, paint ? places : places.map(({ color: _, ...p }) => p), { cast: paint || source.name === "Rubber" });
+    if (paint) mesh.name = parent.name + "hatchbacks";
+  }
+}
+
+export type Parking = { parent: T.Object3D; places: Place[] };
+
+/** Parks a small 206 style hatchback, 3.6 m long and facing +Z, at `near`, and simpler copies in every other bay. */
+export async function parkCars(parent: T.Object3D, painted: T.Material, near: Place, others: Parking[], load: Loader) {
+  const detailed = await loadHatchback(load);
+  if (detailed) for (const { parent, places } of others) parkCopies(parent, detailed, places);
+  else others.forEach(({ parent: bay, places }) => parkSimpleCars(bay, painted, bay === parent ? [near, ...places] : places));
   const root = new T.Object3D();
   root.name = "Parked 206";
   root.position.set(near.x, near.y ?? 0, near.z);
@@ -100,16 +147,21 @@ export async function parkCars(parent: T.Object3D, painted: T.Material, places: 
   const plate = plateMaterial();
   const back = (w: number, h: number, px: number, py: number, pz: number) =>
     at(new T.PlaneGeometry(w, h).rotateY(Math.PI), px, py, pz);
-  solid(root, back(0.54, 0.118, 0, detailed ? 0.348 : 0.37, detailed ? -1.813 : -1.958), plate, false);
-  solid(root, at(new T.PlaneGeometry(0.54, 0.118), 0, 0.455, detailed ? 1.814 : 1.972), plate, false);
+  solid(root, detailed ? back(0.6, 0.131, 0, 0.334, -1.8) : back(0.54, 0.118, 0, 0.37, -1.958), plate, false);
+  solid(root, at(new T.PlaneGeometry(0.5, 0.109), 0, detailed ? 0.465 : 0.455, detailed ? 1.822 : 1.972), plate, false);
   const badge = decal(256, 96, c => {
-    c.fillStyle = "#39373b";
-    c.font = "italic bold 84px Arial, sans-serif";
+    c.fillStyle = "#37343a";
+    c.font = "italic 900 92px Arial, sans-serif";
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.fillText("206", 128, 50);
   });
-  solid(root, back(0.18, 0.068, -0.33, 0.673, detailed ? -1.773 : -1.942), badge, false);
+  // The hatch leans forward, so its badges follow
+  const lean = (geo: T.BufferGeometry, y: number, z: number) => geo.rotateX(0.1).translate(0, y, z);
+  if (detailed) {
+    solid(root, lean(back(0.24, 0.09, -0.29, 0, 0), 0.665, -1.772), badge, false);
+    solid(root, lean(back(0.15, 0.15, 0, 0, 0), 0.79, -1.753), lionBadge(), false);
+  } else solid(root, back(0.18, 0.068, -0.33, 0.673, -1.942), badge, false);
 }
 
 export function parkSimpleCars(parent: T.Object3D, painted: T.Material, places: Place[]) {

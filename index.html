@@ -59,7 +59,7 @@
     }
     @keyframes dismiss { to { opacity: 0; visibility: hidden; } }
     footer {
-      animation: dismiss 0.5s 5s forwards;
+      animation: dismiss 0.5s 9s forwards;
       left: auto;
       right: 1%;
       bottom: 2%;
@@ -73,6 +73,101 @@
       bottom: 16%;
       border: 1px solid #f7d994;
     }
+    #far {
+      font-size: 15px;
+      font-weight: 500;
+      color: #ffd95a;
+    }
+    #far.waypoint {
+      color: #d3a0ff;
+    }
+    #place {
+      position: fixed;
+      right: 1.6%;
+      bottom: 10%;
+      text-align: right;
+      text-shadow: 0 2px 6px #000b;
+      opacity: 0;
+      pointer-events: none;
+    }
+    #place b {
+      display: block;
+      font-size: 40px;
+    }
+    #place span {
+      font-size: 18px;
+      letter-spacing: 0.08em;
+    }
+    @keyframes arrive { 0% { opacity: 0; transform: translateX(24px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+    #place.show {
+      animation: arrive 4.5s;
+    }
+    #loading {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      text-align: center;
+      background: #192933;
+      font-size: 20px;
+      z-index: 3;
+      transition: opacity 0.6s;
+    }
+    #loading b {
+      font-size: 54px;
+      letter-spacing: 0.06em;
+    }
+    #bigmap:not([hidden]) {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+    }
+    #bigmap canvas {
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+    #bigmap section {
+      position: absolute;
+      top: 24px;
+      left: 24px;
+      width: 270px;
+      padding: 18px;
+      border-radius: 12px;
+      background: #1b1d1fe6;
+    }
+    #bigmap h1 {
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+    #bigmap ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    #bigmap button {
+      width: 100%;
+      margin: 3px 0;
+      padding: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: #ffffff14;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    #bigmap button:hover,
+    #bigmap button:focus-visible {
+      background: #b45cff66;
+    }
+    #bigmap section p {
+      margin: 12px 0 0;
+      font-size: 13px;
+      line-height: 1.7;
+      white-space: pre-line;
+      opacity: 0.8;
+    }
     p {
       margin: 6px;
       font-size: 22px;
@@ -82,10 +177,11 @@
     <i></i>
     <div id="task"></div>
   </header>
+  <div id="loading"><b>IRAN 98</b>شیراز · Loading…</div>
   <aside hidden>
     <p lang="fa" dir="rtl" id="fa"></p>
     <div id="en"></div>
   </aside>
-  <footer>WASD · Walk &nbsp; Shift · Run &nbsp; R · Reset</footer>
+  <footer>WASD · Walk &nbsp; Shift · Run &nbsp; Click · Mouse look &nbsp; M · Map &nbsp; V · Camera &nbsp; N · Sound &nbsp; R · Reset</footer>
   <script type="module" src="/src/main.ts"></script>
 </html>

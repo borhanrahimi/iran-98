@@ -4,7 +4,7 @@ import { Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
   const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
@@ -22,6 +22,23 @@ try {
   const feet = ["FootR", "FootL"].map(name => rig.body.getObjectByName(name));
   const pos = new Vector3();
   const toe = new Vector3();
+  // Compare the same instants as a sharp turn slows into its target heading.
+  for (const dx of [-1, 1]) {
+    const samples = [];
+    for (const fps of [30, 60, 120]) {
+      player.reset();
+      for (let frame = 1; frame <= fps / 2; frame++) {
+        player.update(1 / fps, { dx, dz: 0, running: true }, 0);
+        if (frame % (fps / 30) === 0) {
+          const index = frame * 30 / fps - 1;
+          (samples[index] ??= []).push(player.rotation.y);
+        }
+      }
+    }
+    const spread = Math.max(...samples.map(a => Math.max(...a) - Math.min(...a)));
+    console.log("Turn spread (degrees)", spread * 180 / Math.PI);
+    assert(spread < 1e-8, "turn timing changed with frame rate");
+  }
   for (const fps of [30, 60, 120]) for (const running of [false, true]) {
     player.reset();
     const input = { dx: 0, dz: -1, running };

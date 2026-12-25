@@ -1,18 +1,26 @@
 import { Quaternion, Vector3, type Object3D } from "three";
 import type { Assets } from "./assets";
 import type { Rig } from "./character";
-import { createWalkAnimation } from "./animation";
+import { createWalkAnimation, type Gait } from "./animation";
+
+interface Options {
+  /** File name under `public/models/characters`. Every figure shares the player's skeleton. */
+  model?: string;
+  gait?: Gait;
+  /** Adjusts the rig after the gait and before the model copies it. */
+  pose?: (dt: number) => void;
+}
 
 /** Transfer the shared gait to the generated skeleton and compensate for its root pivot. */
-export function createShirazAnimation(assets: Assets, rig: Rig) {
-  const step = createWalkAnimation(rig);
+export function createShirazAnimation(assets: Pick<Assets, "loadGLB">, rig: Rig, { model = "shiraz-streetwear", gait, pose }: Options = {}) {
+  const step = createWalkAnimation(rig, gait);
   let sync: (() => void) | undefined;
 
   async function attach() {
-    const { scene } = await assets.loadGLB("./models/characters/shiraz-streetwear.glb");
+    const { scene } = await assets.loadGLB(`./models/characters/${model}.glb`);
     function joint(name: string) {
       const node = scene.getObjectByName(name);
-      if (!node) throw new Error("Missing player bone " + name);
+      if (!node) throw new Error("Missing bone " + name);
       return node;
     }
     const chest = joint("Chest");
@@ -50,9 +58,10 @@ export function createShirazAnimation(assets: Assets, rig: Rig) {
     rig.body.add(scene);
     sync = update;
   }
-  void attach().catch(error => console.warn("Using original player model", error));
+  void attach().catch(error => console.warn(`Using procedural figure for ${model}`, error));
   return (distance: number, dt: number, reset = false, turnRate = 0) => {
     step(distance, dt, reset, turnRate);
+    pose?.(dt);
     sync?.();
   };
 }

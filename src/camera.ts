@@ -1,12 +1,19 @@
 import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Mesh, type Object3D, type Scene } from "three";
 import { BEHIND, DETAIL_LAYER } from "./environment/kit";
 
-const defaultDistance = 3.22;
-const defaultPitch = 0.013;
+const { clamp, damp } = MathUtils;
+/** The opening view is composed like the reference illustration. The first steps ease into the follow camera. */
+const OPENING = { distance: 3.22, pitch: 0.013, height: 1.54, side: 0.02 };
+const FOLLOW = { pitch: 0.17, height: 1.6, side: 0.26 };
+/** Distances behind the walker; V steps through them. A car adds CAR_ROOM. */
+const VIEWS = [3.1, 4.3, 6.2], CAR_ROOM = 2.3;
+const FOV = 55, REST = 9;
+
+const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
 // Collect static scenery before the player, guide and marker are added.
 export function createThirdPersonCamera(scene: Scene) {
-  const camera = new PerspectiveCamera(55, 1, 0.05, 420);
+  const camera = new PerspectiveCamera(FOV, 1, 0.05, 420);
   camera.layers.enable(DETAIL_LAYER);
   const obstacles: Mesh[] = [], carParts = new Set<Mesh>();
   let solids = obstacles;
@@ -24,65 +31,102 @@ export function createThirdPersonCamera(scene: Scene) {
   const ray = new Raycaster();
   const previous = new Vector3();
   let strideRoom = 0;
-  let yaw = 0, targetYaw = 0, pitch = defaultPitch, targetPitch = defaultPitch;
-  let distance = defaultDistance, zoom = defaultDistance;
-  // Driving pulls the camera back and up, then lets it swing in behind the car
-  let riding = false, ride = 0, sinceLook = 9;
+  let yaw = 0, targetYaw = 0, pitch = OPENING.pitch, targetPitch = OPENING.pitch;
+  let distance = OPENING.distance, zoom = OPENING.distance, reach = OPENING.distance;
+  /** 0 for the opening view, 1 once the player has set off. */
+  let started = false, play = 0, framed = false;
+  // Driving pulls the camera back, then lets it swing in behind the car
+  let riding = false, ride = 0, rush = 0, reverse = false;
+  /** Seconds since the mouse last moved. The camera only steers itself when the mouse is left alone. */
+  let sinceLook = REST;
 
   function reset(pos: Vector3) {
     focus.copy(pos);
     previous.copy(pos);
     strideRoom = 0;
     yaw = targetYaw = 0;
-    pitch = targetPitch = defaultPitch;
-    distance = zoom = defaultDistance;
-    ride = 0;
+    pitch = targetPitch = OPENING.pitch;
+    distance = zoom = reach = OPENING.distance;
+    started = framed = reverse = false;
+    play = ride = rush = 0;
     drive();
   }
 
   /** Follows a car, ignoring its own body, or returns to the walker when called without one. */
   function drive(car?: Object3D) {
     riding = !!car;
-    sinceLook = 9;
+    if (car) begin();
+    sinceLook = REST;
     carParts.clear();
     car?.traverse(node => { if ((node as Mesh).isMesh) carParts.add(node as Mesh); });
     solids = car ? obstacles.filter(mesh => !carParts.has(mesh)) : obstacles;
+  }
+
+  function begin() {
+    if (started) return;
+    started = true;
+    // Keep a zoom or an angle the player already chose
+    if (!framed) zoom = VIEWS[1];
+    if (sinceLook >= REST) targetPitch = FOLLOW.pitch;
   }
 
   /** Eases behind a car heading unless the mouse moved recently. */
   function chase(heading: number, speed: number, dt: number) {
     sinceLook += dt;
     if (sinceLook < 1.5 || Math.abs(speed) < 0.6) return;
-    const angle = heading + Math.PI - targetYaw;
-    targetYaw += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-2.6 * dt));
-    targetPitch = MathUtils.damp(targetPitch, 0.13, 2, dt);
+    targetYaw += wrap(heading + Math.PI - targetYaw) * (1 - Math.exp(-2.6 * dt));
+    targetPitch = damp(targetPitch, 0.15, 2, dt);
+  }
+
+  /** Drifts round behind a walker. Running straight at the camera leaves it alone. */
+  function trail(heading: number, velocity: Vector3, dt: number) {
+    const speed = Math.hypot(velocity.x, velocity.z);
+    if (speed > 0.5) begin();
+    sinceLook += dt;
+    if (sinceLook < 1.2 || speed < 0.6) return;
+    const behind = wrap(heading + Math.PI - targetYaw);
+    targetYaw += Math.sin(behind) * Math.min(1, 0.52 * speed / 3.5) * dt;
+    targetPitch = damp(targetPitch, FOLLOW.pitch, 0.8, dt);
   }
 
   function rotate(dx: number, dy: number) {
     sinceLook = 0;
     targetYaw -= dx * 0.0025;
-    targetPitch = MathUtils.clamp(targetPitch + dy * 0.0025, -0.35, 1.05);
+    targetPitch = clamp(targetPitch + dy * 0.0022, -0.45, 1.15);
   }
 
   function update(dt: number) {
-    yaw = MathUtils.damp(yaw, targetYaw, 23, dt);
-    pitch = MathUtils.damp(pitch, targetPitch, 23, dt);
+    yaw = damp(yaw, targetYaw, 23, dt);
+    pitch = damp(pitch, targetPitch, started && sinceLook > 1 ? 4 : 23, dt);
     return yaw;
   }
 
   function follow(pos: Vector3, dt: number) {
-    // Leave room for the trailing shoe when the stride extends toward the camera.
     const speed = dt > 0 ? previous.distanceTo(pos) / dt : 0;
     previous.copy(pos);
-    strideRoom = MathUtils.damp(strideRoom, Math.min(0.38, speed * 0.09), 14, dt);
-    focus.lerp(pos, 1 - Math.exp(-32 * dt));
-    // Keep the guide visible over the player's right shoulder.
-    ride = MathUtils.damp(ride, riding ? 1 : 0, 6, dt);
-    pivot.set(0.02 * Math.cos(yaw), 1.54 + ride * 0.12, -0.02 * Math.sin(yaw)).add(focus);
-    camera.rotation.set(-pitch, yaw, 0, "YXZ");
+    play = damp(play, started ? 1 : 0, 2.2, dt);
+    ride = damp(ride, riding ? 1 : 0, 6, dt);
+    // Leave room for the trailing shoe when the stride extends toward the camera.
+    strideRoom = damp(strideRoom, (1 - play) * Math.min(0.38, speed * 0.09), 14, dt);
+    // The camera trails a little, so starts, stops and turns can be felt
+    focus.lerp(pos, 1 - Math.exp(-(32 - 20 * play) * dt));
+    // Speed widens the view
+    rush = damp(rush, riding ? clamp((speed - 4) / 11, 0, 1) : 0.35 * clamp((speed - 4) / 2.3, 0, 1), 3, dt);
+    const fov = FOV + 11 * rush;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    const view = yaw + (reverse ? Math.PI : 0);
+    // Stand the walker left of centre; a car stays in the middle
+    const side = MathUtils.lerp(OPENING.side, FOLLOW.side, play) * (1 - ride);
+    const height = MathUtils.lerp(OPENING.height, FOLLOW.height, play) + ride * 0.15;
+    pivot.set(side * Math.cos(view), height, -side * Math.sin(view)).add(focus);
+    camera.rotation.set(-pitch, view, 0, "YXZ");
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     // Probe the center and near-plane corners. Retract immediately, ease back out.
-    let limit = MathUtils.damp(distance, zoom + strideRoom + ride * 2.6, 12, dt);
+    reach = damp(reach, zoom + ride * CAR_ROOM, started ? 4 : 12, dt);
+    let limit = Math.min(damp(distance, reach + strideRoom, 12, dt), reach + strideRoom + 1);
     const h = camera.near * Math.tan(MathUtils.degToRad(camera.fov / 2));
     for (const [x, y] of probes) {
       origin.set(x * h * camera.aspect, y * h, 0).applyQuaternion(camera.quaternion).add(pivot);
@@ -96,10 +140,20 @@ export function createThirdPersonCamera(scene: Scene) {
   }
 
   function scroll(delta: number) {
-    zoom = MathUtils.clamp(zoom * Math.exp(delta * 0.001), 2.2, 7);
+    framed = true;
+    zoom = clamp(zoom * Math.exp(delta * 0.001), 2.2, 7);
   }
 
-  return { camera, reset, rotate, scroll, update, follow, drive, chase };
+  /** Next of the fixed camera distances. */
+  function cycle() {
+    framed = true;
+    zoom = VIEWS.find(view => view > zoom + 0.05) ?? VIEWS[0];
+  }
+
+  /** Looks back over the shoulder while held. */
+  function behind(on: boolean) { reverse = on; }
+
+  return { camera, reset, rotate, scroll, cycle, behind, update, follow, drive, chase, trail };
 }
 
 const probes = [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]];

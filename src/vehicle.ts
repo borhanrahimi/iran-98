@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { City } from "./city";
-import { createCollider } from "./collision";
+import { createCollider, createCrowd } from "./collision";
 import type { Movement } from "./input";
 
 const { clamp, damp } = T.MathUtils;
@@ -22,8 +22,9 @@ export function createVehicle(scene: T.Scene, city: City) {
   root.rotation.set(0, parked.turn, 0);
   const position = root.position, height = position.y;
 
-  // People are not obstacles for the walker's own collider, but a car must stop for them
-  const solids = createCollider([...city.blocks ?? [], { x: city.guide.x, z: city.guide.z, radius: 0.35 }], PROBE_RADIUS);
+  const solids = createCollider(city.blocks, PROBE_RADIUS);
+  /** The car stops at people instead of running them over. */
+  let crowd: ReturnType<typeof createCrowd> | undefined;
   const walker = createCollider(city.blocks);
   const wheels = ["FL", "FR", "RL", "RR"].flatMap((name) => root.getObjectByName("Wheel" + name) ?? []);
   for (const wheel of wheels) wheel.rotation.order = "YXZ";
@@ -55,6 +56,7 @@ export function createVehicle(scene: T.Scene, city: City) {
       forward.set(Math.sin(turn), 0, Math.cos(turn));
       probe.copy(position).addScaledVector(forward, offset).setY(0);
       before.copy(probe);
+      crowd?.(before, probe, slip.set(0, 0, 0));
       solids(before, probe, slip.set(0, 0, 0));
       probe.x = clamp(probe.x, city.bounds.minX + PROBE_RADIUS, city.bounds.maxX - PROBE_RADIUS);
       probe.z = clamp(probe.z, city.bounds.minZ + PROBE_RADIUS, city.bounds.maxZ - PROBE_RADIUS);
@@ -72,7 +74,7 @@ export function createVehicle(scene: T.Scene, city: City) {
     }
   }
 
-  function step(dt: number, { dx, dz, braking }: Movement) {
+  function step(dt: number, { dx, dz, braking }: Pick<Movement, "dx" | "dz" | "braking">) {
     const throttle = -dz, moving = Math.abs(speed);
     // Full lock when parking, much less at speed. Pressing A turns towards +X of the car, its left.
     const lock = 0.6 / (1 + (moving / 7) ** 2);
@@ -97,7 +99,7 @@ export function createVehicle(scene: T.Scene, city: City) {
     return slowing;
   }
 
-  function update(dt: number, input: Movement) {
+  function update(dt: number, input: Pick<Movement, "dx" | "dz" | "braking">) {
     // Short steps keep fast driving on slow frames from passing through walls
     const steps = Math.max(1, Math.ceil(dt / 0.02));
     let slowing = false;
@@ -135,6 +137,7 @@ export function createVehicle(scene: T.Scene, city: City) {
   reset();
   return {
     root, position, reset, update, place, park, exit,
+    share(people: { position: T.Vector3 }[]) { crowd = createCrowd(people, PROBE_RADIUS + 0.35); },
     get heading() { return turn; },
     get speed() { return speed; },
     near(pos: T.Vector3) { return Math.hypot(pos.x - position.x, pos.z - position.z) < 2.6; },

@@ -30,8 +30,14 @@ try {
   const { shiraz } = await import("./src/shiraz");
   await startGame(shiraz, renderer);
   let now = performance.now() + 100;
+  let steady = false;
+  Object.defineProperty(document, "pointerLockElement", { configurable: true, get: () => steady ? renderer.domElement : null });
   function tick(count = 1, ms = 50) {
-    for (let i = 0; i < count; i++) frame(now += ms);
+    for (let i = 0; i < count; i++) {
+      // A hand on the mouse keeps the camera from steering itself, so paths stay straight
+      if (steady) document.dispatchEvent(new MouseEvent("mousemove"));
+      frame(now += ms);
+    }
   }
   function key(code, down = true, repeat = false) {
     window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {code, repeat}));
@@ -48,7 +54,7 @@ try {
   const player = scene.children.find(child => child.isGroup);
   const marker = scene.children.find(child => child.geometry?.type === "OctahedronGeometry");
   const panel = document.querySelector("aside");
-  const task = document.querySelector("#task");
+  const task = document.querySelector("#task"), help = document.querySelector("footer");
   const pos = player.position;
   camera.updateMatrixWorld();
   const height = (new Vector3(0, 1.78, 10).project(camera).y - pos.clone().project(camera).y) / 2;
@@ -86,6 +92,7 @@ try {
   walker.update(0.1, {dx: 0, dz: -1, running: false}, yaw);
   check(walker.position.x < -0.1 && Math.abs(walker.position.z - 10) < 0.001, "relative forward");
 
+  steady = true;
   key("KeyE"); tick();
   check(panel.hidden && marker.visible, "out of range");
   key("KeyW"); tick();
@@ -108,12 +115,14 @@ try {
   while (pos.z > -9.6 && now < 1e9) { const before = pos.z; tick(); check(pos.z < before, "path through the gate"); }
   window.dispatchEvent(new Event("blur"));
   tick(20);
-  check(Math.abs(pos.x) < 0.001 && Math.abs(camera.position.z - pos.z - (initialZ - 10)) < 0.001, "path and camera");
+  check(Math.abs(pos.x) < 0.001, "straight path");
+  check(camera.position.z - pos.z > initialZ - 10 + 0.7 && camera.position.z - pos.z < 5 && camera.position.x > 0.2, "follow camera sits back over the shoulder");
   key("KeyE"); tick();
   check(panel.hidden, "guide needs approach");
   key("KeyD"); tick(20); key("KeyD", false); tick(10);
   key("KeyE"); tick();
-  check(!panel.hidden && !marker.visible && task.textContent === shiraz.mission.completed, "talk");
+  const [first, second] = shiraz.mission.steps, host = shiraz.people.find(p => p.id === second.who);
+  check(!panel.hidden && task.textContent === second.objective && Math.hypot(marker.position.x - host.at[0], marker.position.z - host.at[1]) < 0.1, "talk moves the mission on");
   check(panel.querySelector("#fa").textContent === shiraz.guide.greeting &&
     panel.querySelector("#en").textContent === shiraz.guide.translation, "translations");
   key("KeyE", true, true); tick();
@@ -122,22 +131,70 @@ try {
   check(panel.hidden, "close");
   key("KeyE"); tick();
   key("KeyA"); tick(20);
-  check(panel.hidden && !marker.visible, "leave");
+  check(panel.hidden && task.textContent === second.objective, "leave");
   key("KeyA", false); tick(10); key("KeyD"); tick(20); key("KeyD", false); tick(10);
   key("KeyE"); tick();
   check(!panel.hidden, "return");
   key("KeyR"); tick();
-  check(panel.hidden && marker.visible && pos.z === 10 && task.textContent === shiraz.mission.objective, "reset");
+  check(panel.hidden && marker.visible && pos.z === 10 && task.textContent === first.objective, "reset");
   key("KeyD"); tick();
   check(player.rotation.y > Math.PI / 2 && player.rotation.y < Math.PI, "smooth turn");
   key("ShiftLeft"); tick(80); key("KeyD", false);
   check(pos.x > 5 && pos.z > 10.05, "slide along the rose bed");
   key("KeyR"); key("KeyS"); tick(60); key("KeyS", false);
-  check(pos.z === shiraz.bounds.maxZ, "south bound");
+  check(pos.z > 26 && pos.z < 48, "stopped by the houses to the south");
   key("ShiftLeft", false);
 
+  // Open the map, choose a place, close it again
+  const atlas = document.querySelector("#bigmap"), far = document.querySelector("#far");
+  key("KeyR"); tick();
+  check(far.textContent.endsWith(" m"), "distance to the objective");
+  key("KeyM"); key("KeyW"); tick(10);
+  check(!atlas.hidden && pos.z === 10, "city waits while the map is open");
+  [...atlas.querySelectorAll("button")].find(b => b.textContent.includes("Vakil Bazaar")).click();
+  key("KeyW", false); key("Escape"); tick();
+  check(atlas.hidden && far.textContent.startsWith("Waypoint · ") && parseInt(far.textContent.slice(11)) > 70, "waypoint to the bazaar: " + far.textContent);
+  key("KeyR"); tick();
+  check(!far.textContent.startsWith("Waypoint"), "reset clears the waypoint");
+
+  // Play the whole mission: meet the guide, then follow the marked way into the bazaar
+  const { createNavigator } = await import("./src/navigation");
+  const navigate = createNavigator(shiraz), pressed = new Set();
+  const steer = wanted => {
+    for (const code of ["KeyW", "KeyA", "KeyS", "KeyD"]) if (wanted.includes(code) !== pressed.has(code)) {
+      key(code, wanted.includes(code));
+      wanted.includes(code) ? pressed.add(code) : pressed.delete(code);
+    }
+  };
+  function follow(goal, near) {
+    for (const [x, z] of navigate([pos.x, pos.z], goal).slice(1)) for (let i = 0; Math.hypot(x - pos.x, z - pos.z) > 0.7 && Math.hypot(goal[0] - pos.x, goal[1] - pos.z) > near; i++) {
+      check(i < 900, `stuck at ${pos.x.toFixed(1)}, ${pos.z.toFixed(1)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      const dx = x - pos.x, dz = z - pos.z;
+      steer([dx > 0.25 ? "KeyD" : dx < -0.25 ? "KeyA" : "", dz > 0.25 ? "KeyS" : dz < -0.25 ? "KeyW" : ""]);
+      tick();
+    }
+    steer([]);
+    tick(8);
+  }
+  follow([shiraz.guide.x, shiraz.guide.z], 1.8);
+  key("KeyE"); tick(); key("KeyE"); tick();
+  check(task.textContent === second.objective, "second objective");
+  follow(host.at, 1.5);
+  key("KeyE"); tick();
+  check(panel.querySelector("#fa").textContent === host.greeting && task.textContent === shiraz.mission.completed && !marker.visible, "mission complete: " + task.textContent);
+  check(document.querySelector("#place").textContent.includes("Vakil Bazaar"), "place name shown");
+  key("KeyR"); tick();
+
+  // Say hello to the visitor beside the gate
+  key("KeyR"); key("KeyW"); tick(43); key("KeyW", false); tick(10);
+  check(help.textContent === "E · Say hello", "greeting offered");
+  key("KeyE"); tick(20);
+  check(!panel.hidden && marker.visible && panel.querySelector("#fa").textContent === shiraz.people[0].greeting, "visitor answers without finishing the mission");
+  key("KeyE"); tick();
+  check(panel.hidden, "visitor closes");
+
   // Walk up to the parked car, drive off, stop, get out and reset
-  const car = scene.getObjectByName(shiraz.car), help = document.querySelector("footer"), home = car.position.clone();
+  const car = scene.getObjectByName(shiraz.car), home = car.position.clone();
   key("KeyR"); key("KeyW"); tick(6); key("KeyW", false); key("KeyA"); tick(20); key("KeyA", false); tick(10);
   check(help.textContent === "E · Drive" && pos.distanceTo(car.position) > 1.1, "car blocks the walker and offers a drive");
   key("KeyE"); tick();

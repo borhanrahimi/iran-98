@@ -73,14 +73,14 @@ const eastRoad = (from: number, to: number): XZ[] => [[EAST[0], from], [EAST[0],
 const roads: XZ[][] = [...CROSS.map(crossRoad), eastRoad(MIDDLE[1], SOUTH[0]), eastRoad(NORTH[1], MIDDLE[0])];
 
 export const districtMap: City["map"] = [
-  ...rows.map(({ from, to, turn }) => {
+  ...rows.map(({ from, to, turn }): City["map"][number] => {
     const [dx, dz] = [-Math.sin(turn) * HOUSE_DEPTH, -Math.cos(turn) * HOUSE_DEPTH];
-    return { color: "#55585d", points: [from, to, [to[0] + dx, to[1] + dz], [from[0] + dx, from[1] + dz]] as XZ[] };
+    return { kind: "building", points: [from, to, [to[0] + dx, to[1] + dz], [from[0] + dx, from[1] + dz]] as XZ[] };
   }),
-  ...roads.map((points) => ({ color: "#8a8c90", points })),
+  ...roads.map((points) => ({ kind: "road" as const, points })),
 ];
 
-function shopSign(text: string, color: string) {
+export function shopSign(text: string, color: string) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
   canvas.height = 112;

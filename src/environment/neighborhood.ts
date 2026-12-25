@@ -2,8 +2,8 @@ import * as T from "three";
 import type { Block, City } from "../city";
 import type { Assets } from "../assets";
 import { block, buildPavilion } from "./architecture";
-import { parkCars, parkSimpleCars } from "./car";
-import { contactMaterial, contactPlane } from "./contact";
+import { bazaarBlocks, bazaarMap, buildBazaar } from "./bazaar";
+import { parkCars } from "./car";
 import { at, instances, merge, random, solid, tint, worldUV, type Clock, type Place } from "./kit";
 import { plantBougainvillea, plantCanopy, plantFruitTrees, plantRoses, plantSpires } from "./lowpoly";
 import { foliage } from "./materials";
@@ -12,7 +12,6 @@ import { buildSky } from "./sky";
 import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction } from "./district";
 import { bend, buildStreet, followBend, groundShape, ORIGIN, pier, starScreen, STREET, streetTrees, strip, TURN, world, type XZ } from "./street";
 import * as tex from "./textures";
-import { placeVisitors } from "./visitors";
 import { buildWater } from "./water";
 
 function createMaterials(clock: Clock) {
@@ -52,14 +51,13 @@ const gate = (x: number, z: number): XZ => [
 ];
 const PAVILION = { x: 7.9, z: -16, scale: 0.96 };
 const POOL = { x: 4.95, z: -3.7, width: 3.6, length: 8.6 };
-const CAR = { x: -1.8, z: -3.18 };
+/** The drivable car, parked with its nose angled slightly towards the kerb. */
+export const CAR = { x: -2.08, z: -3.45, turn: Math.PI - 0.1 };
 /** Simple cars parked along the main street, in street coordinates. */
 const STREET_CARS = [
   { x: -6.65, z: -17, turn: 0, color: 0xf4f2ea }, { x: -6.65, z: -34, turn: 0, color: 0x7d2f2c }, { x: -6.65, z: 12, turn: 0, color: 0x4d6a86 },
 ];
 const TREE: XZ = [-3.0, -0.6];
-// Close enough to the gateway to read as people, clear of the straight walk through it
-const WOMAN: XZ = [1.6, 2.9], MAN: XZ = [3.65, 2.9];
 const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];
 const FRUIT: XZ[] = [[1.5, -11.2], [-2.6, -7.5], [-4.2, -12.5], [-1.4, -16.5], [11.6, -7.6], [12.6, -2.6], [13.4, -12.8], [12.4, 3.2], [-0.4, -21], [-2.9, -4.6], [-6.4, -15.6]];
 // The wall swings out from the gate pier towards the kerb, turning its pierced screens to the visitor
@@ -74,15 +72,18 @@ const onStreet = (x: number, z: number, width: number, depth: number): Block => 
 };
 const round = ([x, z]: XZ, radius: number): Block => ({ x, z, radius });
 
+const CORNER = strip([25.6, 23.9], [29.4, 21.3], 0.5);
 /** Solid footprints the player walks around. They follow the constants that place the scenery. */
 export const blocks: Block[] = [
   ...wallLine.slice(1).map((end, i) => strip(wallLine[i], end, 0.6)), strip(gate(0, 0), gateEnd, 0.85), strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3),
   strip(gateEnd, [EAST, NORTH], 0.6), strip(wallEnd, [EAST, NORTH], 0.6), onStreet(WALL_X, WALL_FROM, 1, 1),
   onStreet(TREE[0], TREE[1], 0.9, 0.9),
   ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(17.4, 33.2, 9.4, 27.4),
-  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.map(({ x, z }) => onStreet(x, z, 1.7, 3.8)), ...districtBlocks,
+  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.map(({ x, z }) => onStreet(x, z, 1.7, 3.8)), ...districtBlocks, ...bazaarBlocks,
+  // Garden wall between the corner houses of the square
+  CORNER,
   { x: POOL.x, z: POOL.z, width: POOL.width + 0.7, depth: POOL.length + 0.7, turn: 0 },
-  round([PAVILION.x, PAVILION.z], 5.8 * PAVILION.scale), round(WOMAN, 0.25), round(MAN, 0.25),
+  round([PAVILION.x, PAVILION.z], 5.8 * PAVILION.scale),
   ...TUBS.map((p) => round(p, 0.5)), ...FRUIT.map((p) => round(p, 0.2)),
 ];
 
@@ -91,18 +92,24 @@ const lawns: XZ[][] = [
   [[11, 6.2], [15.1, 6.8], [17.5, -27], [12.4, -27], [12.4, -17], [11, -9]],
 ];
 
+/** Outline of a strip along the main street, following its bend. */
+const alongStreet = (x0: number, x1: number, from: number, to: number): XZ[] => {
+  const zs = [from, ...[-6, -9, -14, -19, -24, -29].filter((z) => z < from && z > to), to];
+  return [...zs.map((z) => world(x0, z)), ...zs.reverse().map((z) => world(x1, z))];
+};
+/** Everything on the map is drawn from the constants that place the scenery, so it cannot drift from the game world. */
 export const map: City["map"] = [
-  { color: "#8a8c90", points: [...[60, -9, -14, -19, -24, -29, -100].map((z) => world(STREET.westKerb, z)), ...[-100, -29, -24, -19, -14, -9, 60].map((z) => world(STREET.eastKerb, z))] },
-  // Neighbouring streets beyond the houses
-  ...[-27, -52].map((x) => ({ color: "#686b70", points: [world(x, 70), world(x + 4, 70), world(x + 4, -140), world(x, -140)] })),
-  ...[56, 18, -20, -58].map((z) => ({ color: "#686b70", points: [world(-90, z), world(-23, z), world(-23, z - 4), world(-90, z - 4)] })),
-  ...[42, 66].map((x) => ({ color: "#686b70", points: [[x, 90], [x + 4, 90], [x + 4, -150], [x, -150]] as XZ[] })),
-  ...[58, -4, -52, -100].map((z) => ({ color: "#686b70", points: [[42, z], [110, z], [110, z - 4], [42, z - 4]] as XZ[] })),
+  // Walkable ground, then what stands on it
+  { kind: "paved", points: [...[46, -9, -14, -19, -24, -29, -96].map((z) => world(STREET.west, z)), [28.8, -75], [28.8, 21.7], [25.8, 23.7], world(13, 20), world(13, 46)] },
+  { kind: "road", points: alongStreet(STREET.westKerb, STREET.eastKerb, STREET.from, STREET.to) },
+  { kind: "building", points: alongStreet(STREET.west - 9, STREET.west, 40, -96) },
+  { kind: "building", points: alongStreet(13, 22, 46, 20) },
   ...districtMap,
-  { color: "#5a5d61", points: [GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()] },
-  ...lawns.map((points) => ({ color: "#4f6b4a", points })),
-  { color: "#4f9fae", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]): XZ => [POOL.x + (x * POOL.width) / 2, POOL.z + (z * POOL.length) / 2]) },
-  { color: "#b9b2a4", points: Array.from({ length: 8 }, (_, i): XZ => [PAVILION.x + 4 * Math.cos((i * Math.PI) / 4), PAVILION.z + 4 * Math.sin((i * Math.PI) / 4)]) },
+  { kind: "garden", points: [GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()] },
+  ...lawns.map((points) => ({ kind: "park" as const, points })),
+  { kind: "water", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]): XZ => [POOL.x + (x * POOL.width) / 2, POOL.z + (z * POOL.length) / 2]) },
+  { kind: "landmark", points: Array.from({ length: 16 }, (_, i): XZ => [PAVILION.x + 5 * Math.cos((i * Math.PI) / 8), PAVILION.z + 5 * Math.sin((i * Math.PI) / 8)]) },
+  ...bazaarMap,
 ];
 
 /** A Shiraz street corner opening into a fictional garden inspired by Hafezieh. */
@@ -120,7 +127,8 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   buildHills(garden);
   buildStreet(street, m, isJunction);
   buildDistrict(garden, m);
-  parkSimpleCars(garden, m.painted, districtCars);
+  buildBazaar(garden, m);
+  solid(garden, worldUV(at(block(CORNER.width!, 2.8, 0.5), CORNER.x, 0, CORNER.z, CORNER.turn), 2), m.buff);
 
   // Ground
   solid(garden, at(new T.CircleGeometry(140, 40).rotateX(-Math.PI / 2), 0, -0.6, 0), m.earth, false);
@@ -222,13 +230,6 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   for (let i = 0; i < 46; i++) sprays.push({ x: STREET.west + 1 + rnd() * 0.3, y: 4.2 - rnd() * 1.3, z: [-6, -24][i % 2] - rnd() * 3, scale: 0.8 + rnd() * 0.6, turn: rnd() * 6 });
   plantBougainvillea(street, m.leafy, m.petals, sprays);
   followBend(street);
-  const cars = parkCars(street, m.painted, [
-    { x: CAR.x, z: CAR.z, turn: Math.PI, color: 0xe9e8ec },
-    ...STREET_CARS,
-  ].map((p) => ({ ...p, y: -0.02, x: p.x + bend(p.z).x, turn: p.turn + Math.atan(bend(p.z).slope) })), loadGLB);
-  placeVisitors(garden, m.painted, WOMAN, MAN);
-
-  const contacts: Place[] = [WOMAN, MAN].map(([x, z]) => ({ x, y: 0.004, z, scale: 0.8 }));
-  instances(garden, contactPlane, contactMaterial(), contacts, { cast: false, receive: false, detail: true });
-  return cars;
+  const bays = STREET_CARS.map((p) => ({ ...p, y: -0.02, x: p.x + bend(p.z).x, turn: p.turn + Math.atan(bend(p.z).slope) }));
+  return parkCars(street, m.painted, { ...CAR, y: -0.02, color: 0xe9e8ec }, [{ parent: street, places: bays }, { parent: garden, places: districtCars }], loadGLB);
 }

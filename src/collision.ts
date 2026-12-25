@@ -4,6 +4,24 @@ import type { Block } from "./city";
 /** Shoulder clearance in meters. */
 const BODY = 0.3;
 
+/** Keeps `to` out of people, who move, so their places are read on every call. */
+export function createCrowd(people: { position: Vector3 }[], reach: number) {
+  return (_from: Vector3, to: Vector3, velocity: Vector3) => {
+    for (const { position } of people) {
+      const dx = to.x - position.x, dz = to.z - position.z, gap = Math.hypot(dx, dz);
+      if (gap >= reach) continue;
+      const nx = gap ? dx / gap : 1, nz = gap ? dz / gap : 0, into = velocity.x * nx + velocity.z * nz;
+      to.x += nx * (reach - gap);
+      to.z += nz * (reach - gap);
+      if (into < 0) {
+        velocity.x -= nx * into;
+        velocity.z -= nz * into;
+      }
+    }
+  };
+}
+export type Footprint = ReturnType<typeof createCrowd>;
+
 /** Pushes the player out of solid footprints, so movement slides along walls and corners. */
 export function createCollider(blocks: Block[] = [], body = BODY) {
   const solids = blocks.map(({ x, z, radius = 0, width = 0, depth = 0, turn = 0 }) => ({

@@ -1,9 +1,20 @@
 import { createShirazAnimation } from "./shirazModel";
 import { MathUtils, Vector3 } from "three";
 import type { Assets } from "./assets";
-import { createCollider } from "./collision";
+import { createCollider, type Footprint } from "./collision";
 import type { City } from "./city";
 import type { Movement } from "./input";
+
+const turnSpeed = 10, turnResponse = 13;
+
+/** Split a frame at the point where exponential easing falls below the speed cap. */
+function turnStep(angle: number, dt: number) {
+  const remaining = Math.abs(angle);
+  const cappedTime = Math.max(0, remaining / turnSpeed - 1 / turnResponse);
+  if (dt <= cappedTime) return Math.sign(angle) * turnSpeed * dt;
+  const eased = (remaining - turnSpeed * cappedTime) * Math.exp(-turnResponse * (dt - cappedTime));
+  return Math.sign(angle) * (remaining - eased);
+}
 
 export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   const rig = assets.person({ shirt: 0x202028 }, ...spawn);
@@ -12,7 +23,7 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   const position = body.position;
   const collide = createCollider(blocks);
   /** The parked car moves between visits, so it has its own footprint. */
-  let car: ReturnType<typeof createCollider> | undefined;
+  let car: Footprint | undefined, crowd: Footprint | undefined;
   const velocity = new Vector3(), desired = new Vector3(), previous = new Vector3();
 
   function reset() {
@@ -29,8 +40,7 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     const previousYaw = body.rotation.y;
     if (dx || dz) {
       const angle = Math.atan2(desired.x, desired.z) - body.rotation.y;
-      const turn = Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-13 * dt));
-      body.rotation.y += MathUtils.clamp(turn, -10 * dt, 10 * dt);
+      body.rotation.y += turnStep(Math.atan2(Math.sin(angle), Math.cos(angle)), dt);
     }
 
     // Integrate exponential velocity smoothing exactly over this frame.
@@ -45,6 +55,8 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     if (x !== position.x) velocity.x = 0;
     if (z !== position.z) velocity.z = 0;
     position.set(x, 0, z);
+    // People first, so nobody can be nudged through a wall
+    crowd?.(previous, position, velocity);
     collide(previous, position, velocity);
     car?.(previous, position, velocity);
     animate(position.distanceTo(previous), dt, false, dt ? (body.rotation.y - previousYaw) / dt : 0);
@@ -66,7 +78,8 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
 
   reset();
   return {
-    position, rotation: body.rotation, reset, update, ride, stepOut,
-    avoid(footprint: ReturnType<typeof createCollider>) { car = footprint; },
+    position, velocity, rotation: body.rotation, reset, update, ride, stepOut,
+    avoid(footprint: Footprint) { car = footprint; },
+    share(people: Footprint) { crowd = people; },
   };
 }

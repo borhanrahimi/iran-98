@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 
 /** Walks both street loops in both directions through the real collision footprints. */
-const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
   const { createCharacter } = await server.ssrLoadModule("/src/character.ts");

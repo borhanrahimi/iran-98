@@ -1,0 +1,129 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createServer } from "vite";
+
+/** Lets the townspeople live for a few minutes without rendering, then tests their manners and the follow camera. */
+const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
+try {
+  const { createPeople } = await server.ssrLoadModule("/src/npc.ts");
+  const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
+  const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
+  const { createVehicle } = await server.ssrLoadModule("/src/vehicle.ts");
+  const { createThirdPersonCamera } = await server.ssrLoadModule("/src/camera.ts");
+  const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
+  const rigs = [], pending = [];
+  const assets = {
+    person(look, x, z) { const rig = createCharacter(look); rig.body.position.set(x, 0, z); rigs.push(rig); return rig; },
+    mesh: () => ({ material: { emissive: { set() {} } }, rotation: {}, position: new Vector3(), visible: true }),
+    loadGLB(url) {
+      const file = readFile(new URL("../public/" + url, import.meta.url))
+        .then(bytes => new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ""));
+      pending.push(file);
+      return file;
+    },
+  };
+  const town = createPeople(assets, shiraz), dt = 1 / 30;
+  await Promise.all(pending);
+  await new Promise(resolve => setTimeout(resolve, 300));
+  assert(rigs.every(rig => rig.body.getObjectByName("FootR")?.isBone), "every person uses an authored model");
+  assert.equal(new Set(rigs.map(rig => rig.body.getObjectByName("Chest"))).size, rigs.length, "separate skeletons");
+
+  // Nobody walks through scenery or each other while the player is elsewhere
+  const away = new Vector3(-40, 0, 20), collide = createCollider(shiraz.blocks, 0.12), spot = new Vector3(), slip = new Vector3();
+  const start = town.crowd.map(p => p.position.clone()), walked = town.crowd.map(() => 0), last = start.map(p => p.clone());
+  let now = 0;
+  const live = (seconds, player, car, driving, partner) => {
+    for (let t = 0; t < seconds; t += dt) town.update(dt, now += dt * 1000, player, driving, car, partner, town.guide);
+  };
+  for (let t = 0; t < 240; t += dt) {
+    live(dt / 2, away);
+    town.crowd.forEach((person, i) => {
+      walked[i] += person.position.distanceTo(last[i]);
+      last[i].copy(person.position);
+      collide(spot.copy(person.position), spot, slip.set(0, 0, 0));
+      assert(spot.distanceTo(person.position) < 1e-6, `person ${i} walks into scenery at ${person.position.x.toFixed(1)}, ${person.position.z.toFixed(1)}`);
+      for (const other of town.crowd) assert(other === person || other.position.distanceTo(person.position) > 0.45, `person ${i} touches somebody at ${person.position.x.toFixed(1)}, ${person.position.z.toFixed(1)}`);
+    });
+  }
+  const strollers = shiraz.people.flatMap(({ route }, i) => route ? i + 1 : []);
+  for (const i of strollers) assert(walked[i] > 120, `stroller ${i} only walked ${walked[i].toFixed(0)} m`);
+  console.log("walked in 4 minutes:", strollers.map(i => walked[i].toFixed(0) + " m").join(", "));
+
+  // Feet stay planted while someone strolls past
+  town.reset();
+  const near = new Vector3(), foot = new Vector3(), previous = new Vector3();
+  const walker = strollers[0], bone = rigs[walker].body.getObjectByName("FootR");
+  near.copy(start[walker]).add(new Vector3(-8, 0, 0));
+  live(3, near);
+  const slides = [];
+  bone.getWorldPosition(previous);
+  for (let i = 0; i < 90; i++) {
+    live(dt / 2, near);
+    rigs[walker].body.updateMatrixWorld(true);
+    bone.getWorldPosition(foot);
+    if (foot.y < 0.094 && previous.y < 0.094) slides.push(Math.hypot(foot.x - previous.x, foot.z - previous.z) / dt);
+    previous.copy(foot);
+  }
+  slides.sort((a, b) => a - b);
+  assert(slides.length > 15 && slides[Math.floor(slides.length * 0.8)] < 0.25, `planted feet slide at ${slides[Math.floor(slides.length * 0.8)]} m/s over ${slides.length} frames`);
+
+  // A walker stops short of the player and of the car
+  for (const what of ["player", "car"]) {
+    town.reset();
+    live(2, away);
+    const person = town.crowd[walker], ahead = new Vector3(Math.sin(rigs[walker].body.rotation.y), 0, Math.cos(rigs[walker].body.rotation.y));
+    const block = person.position.clone().addScaledVector(ahead, 5);
+    let closest = 9;
+    for (let t = 0; t < 6; t += dt) {
+      if (what === "player") live(dt / 2, block); else live(dt / 2, away, block);
+      closest = Math.min(closest, person.position.distanceTo(block));
+    }
+    assert(closest > (what === "player" ? 0.8 : 2.4) && closest < 3.4, `${what}: closest ${closest.toFixed(2)} m`);
+  }
+
+  // Someone spoken to turns round to the speaker, and turns back afterwards
+  town.reset();
+  const lady = town.crowd[1], turn = rigs[1].body.rotation.y, behind = lady.position.clone().add(new Vector3(0, 0, 1.4));
+  assert.equal(town.nearest(behind), lady, "nearest listener");
+  const facing = () => Math.cos(rigs[1].body.rotation.y - Math.atan2(behind.x - lady.position.x, behind.z - lady.position.z));
+  assert(facing() < 0);
+  live(2, behind, undefined, undefined, lady);
+  assert(facing() > 0.98, "faces the speaker");
+  live(3, away);
+  assert(Math.cos(rigs[1].body.rotation.y - turn) > 0.99, "turns back");
+
+  // The car stops at people
+  const scene = new Scene(), root = new Object3D();
+  root.name = shiraz.car;
+  scene.add(root);
+  const car = createVehicle(scene, { ...shiraz, blocks: [] }), victim = { position: new Vector3(0, 0, -30) };
+  car.share([victim]);
+  car.place(0, -10, Math.PI);
+  let gap = 99;
+  for (let t = 0; t < 6; t += dt) { car.update(dt, { dx: 0, dz: -1, braking: false }); gap = Math.min(gap, car.position.distanceTo(victim.position)); }
+  assert(gap > 1.15, "car keeps off people: " + gap.toFixed(2));
+
+  // Camera: swings in behind a walker, holds while the mouse moves, looks back, steps its distance
+  const view = createThirdPersonCamera(new Scene()), pos = new Vector3(), velocity = new Vector3(3.5, 0, 0);
+  assert(view.camera instanceof PerspectiveCamera);
+  const settle = (seconds, heading, moving, steer) => {
+    for (let t = 0; t < seconds; t += 1 / 60) { steer?.(); view.update(1 / 60); view.trail(heading, moving, 1 / 60); view.follow(pos, 1 / 60); }
+  };
+  view.reset(pos);
+  settle(0.5, Math.PI, new Vector3());
+  const opening = view.camera.position.z;
+  assert(opening < 3.3, "opening view");
+  settle(3, Math.PI / 2, velocity, () => view.rotate(0, 0));
+  assert(Math.abs(view.camera.position.x) < 0.5 && view.camera.position.z > opening + 0.7, "mouse in charge, further back");
+  settle(12, Math.PI / 2, velocity);
+  assert(view.camera.position.x < -3.8, "behind a walker heading +X");
+  view.behind(true); settle(0.1, Math.PI / 2, velocity);
+  assert(view.camera.position.x > 3.5, "look back");
+  view.behind(false); view.cycle(); settle(3, Math.PI / 2, velocity);
+  assert(view.camera.position.x < -5.5, "wider view");
+  console.log("PASS");
+} finally {
+  await server.close();
+}
