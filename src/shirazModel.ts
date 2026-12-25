@@ -1,0 +1,43 @@
+import type { Object3D } from "three";
+import type { Assets } from "./assets";
+import type { Rig } from "./character";
+import { createWalkAnimation } from "./animation";
+
+/** Reuse the original gait, including its stride and transition timing. */
+export function createShirazAnimation(assets: Assets, rig: Rig) {
+  const step = createWalkAnimation(rig);
+  let sync: (() => void) | undefined;
+
+  async function attach() {
+    const { scene } = await assets.loadGLB("./models/characters/shiraz-player.glb");
+    function joint(name: string) {
+      const node = scene.getObjectByName(name);
+      if (!node) throw new Error("Missing player bone " + name);
+      return node;
+    }
+    const chest = joint("Chest");
+    const sources: [Object3D, Object3D][] = [[joint("Head"), rig.head]];
+    for (const [i, side] of ["R", "L"].entries()) {
+      sources.push([joint("Arm"+side), rig.arms[i]], [joint("Forearm"+side), rig.elbows[i]],
+        [joint("Thigh"+side), rig.legs[i]], [joint("Shin"+side), rig.knees[i]]);
+    }
+    scene.traverse(node => { node.castShadow = node.receiveShadow = true; });
+    const update = () => {
+      chest.position.copy(rig.torso.position);
+      chest.quaternion.copy(rig.torso.quaternion);
+      for (let i=0; i<sources.length; i++) {
+        const [bone, source] = sources[i];
+        bone.quaternion.copy(source.quaternion);
+      }
+    };
+    update();
+    for (const part of rig.body.children) part.visible = false;
+    rig.body.add(scene);
+    sync = update;
+  }
+  void attach().catch(error => console.warn("Using original player model", error));
+  return (distance: number, dt: number) => {
+    step(distance, dt);
+    sync?.();
+  };
+}

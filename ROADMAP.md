@@ -1,0 +1,47 @@
+# IRAN 98 roadmap
+
+## Current playable scope
+
+Shiraz has a bounded garden walk inspired by Hafezieh. The exterior gate, neighborhood and city travel are future work. The current city contract supports one guide and one objective.
+
+| Delivered capability | Scope |
+| --- | --- |
+| Modular browser game | TypeScript, Three.js, Vite, city configuration, render loop and HTML overlays |
+| Hafezieh garden | Pavilion, arcades, decorative tilework, planting, reflecting pools, mountains, sky, lighting and shadows |
+| Third-person controls | Mouse orbit, pointer lock, Escape, wheel zoom, camera obstruction probes, camera-relative WASD, acceleration, smooth turning and Shift sprint |
+| Interaction | Guide marker, Persian and English dialogue, completion, reopening and reset |
+| Verification | Strict type check, production build and browser smoke page covering movement, camera, bounds, dialogue and mission state |
+
+## Milestone 1 — Verify and protect the custom player
+
+Verified in the local working tree on 2026-12-25. The integration was outside Git HEAD at audit time. Keep the player change, adapter and GLB together when an authorized commit is prepared.
+
+- [x] Verify the Blender export in Chrome. The 797,896-byte GLB returned HTTP 200. The visible Shiraz_player mesh has 7,238 triangles and ten bones. The procedural body was hidden and leg rotations changed during walking and sprinting.
+- [x] Reach the guide with the custom model, open bilingual dialogue, complete the objective and reset. Verify the original character appears when the model request is blocked.
+- [x] Run the build and browser smoke page. The production GLB matched the source byte for byte. Vite warned about the 676.68 kB minified main chunk.
+- [ ] Add a dedicated asynchronous asset test. Require the visible skinned mesh, expected bones and a changing pose. Keep a separate failure-path test. The current smoke page passes even when the GLB is blocked.
+- [ ] Correct the README's procedural-only asset description and document the Blender export workflow. Confirm the integration from a clean checkout once recorded in Git.
+
+## Milestones 2–5 — Movement and rendering quality
+
+| Order | Work | Acceptance check |
+| --- | --- | --- |
+| 2 | Refine gait and transitions. The GLB contains no animation clips and follows the procedural rig. | Review foot contact, stride length, arm swing, turns and stops at several frame rates. Check for sliding and clipping. |
+| 3 | Refine camera and mouse response for the wider custom player. | Keep approximately 50–55% default screen height, the guide and marker readable, and orbit and zoom stable near scenery. |
+| 4 | Add player collision with structures and pool edges. Current movement uses rectangular bounds. | Test corners, sliding, sprinting and slow frames. Preserve access to the guide and check camera recovery separately. |
+| 5 | Tune lighting, shadows and materials. | Capture comparable views and profile frame time, draw calls and loading cost before increasing detail. |
+
+## Milestones 6–15 — Expansion
+
+6. Build the Hafezieh exterior entrance with Persian signage and a continuous route into the garden.
+7. Expand the surrounding Shiraz neighborhood and define walkable routes.
+8. Add Iranian streets, sidewalks and residential buildings.
+9. Create Peugeot 206 and Pride vehicle assets at consistent scale.
+10. Implement driving physics, steering, braking and vehicle collisions.
+11. Add a functional minimap aligned with player position, heading and objectives.
+12. Add Persian NPC voice acting with synchronized dialogue and subtitles.
+13. Introduce traffic and pedestrians with measured browser performance.
+14. Expand the single objective into a mission system with progression and an economy.
+15. Extend the city contract and add Tehran, Isfahan, Rasht, Kish and future locations incrementally.
+
+Use the checks in [AGENTS.md](AGENTS.md) at each milestone. Keep expansion work separate from the current player verification phase.

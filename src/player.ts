@@ -1,5 +1,5 @@
+import { createShirazAnimation } from "./shirazModel";
 import { MathUtils, Vector3 } from "three";
-import { createWalkAnimation } from "./animation";
 import type { Assets } from "./assets";
 import type { City } from "./city";
 import type { Movement } from "./input";
@@ -7,7 +7,7 @@ import type { Movement } from "./input";
 export function createPlayer(assets: Assets, { spawn, bounds }: City) {
   const rig = assets.person({ shirt: 0x202028 }, ...spawn);
   const { body } = rig;
-  const animate = createWalkAnimation(rig);
+  const animate = createShirazAnimation(assets, rig);
   const position = body.position;
   const velocity = new Vector3(), desired = new Vector3(), previous = new Vector3();
 
