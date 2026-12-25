@@ -10,8 +10,8 @@ export function createGuide(assets: Assets, { x, z, shirt, radius }: City["guide
   );
   const { body } = rig;
   const animate = createWalkAnimation(rig);
-  const marker = assets.mesh(new OctahedronGeometry(0.28), 0xffb611, x, 2.5, z);
-  (marker.material as MeshStandardMaterial).emissive.set(0x8a5200);
+  const marker = assets.mesh(new OctahedronGeometry(0.42), 0xffc400, x, 2.5, z);
+  (marker.material as MeshStandardMaterial).emissive.set(0xb37a00);
   let last = 0;
   return {
     near(pos: Vector3) {

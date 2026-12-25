@@ -1,14 +1,16 @@
 import { createShirazAnimation } from "./shirazModel";
 import { MathUtils, Vector3 } from "three";
 import type { Assets } from "./assets";
+import { createCollider } from "./collision";
 import type { City } from "./city";
 import type { Movement } from "./input";
 
-export function createPlayer(assets: Assets, { spawn, bounds }: City) {
+export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   const rig = assets.person({ shirt: 0x202028 }, ...spawn);
   const { body } = rig;
   const animate = createShirazAnimation(assets, rig);
   const position = body.position;
+  const collide = createCollider(blocks);
   const velocity = new Vector3(), desired = new Vector3(), previous = new Vector3();
 
   function reset() {
@@ -37,9 +39,10 @@ export function createPlayer(assets: Assets, { spawn, bounds }: City) {
     if (x !== position.x) velocity.x = 0;
     if (z !== position.z) velocity.z = 0;
     position.set(x, 0, z);
+    collide(previous, position, velocity);
     animate(position.distanceTo(previous), dt);
   }
 
   reset();
-  return { position, reset, update };
+  return { position, rotation: body.rotation, reset, update };
 }

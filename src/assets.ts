@@ -1,5 +1,7 @@
 import * as T from "three";
 import { createCharacter, type Look } from "./character";
+import { contactMaterial, contactPlane } from "./environment/contact";
+import { DETAIL_LAYER } from "./environment/kit";
 import type { Clock } from "./environment/kit";
 
 export function createAssets(scene: T.Scene) {
@@ -36,10 +38,16 @@ export function createAssets(scene: T.Scene) {
     return mesh(new T.BoxGeometry(w, h, d), c, x, y, z, parent);
   }
 
+  const shade = contactMaterial();
+
   /** Adds a rigged character. It must stay a direct child of the scene. */
   function person(look: Look, x: number, z: number) {
     const rig = createCharacter(look);
     rig.body.position.set(x, 0, z);
+    const contact = new T.Mesh(contactPlane, shade);
+    contact.scale.set(0.94, 1, 0.69);
+    contact.layers.set(DETAIL_LAYER);
+    rig.body.add(contact);
     scene.add(rig.body);
     return rig;
   }

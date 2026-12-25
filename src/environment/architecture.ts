@@ -43,7 +43,7 @@ function octagon(profile: [number, number][]) {
 }
 
 /** The eight-column pavilion over the tomb, on circular steps with a ribbed copper dome. */
-export function buildPavilion(parent: T.Object3D, m: Materials, x: number, z: number) {
+export function buildPavilion(parent: T.Object3D, m: Pick<Materials, "stone" | "frieze" | "girih" | "ceiling" | "copper" | "gold" | "tomb">, x: number, z: number) {
   const root = new T.Object3D();
   root.position.set(x, 0, z);
   parent.add(root);

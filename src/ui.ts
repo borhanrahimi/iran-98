@@ -5,7 +5,7 @@ export function createUI(city: City) {
   const task = document.querySelector("#task")!;
   const help = document.querySelector("footer")!;
   const controls = help.textContent;
-  document.querySelector("small")!.textContent = city.label;
+  document.title = `IRAN 98 · ${city.label}`;
   document.querySelector("#fa")!.textContent = city.guide.greeting;
   document.querySelector("#en")!.textContent = city.guide.translation;
 

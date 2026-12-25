@@ -3,7 +3,7 @@ import type { Clock } from "./kit";
 import * as tex from "./textures";
 
 /** Foliage overlaps heavily, so it uses cheap diffuse shading: outward normals on both card faces, a little light through the leaf, and wind. */
-function foliage(map: T.Texture, clock: Clock, sway: number, glow = 0.3) {
+export function foliage(map: T.Texture | null, clock: Clock, sway: number, glow = 0.3) {
   const material = new T.MeshLambertMaterial({ map, alphaTest: 0.42, side: T.DoubleSide, vertexColors: true });
   material.customProgramCacheKey = () => `foliage-${sway}-${glow}`;
   material.onBeforeCompile = (shader) => {
@@ -25,11 +25,11 @@ function foliage(map: T.Texture, clock: Clock, sway: number, glow = 0.3) {
 
 export function createMaterials(clock: Clock) {
   const lit = (options: T.MeshStandardMaterialParameters) => new T.MeshStandardMaterial({ roughness: 0.85, ...options });
-  const tile = (map: T.Texture) => lit({ map, roughness: 0.32, envMapIntensity: 0.9 });
+  const tile = (map: T.Texture) => lit({ map, roughness: 0.24, envMapIntensity: 0.9 });
   return {
     walk: lit({ ...tex.walkTextures(), roughness: 0.72, normalScale: new T.Vector2(0.7, 0.7) }),
     plaza: lit({ ...tex.plazaTextures(), roughness: 0.75, normalScale: new T.Vector2(0.6, 0.6) }),
-    brick: lit({ ...tex.brickTextures(), roughness: 0.92 }),
+    brick: lit({ ...tex.brickTextures(), normalScale: new T.Vector2(0.48, 0.48), roughness: 0.88 }),
     stone: lit({ map: tex.stoneTexture(), roughness: 0.6 }),
     plaster: lit({ map: tex.plasterTexture(), roughness: 0.95 }),
     lawn: lit({ map: tex.lawnTexture(), roughness: 1 }),
@@ -37,7 +37,7 @@ export function createMaterials(clock: Clock) {
     earth: lit({ map: tex.plasterTexture(), color: 0xb39a72, roughness: 1 }),
     copper: lit({ map: tex.copperTexture(), metalness: 0.35, roughness: 0.55 }),
     gold: lit({ color: 0xd8a441, metalness: 0.85, roughness: 0.3 }),
-    terracotta: lit({ color: 0xb5643f, roughness: 0.88 }),
+    terracotta: lit({ color: 0xc4643e, roughness: 0.88 }),
     girih: tile(tex.girihTexture()),
     floral: tile(tex.floralTexture()),
     frieze: tile(tex.friezeTexture()),
@@ -46,7 +46,7 @@ export function createMaterials(clock: Clock) {
     /** Vertex-coloured solids: trunks, inner foliage, fruit. */
     painted: lit({ vertexColors: true, roughness: 0.85 }),
     petals: new T.MeshLambertMaterial({ side: T.DoubleSide }),
-    leaves: foliage(tex.leafTexture(), clock, 0.006),
+    leaves: foliage(tex.leafTexture(), clock, 0.006, 0.2),
     spray: foliage(tex.sprayTexture(), clock, 0.004, 0.2),
     blades: foliage(tex.bladeTexture(), clock, 0.05, 0.25),
   };

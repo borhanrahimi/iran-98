@@ -1,6 +1,8 @@
 import * as T from "three";
 import { block, buildArcade, buildPavilion, buildTalar, potGeometry } from "./architecture";
 import { at, BEHIND, instances, merge, random, solid, worldUV, type Clock, type Place } from "./kit";
+import { contactMaterial, contactPlane } from "./contact";
+import { buildEntrance, entranceZ } from "./entrance";
 import { createMaterials } from "./materials";
 import { buildMountains } from "./mountains";
 import { plantCypresses, plantFlowers, plantGrass, plantHedges, plantOrangeTrees } from "./plants";
@@ -42,7 +44,8 @@ export function buildHafezieh(scene: T.Scene, clock: Clock) {
   for (const ground of garden.children) ground.renderOrder ||= BEHIND.ground;
 
   // Channels: raised coping around one shared sheet of water
-  const pool = { x: 4.3, z: middle + 0.2, width: 1.7, length: length - 1.4 };
+  const start = NORTH + 0.9, end = entranceZ - 0.65;
+  const pool = { x: 4.3, z: (start + end) / 2, width: 1.7, length: end - start };
   const kerbs: T.BufferGeometry[] = [];
   for (const s of sides) {
     for (const e of sides) {
@@ -71,7 +74,7 @@ export function buildHafezieh(scene: T.Scene, clock: Clock) {
       cypresses.push({ x: s * 6.15, z, turn: rnd() * 6, scale: [0.82, vary(0.92, 1.08), 0.82] });
       oranges.push({ x: s * 9.3, z: z + 2, turn: rnd() * 6, scale: vary(0.88, 1.04) });
     }
-    for (let z = -4; z < SOUTH; z += 4) pots.push({ x: s * 2.78, z });
+    for (let z = -4; z < entranceZ; z += 4) pots.push({ x: s * 2.78, z });
     for (const [x, z] of [[3.6, -7.9], [5.2, -8.9], [6.4, -10.6]]) pots.push({ x: s * x, z, scale: 1.25 });
     for (let z = NORTH + 0.5; z < SOUTH; z++) hedges.push({ x: s * 7.02, z: z + 0.2, turn: rnd() < 0.5 ? Math.PI : 0 });
     for (let z = NORTH + 0.5; z < SOUTH; z += 0.42)
@@ -83,10 +86,12 @@ export function buildHafezieh(scene: T.Scene, clock: Clock) {
   }
   for (let x = -14; x <= 14; x += 2.8) backdrop.push({ x: x + vary(-0.6, 0.6), z: vary(-37, -33), turn: rnd() * 6, scale: [1.15, vary(1.05, 1.5), 1.15] });
 
+  buildEntrance(garden, m, flowers);
   plantCypresses(garden, m, cypresses, backdrop);
   plantOrangeTrees(garden, m, oranges);
   plantHedges(garden, m, hedges);
   plantGrass(garden, m, grass);
+  instances(garden, contactPlane, contactMaterial(), pots, { cast: false, receive: false, detail: true });
   instances(garden, potGeometry(), m.terracotta, pots);
   for (const { x, z, scale = 1 } of pots) {
     const k = scale as number, color = [0xd42a45, 0xe8688c, 0xc9254f][Math.floor(rnd() * 3)];

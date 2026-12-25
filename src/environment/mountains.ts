@@ -44,3 +44,37 @@ export function buildMountains(parent: T.Object3D) {
   mesh.receiveShadow = false;
   mesh.renderOrder = BEHIND.mountains;
 }
+
+/** Rounded, sunlit hills with broad facets, closing the view on every side. */
+export function buildHills(parent: T.Object3D) {
+  const around = 150, along = 12, near = 130, far = 330;
+  const points: T.Vector3[] = [];
+  for (let j = 0; j <= along; j++)
+    for (let i = 0; i <= around; i++) {
+      const t = j / along, r = near + (far - near) * t, a = ((i % around) / around) * Math.PI * 2;
+      const x = Math.sin(a) * r, z = -Math.cos(a) * r;
+      const swell = fbm(x / 95 + 40, z / 95 + 90, 2), gully = 1 - Math.abs(fbm(x / 34 + 7, z / 34 + 12, 2) * 2 - 1);
+      points.push(new T.Vector3(x, -4 + T.MathUtils.smoothstep(t, 0, 0.8) * (14 + 62 * swell * swell + 13 * gully), z));
+    }
+  const position: number[] = [], color: number[] = [];
+  const low = new T.Color(0xb98f72), high = new T.Color(0xdcae8a), c = new T.Color();
+  for (let j = 0; j < along; j++)
+    for (let i = 0; i < around; i++) {
+      const k = j * (around + 1) + i, up = k + around + 1;
+      for (const face of [[k, k + 1, up], [k + 1, up + 1, up]]) {
+        const height = face.reduce((sum, n) => sum + points[n].y, 0) / 3;
+        c.copy(low).lerp(high, T.MathUtils.smoothstep(height, 4, 42)).multiplyScalar(0.94 + 0.12 * fbm(i * 0.7, j * 0.9, 2));
+        for (const n of face) {
+          points[n].toArray(position, position.length);
+          c.toArray(color, color.length);
+        }
+      }
+    }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+  geo.computeVertexNormals();
+  const mesh = solid(parent, geo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, fog: false }), false);
+  mesh.receiveShadow = false;
+  mesh.renderOrder = BEHIND.mountains;
+}

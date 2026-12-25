@@ -26,12 +26,15 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 - `main.ts` selects the city. `game.ts` initializes the renderer, handles resizing, and connects controls to gameplay and UI.
 - `world.ts` creates the scene, installs `lighting.ts`, and awaits the city's scenery builder. `assets.ts` supplies basic meshes, characters and the shared animation clock. Its optional `loadGLB(url)` imports the Three.js loader on demand and returns the parsed model and clips. A builder can add the returned model's scene to the world.
 - `loop.ts` caps elapsed time at 250 ms. `input.ts` handles pointer lock, mouse look, zoom and held keys, filters repeated actions and clears movement on blur.
-- `player.ts` smooths camera-relative velocity in the XZ plane, clamps movement to city bounds and drives `animation.ts` from actual distance traveled. Units are meters and seconds. `camera.ts` orbits a shoulder-height target and checks static scenery for obstructions before placing the camera.
-- `npc.ts` owns the guide, interaction radius and marker. `dialogue.ts` controls conversation visibility independently of completion in `mission.ts`. Leaving range closes the panel while completion persists until reset. `ui.ts` updates the DOM when displayed values change.
+- `player.ts` smooths camera-relative velocity in the XZ plane, clamps movement to city bounds, slides around the city's `blocks` through `collision.ts` and drives `animation.ts` from actual distance traveled. Units are meters and seconds. `camera.ts` orbits a shoulder-height target and checks static scenery for obstructions before placing the camera.
+- `npc.ts` owns the guide, interaction radius and marker. `dialogue.ts` controls conversation visibility independently of completion in `mission.ts`. Leaving range closes the panel while completion persists until reset. `ui.ts` updates the DOM when displayed values change. `minimap.ts` draws the city's `map` outlines around the player.
 
 ## Environment art
 
-`shiraz.ts` calls `environment/hafezieh.ts`, which lays out the garden from reusable parts in `src/environment/`:
+`shiraz.ts` calls `environment/neighborhood.ts`, which lays out the street corner, gateway and garden from reusable parts in `src/environment/`. It also exports the player's obstacles and the minimap outlines, so all three share one set of positions. The earlier enclosed garden remains in `hafezieh.ts` and `entrance.ts` but is not loaded.
+
+- `lowpoly.ts` builds faceted trees, cypresses, roses and bougainvillea. Leaves do not cast shadows except on the tree beside the spawn point; the opaque hearts of the crowns do.
+- `street.ts` builds the road, kerbs, houses and pierced screens. `car.ts` builds the parked hatchback. `visitors.ts` places two standing visitors.
 
 - `kit.ts` has the shared tools: seeded random, noise, geometry merging, arches, turned profiles and `instances()`, which draws any number of copies in one call.
 - `textures.ts` paints stone, brick, tilework and foliage onto canvases. `materials.ts` turns them into one shared material set and adds wind to foliage.
@@ -43,4 +46,4 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 
 ## Adding cities
 
-Implement the `City` interface in `city.ts` using `shiraz.ts` as an example. Supply the label, spawn, walkable bounds, guide, bilingual text, objective and scene builder. Keep the guide within interaction distance of the walkable area. Select the new configuration in `main.ts` before startup. Tehran, Isfahan, Rasht and Kish can each provide their own module. The current contract covers one guide and one objective per city. Runtime travel is outside this phase.
+Implement the `City` interface in `city.ts` using `shiraz.ts` as an example. Supply the label, spawn, walkable bounds, obstacles, minimap outlines, guide, bilingual text, objective and scene builder. Keep the guide within interaction distance of the walkable area. Select the new configuration in `main.ts` before startup. Tehran, Isfahan, Rasht and Kish can each provide their own module. The current contract covers one guide and one objective per city. Runtime travel is outside this phase.

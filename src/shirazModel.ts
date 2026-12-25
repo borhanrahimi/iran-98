@@ -31,7 +31,8 @@ export function createShirazAnimation(assets: Assets, rig: Rig) {
       }
     };
     update();
-    for (const part of rig.body.children) part.visible = false;
+    // Keep the ground shadow visible when replacing the procedural figure.
+    for (const part of [rig.torso, ...rig.legs]) part.visible = false;
     rig.body.add(scene);
     sync = update;
   }

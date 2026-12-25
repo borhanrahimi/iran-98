@@ -56,7 +56,8 @@ export function plantCypresses(parent: T.Object3D, m: Materials, places: Place[]
   instances(parent, leaves, m.spray, places);
   // Beyond the walls the inner volume alone casts a convincing shadow
   instances(parent, solids, m.painted, backdrop);
-  instances(parent, leaves, m.spray, backdrop, { cast: false });
+  // The skyline only needs a sparse silhouette around the opaque core.
+  instances(parent, cards(list.filter((_, i) => i % 4 === 0)), m.spray, backdrop, { cast: false });
 }
 
 /** Bitter-orange tree with a clipped round crown and limewashed trunk, about 4 m tall. */

@@ -2,7 +2,7 @@
 
 ## Current playable scope
 
-Shiraz has a bounded garden walk inspired by Hafezieh. The exterior gate, neighborhood and city travel are future work. The current city contract supports one guide and one objective.
+Shiraz has a bounded garden walk inspired by Hafezieh. The approach now passes through a brick entrance with Persian signage. The surrounding neighborhood and city travel are future work. The current city contract supports one guide and one objective.
 
 | Delivered capability | Scope |
 | --- | --- |
@@ -33,7 +33,8 @@ Verified in the local working tree on 2026-12-25. The integration was outside Gi
 
 ## Milestones 6–15 — Expansion
 
-6. Build the Hafezieh exterior entrance with Persian signage and a continuous route into the garden.
+6. **First entrance pass complete.** The gateway, lattice screens, flowering canopy and raised beds frame the existing walk. Compare [before](screenshots/gardenBefore.png), [after](screenshots/gardenAfter.png) and [side view](screenshots/angleGate.png). At 1280 × 720 in headless Chrome, spawn draw calls rose from 133 to 155 and submitted triangles from 880,006 to 880,098. Profile on target hardware before expanding the approach.
+   **Street corner pass (2026-12-25).** `neighborhood.ts` replaces the enclosed garden with a street, houses, parked hatchbacks, an angled gateway, the garden and two standing visitors. See the [street corner](screenshots/streetCorner.png). It includes first versions of items 4, 7, 8, 9 (206 only) and 11. Forced-sync frame time at 1280 × 720 on Intel UHD 770 was 25 ms for the enclosed garden and 21.5 ms for this scene. Still open: walking up the pavilion steps, camera checks near every new obstacle and a longer walkable street.
 7. Expand the surrounding Shiraz neighborhood and define walkable routes.
 8. Add Iranian streets, sidewalks and residential buildings.
 9. Create Peugeot 206 and Pride vehicle assets at consistent scale.

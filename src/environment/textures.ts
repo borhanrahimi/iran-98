@@ -134,7 +134,7 @@ export function walkTextures() {
       const shift = r % 2 ? 90 : 0;
       for (let x = 152 - shift; x < 872; x += 180) {
         const from = Math.max(152, x), to = Math.min(872, x + 180);
-        if (to > from) slab(from, r * d, to - from, d, 0xd3b98f);
+        if (to > from) slab(from, r * d, to - from, d, 0xe0c09f);
       }
     }
     const fill = (style: string) => {
@@ -174,11 +174,11 @@ export function plazaTextures() {
 }
 
 export function brickTextures() {
-  return masonry(512, "#bda27f", (slab) => {
+  return masonry(512, "#f1c792", (slab) => {
     const rows = 16, d = 512 / rows;
     for (let r = 0; r < rows; r++)
       for (let x = r % 2 ? -32 : 0; x < 512; x += 64) {
-        slab(x, r * d, 64, d, 0xc99f6d, 0.13, 1.5);
+        slab(x, r * d, 64, d, 0xe3a566, 0.095, 1.5);
       }
   });
 }
@@ -186,7 +186,7 @@ export function brickTextures() {
 /** Honed travertine with faint horizontal veins. */
 export function stoneTexture() {
   return texture(paint(512, 512, (ctx) => {
-    ctx.fillStyle = "#dcc39c";
+    ctx.fillStyle = "#f0d1a6";
     ctx.fillRect(0, 0, 512, 512);
     weather(ctx, 0.08, 4, 4);
     weather(ctx, 0.07, 32);
@@ -480,6 +480,140 @@ export function bladeTexture() {
       ctx.quadraticCurveTo(x, 128 - h * 0.6, x + lean, 128 - h);
       ctx.quadraticCurveTo(x + 5, 128 - h * 0.5, x + 4, 128);
       ctx.fill();
+    }
+  }));
+}
+
+// --- Street corner -----------------------------------------------------------
+
+/** Large sandstone flags in broken courses, 6 m square. */
+export function pavingTextures() {
+  const rnd = random(76), tones = [0xe3bd98, 0xdcb18c, 0xe8c7a5, 0xd8b093, 0xe2b99f];
+  return masonry(1024, "#b98f6e", (slab) => {
+    const rows = 8, d = 1024 / rows;
+    for (let r = 0; r < rows; r++) {
+      const widths = Array.from({ length: 5 }, () => 0.7 + rnd() * 0.7), sum = widths.reduce((a, b) => a + b);
+      let x = 0;
+      for (const w of widths) {
+        slab(x, r * d, (w / sum) * 1024, d, tones[Math.floor(rnd() * tones.length)], 0.03, 1.6);
+        x += (w / sum) * 1024;
+      }
+    }
+  }, 0.06);
+}
+
+/** Dressed limestone blocks with fine joints, 3 m square. */
+export function ashlarTextures() {
+  return masonry(512, "#d3b48c", (slab) => {
+    const rows = 8, d = 512 / rows;
+    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -64 : 0; x < 512; x += 128) slab(x, r * d, 128, d, 0xf0d6b2, 0.03, 0.8);
+  }, 0.05);
+}
+
+/** Slim buff brick, 2 m square. */
+export function buffBrickTextures() {
+  return masonry(1024, "#d9ae7c", (slab) => {
+    const rows = 24, d = 1024 / rows;
+    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -64 : 0; x < 1024; x += 128) slab(x, r * d, 128, d, 0xecc491, 0.045, 1.6);
+  }, 0.06);
+}
+
+export function asphaltTexture() {
+  const rnd = random(44);
+  return texture(paint(512, 512, (ctx) => {
+    ctx.fillStyle = "#75706c";
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 7000; i++) {
+      const v = 82 + rnd() * 44;
+      ctx.fillStyle = `rgba(${v + 4},${v},${v - 2},.35)`;
+      ctx.fillRect(rnd() * 512, rnd() * 512, 2, 2);
+    }
+    weather(ctx, 0.07, 4);
+  }));
+}
+
+/** Verdigris sheets with darker rain streaks. */
+export function patinaTexture() {
+  return texture(paint(256, 256, (ctx) => {
+    ctx.fillStyle = "#74b39b";
+    ctx.fillRect(0, 0, 256, 256);
+    weather(ctx, 0.16, 8, 0.25);
+    weather(ctx, 0.08, 16);
+  }));
+}
+
+/** Tiled nameplate: a turquoise cartouche inside a border of vines. */
+export function signTexture() {
+  return texture(paint(1024, 928, (ctx) => {
+    ctx.fillStyle = "#0b7189";
+    ctx.fillRect(0, 0, 1024, 928);
+    const quarter = () => {
+      ctx.strokeStyle = "#e9c987";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      for (const [x0, y0, cx, cy, x1, y1] of [[40, 440, 40, 60, 130, 130], [130, 130, 60, 40, 480, 44], [130, 130, 250, 190, 300, 70], [130, 130, 190, 250, 66, 300]]) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(cx, cy, x1, y1);
+        ctx.stroke();
+      }
+      const leaves: [number, number, number][] = [[52, 250, 1.2], [78, 210, 2.2], [210, 72, 0.4], [260, 118, 1.1], [330, 60, 2.7], [400, 72, 0.3], [90, 330, 0.5], [54, 385, 1.9], [180, 212, 0.9]];
+      for (const [x, y, a] of leaves) leafShape(ctx, x, y, a, 42, 15, "#f3dca6", "#c79b52");
+      for (const [x, y, r] of [[130, 130, 56], [300, 78, 32], [72, 296, 32], [440, 58, 26], [56, 420, 24]]) {
+        rosette(ctx, x, y, r, 6, "#fff1cf", "#e58f2e");
+        rosette(ctx, x, y, r * 0.45, 5, "#f3b562", "#b5482f");
+      }
+    };
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      ctx.setTransform(sx, 0, 0, sy, sx < 0 ? 1024 : 0, sy < 0 ? 928 : 0);
+      quarter();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const cartouche = (k: number) => {
+      ctx.beginPath();
+      for (const [sx, sy] of [[1, -1], [1, 1], [-1, 1], [-1, -1]]) {
+        const p = (x: number, y: number): [number, number] => [512 + sx * x * k, 464 + sy * y * k];
+        const path: [number, number][][] = [[p(60, 268), p(110, 262), p(190, 236)], [p(230, 220), p(262, 214), p(300, 176)], [p(340, 130), p(372, 96), p(424, 0)]];
+        const forward = sx * sy < 0;
+        if (forward) {
+          ctx.lineTo(...p(0, 318));
+          for (const [a, b, c] of path) ctx.bezierCurveTo(...a, ...b, ...c);
+        } else {
+          ctx.lineTo(...p(424, 0));
+          ctx.bezierCurveTo(...p(372, 96), ...p(340, 130), ...p(300, 176));
+          ctx.bezierCurveTo(...p(262, 214), ...p(230, 220), ...p(190, 236));
+          ctx.bezierCurveTo(...p(110, 262), ...p(60, 268), ...p(0, 318));
+        }
+      }
+      ctx.closePath();
+    };
+    cartouche(1);
+    ctx.fillStyle = "#f3dca6";
+    ctx.fill();
+    cartouche(0.965);
+    ctx.fillStyle = "#0a7f97";
+    ctx.fill();
+    cartouche(0.9);
+    ctx.strokeStyle = "#66c3cc";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.direction = "rtl";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 290px 'Noto Naskh Arabic', 'Sakkal Majalla', 'Traditional Arabic', Tahoma, serif";
+    ctx.fillStyle = "#06526a";
+    ctx.fillText("حافظیه", 518, 466, 640);
+    ctx.fillStyle = "#fffaf0";
+    ctx.fillText("حافظیه", 512, 456, 640);
+    rosette(ctx, 512, 690, 34, 6, "#f3dca6", "#e58f2e");
+    ctx.strokeStyle = "#f3dca6";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(10, 10, 1004, 908);
+    // Joints between the square tiles
+    ctx.fillStyle = "rgba(4,50,66,.28)";
+    for (let i = 128; i < 1024; i += 128) {
+      ctx.fillRect(i, 0, 2, 928);
+      ctx.fillRect(0, i - 24, 1024, 2);
     }
   }));
 }

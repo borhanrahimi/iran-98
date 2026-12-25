@@ -86,10 +86,13 @@ try {
   check(Math.abs(pos.z - walked) < 0.001, "slow frames");
   key("ShiftRight"); tick(10);
   check(walked - pos.z > 2.8 && walked - pos.z < 3.15, "run");
-  tick(40);
+  while (pos.z > -9.6 && now < 1e9) { const before = pos.z; tick(); check(pos.z < before, "path through the gate"); }
   window.dispatchEvent(new Event("blur"));
-  tick(10);
-  check(pos.z === -5 && Math.abs(camera.position.z - pos.z - (initialZ - 10)) < 0.001, "path and camera");
+  tick(20);
+  check(Math.abs(pos.x) < 0.001 && Math.abs(camera.position.z - pos.z - (initialZ - 10)) < 0.001, "path and camera");
+  key("KeyE"); tick();
+  check(panel.hidden, "guide needs approach");
+  key("KeyD"); tick(20); key("KeyD", false); tick(10);
   key("KeyE"); tick();
   check(!panel.hidden && !marker.visible && task.textContent === shiraz.mission.completed, "talk");
   check(panel.querySelector("#fa").textContent === shiraz.guide.greeting &&
@@ -99,19 +102,34 @@ try {
   key("KeyE"); tick();
   check(panel.hidden, "close");
   key("KeyE"); tick();
-  key("KeyS"); tick(20);
+  key("KeyA"); tick(20);
   check(panel.hidden && !marker.visible, "leave");
-  key("KeyS", false); key("KeyW"); tick(20); key("KeyW", false);
+  key("KeyA", false); tick(10); key("KeyD"); tick(20); key("KeyD", false); tick(10);
   key("KeyE"); tick();
   check(!panel.hidden, "return");
   key("KeyR"); tick();
   check(panel.hidden && marker.visible && pos.z === 10 && task.textContent === shiraz.mission.objective, "reset");
   key("KeyD"); tick();
   check(player.rotation.y > Math.PI / 2 && player.rotation.y < Math.PI, "smooth turn");
-  tick(19); key("KeyD", false);
-  check(pos.x === 2, "right bound");
-  key("KeyA"); tick(40);
-  check(pos.x === -2, "left bound");
+  key("ShiftLeft"); tick(80); key("KeyD", false);
+  check(pos.x > 5 && pos.z > 10.05, "slide along the rose bed");
+  key("KeyR"); key("KeyS"); tick(60); key("KeyS", false);
+  check(pos.z === shiraz.bounds.maxZ, "south bound");
+  key("ShiftLeft", false);
+
+  const { createCollider } = await import("./src/collision");
+  const collide = createCollider([{x: 0, z: 0, width: 10, depth: 0.4}, {x: 20, z: 0, radius: 1}, {x: 40, z: 0, width: 4, depth: 0.4, turn: Math.PI / 2}]);
+  function move(x0, z0, x1, z1) {
+    const to = new Vector3(x1, 0, z1), velocity = new Vector3(x1 - x0, 0, z1 - z0);
+    collide(new Vector3(x0, 0, z0), to, velocity);
+    return { to, velocity };
+  }
+  const slide = move(0, 0.9, 1.5, -0.9);
+  check(Math.abs(slide.to.z - 0.5) < 0.001 && Math.abs(slide.to.x - 1.5) < 0.001 && slide.velocity.z === 0, "thin wall and sliding");
+  check(move(20, 3, 20, 0.5).to.z >= 1.299, "round obstacle");
+  check(move(38, 1, 39.9, 1).to.x < 39.51, "turned wall");
+  const free = move(0, 5, 1.234, 5);
+  check(free.to.x === 1.234, "open ground is exact");
   result.textContent = "PASS";
 } catch (error) {
   result.textContent = "FAIL " + error.stack;

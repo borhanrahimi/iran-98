@@ -7,6 +7,7 @@ import { createGuide } from "./npc";
 import { Dialogue } from "./dialogue";
 import { createMission } from "./mission";
 import { createUI } from "./ui";
+import { createMinimap } from "./minimap";
 import { bindInput } from "./input";
 import { startLoop } from "./loop";
 import type { City } from "./city";
@@ -26,8 +27,8 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
   resize();
   window.addEventListener("resize", resize);
   renderer.shadowMap.enabled = true;
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.04;
 
   const player = createPlayer(assets, city);
   view.reset(player.position);
@@ -35,6 +36,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
   const dialogue = new Dialogue();
   const mission = createMission(city.mission);
   const renderUI = createUI(city);
+  const renderMap = createMinimap(city);
   const near = () => guide.near(player.position);
 
   function reset() {
@@ -58,6 +60,7 @@ export async function startGame(city: City, renderer = new T.WebGLRenderer({ ant
     if (!inRange) dialogue.close();
     guide.update(now, mission.completed);
     renderUI(inRange, dialogue.open, mission.label);
+    renderMap(player.position, player.rotation.y, mission.completed);
     view.follow(player.position, dt);
     renderer.render(scene, camera);
   });

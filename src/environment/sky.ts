@@ -4,8 +4,8 @@ import { BEHIND, type Clock } from "./kit";
 /** Direction towards the sun: mid-afternoon, over the visitor's left shoulder. */
 export const SUN = new T.Vector3(-0.62, 0.62, 0.5).normalize();
 
-export const HAZE = new T.Color(0xe2d2bd);
-const zenith = new T.Color(0x3f7fc0), middle = new T.Color(0x92bddb);
+export const HAZE = new T.Color(0xcfe4f7);
+const zenith = new T.Color(0x2f7de0), middle = new T.Color(0x79b6f7);
 
 /** Gradient dome with drifting high cloud, plus a matching low-resolution environment map. */
 export function buildSky(scene: T.Scene, clock: Clock) {
@@ -37,10 +37,10 @@ export function buildSky(scene: T.Scene, clock: Clock) {
         vec3 d = normalize(vDirection);
         float h = max(d.y, 0.0), glow = max(dot(d, sun), 0.0);
         vec3 c = mix(haze, middle, smoothstep(0.0, 0.24, h));
-        c = mix(c, zenith, smoothstep(0.12, 0.75, h));
+        c = mix(c, zenith, smoothstep(0.12, 0.64, h));
         vec2 p = d.xz / (h + 0.16) * vec2(1.1, 2.0) + clock * 0.004;
         float cover = smoothstep(0.5, 0.82, cloud(p + cloud(p * 1.7) * 0.7)) * smoothstep(0.04, 0.26, h);
-        c = mix(c, vec3(1.0, 0.95, 0.88), cover * 0.7);
+        c = mix(c, vec3(1.0, 0.95, 0.88), cover * 0.1);
         c += vec3(1.0, 0.75, 0.45) * (pow(glow, 8.0) * 0.18 + pow(glow, 900.0) * 6.0);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -52,7 +52,7 @@ export function buildSky(scene: T.Scene, clock: Clock) {
   dome.frustumCulled = false;
   scene.add(dome);
   scene.background = HAZE;
-  scene.fog = new T.Fog(HAZE, 45, 360);
+  scene.fog = new T.Fog(HAZE, 35, 375);
   scene.environment = environment();
 }
 

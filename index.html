@@ -18,21 +18,35 @@
     footer,
     aside {
       position: fixed;
-      background: #102632e8;
-      border-radius: 12px;
-      padding: 14px 20px;
+      background: #1b1d1fe6;
+      border-radius: 10px;
+      padding: 12px 18px;
     }
     header {
-      top: 4%;
-      left: 3%;
+      top: 2%;
+      left: 1%;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 14px 28px 14px 20px;
+      font-size: 22px;
+      font-weight: 600;
     }
-    small {
-      color: #ffcf71;
-      font-weight: 700;
-      letter-spacing: 3px;
+    header i {
+      width: 17px;
+      height: 17px;
+      background: #ffc400;
+      transform: rotate(45deg);
     }
-    #task {
-      margin-top: 6px;
+    #map {
+      position: fixed;
+      left: 1%;
+      bottom: 2%;
+      width: 150px;
+      height: 150px;
+      box-sizing: border-box;
+      border: 3px solid #c9cbcd;
+      border-radius: 12px;
     }
     footer,
     aside {
@@ -45,7 +59,9 @@
     }
     footer {
       left: auto;
-      right: 3%;
+      right: 1%;
+      bottom: 2%;
+      font-size: 14px;
       transform: none;
     }
     aside {
@@ -58,7 +74,7 @@
     }
   </style>
   <header>
-    <small></small>
+    <i></i>
     <div id="task"></div>
   </header>
   <aside hidden>
