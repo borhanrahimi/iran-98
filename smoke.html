@@ -58,9 +58,46 @@ try {
   const pos = player.position;
   camera.updateMatrixWorld();
   const height = (new Vector3(0, 1.78, 10).project(camera).y - pos.clone().project(camera).y) / 2;
-  check(height > 0.5 && height < 0.55 && camera.position.z > pos.z, "spawn framing");
+  check(height > 0.45 && height < 0.48 && camera.position.z > pos.z, "spawn framing: " + [height, camera.position.z].map(v => v.toFixed(3)));
   const feet = pos.clone().project(camera);
-  check(Math.abs(feet.x) < 0.04 && feet.y < -0.88 && feet.y > -0.99, 'centered player with visible feet');
+  check(Math.abs(feet.x) < 0.04 && feet.y < -0.81 && feet.y > -0.88, "centered player with visible feet: " + feet.y.toFixed(3));
+  const { createTraffic } = await import("./src/traffic"), { ROUTES, sampleRoute } = await import("./src/routes");
+  const testTraffic = createTraffic(new Scene(), shiraz), lead = testTraffic.fleet[0];
+  const pedestrian = { position: new Vector3() };
+  sampleRoute(ROUTES.avenue, lead.start + 12, pedestrian.position);
+  const away = new Vector3(100, 0, 100);
+  let slowest = 9, nearest = 9;
+  for (let i = 0; i < 300; i++) {
+    // Pacing to and fro across the lane
+    pedestrian.position.x += Math.cos(i / 25) * 0.04;
+    testTraffic.update(1 / 30, away, [pedestrian], [], 0);
+    if (lead.distance > lead.start + 2) slowest = Math.min(slowest, lead.speed);
+    for (const { position } of lead.probes) nearest = Math.min(nearest, position.distanceTo(pedestrian.position) - lead.spec.half);
+  }
+  check(slowest < 1 && nearest > 0.3, `yields to somebody crossing, and keeps clear: ${slowest.toFixed(2)} m/s, ${nearest.toFixed(2)} m`);
+  let travelled = 0;
+  for (let i = 0; i < 1200; i++) {
+    testTraffic.update(1 / 30, away, [], [], 1);
+    travelled += lead.speed / 30;
+  }
+  check(travelled > 120, "traffic moves on after yielding: " + travelled);
+  testTraffic.reset();
+  check(lead.distance === lead.start && lead.speed === 0, "traffic reset");
+  const taxi = scene.getObjectByName("Traffic taxi");
+  const parked = taxi.position.clone();
+  key("KeyP"); tick(5);
+  check(document.querySelector("#pause").open && taxi.position.equals(parked), "pause freezes traffic");
+  key("KeyP", false); key("KeyP"); key("KeyP", false); tick(5);
+  check(!document.querySelector("#pause").open && taxi.position.distanceTo(parked) > 0.05, "traffic resumes");
+  const movement = document.querySelector("#movement"), language = document.querySelector("#subtitles");
+  language.value = "fa"; language.dispatchEvent(new Event("change"));
+  check(document.querySelector("#en").hidden && !document.querySelector("#fa").hidden, "Persian only");
+  language.value = "both"; language.dispatchEvent(new Event("change"));
+  movement.value = "arrows";
+  key("ArrowUp"); tick(8); key("ArrowUp", false);
+  check(pos.z < 9.9, "arrow movement");
+  movement.value = "wasd";
+  key("KeyR"); tick();
   const initialZ = camera.position.z;
   renderer.domElement.dispatchEvent(new WheelEvent("wheel", {deltaY: -300}));
   tick();

@@ -1,5 +1,6 @@
 import * as T from "three";
 
+import { createTraffic } from "./traffic";
 import { createWorld } from "./world";
 import { createThirdPersonCamera } from "./camera";
 import { createPlayer } from "./player";
@@ -54,11 +55,12 @@ export async function startGame(city: City, renderer = createRenderer()) {
   }
   resize();
   window.addEventListener("resize", resize);
-  const adapt = createResolution(({ scale, fine }) => {
+  const applyQuality = ({ scale, fine }: import("./resolution").Quality) => {
     sharpness = scale;
     if (finish) finish.fine = fine;
     resize();
-  });
+  };
+  let adapt = createResolution(applyQuality);
   renderer.shadowMap.enabled = true;
   const shadows = keepShadows(renderer, sun);
   renderer.toneMapping = T.NeutralToneMapping;
@@ -69,8 +71,16 @@ export async function startGame(city: City, renderer = createRenderer()) {
   const driver = createDriver(assets, vehicles), boarding = createBoarding(player, driver, (shut) => audio.door(shut));
   const people = createPeople(assets, city);
   const { guide } = people;
-  player.share(createCrowd(people.crowd, 0.55));
-  for (const car of vehicles) car.share(people.crowd);
+  const traffic = city.traffic ? createTraffic(scene, city) : undefined;
+  const pedestrians = createCrowd(people.crowd, 0.55);
+  const movingCars = createCrowd(traffic?.probes ?? [], 1.12);
+  const carPositions = [...vehicles, ...traffic?.probes ?? []].map((car) => car.position);
+  player.share((from, to, velocity) => {
+    pedestrians(from, to, velocity);
+    movingCars(from, to, velocity);
+  });
+  const obstacles = [...people.crowd, ...traffic?.probes ?? []];
+  for (const car of vehicles) car.share(obstacles);
   const dialogue = new Dialogue();
   const mission = createMission(city.mission);
   const renderUI = createUI(city);
@@ -105,6 +115,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
     daylight.reset();
     maps.clear();
     for (const car of vehicles) car.reset();
+    traffic?.reset();
     effects.clear();
     survey();
     player.reset();
@@ -181,7 +192,45 @@ export async function startGame(city: City, renderer = createRenderer()) {
     if (car && i >= 0) audio.door(car.swing(i));
   }
 
+  const menu = document.createElement("dialog");
+  menu.id = "pause";
+  menu.innerHTML = `<h2>Shiraz <span lang="fa" dir="rtl">شیراز</span></h2>
+    <p>Move with selected keys &bull; Shift Run &bull; Space Jump / climb<br>
+    E Talk / drive &bull; F Door &bull; M Map<br>
+    V Camera &bull; Hold C Look back &bull; Wheel Zoom<br>
+    Space Brake &bull; H Horn &bull; X Wipers<br>
+    N Sound &bull; T Time &bull; R Reset</p>
+    <label>Resolution <select><option value="auto">Automatic</option><option value="1">Full</option><option value="0.75">75%</option></select></label>
+    <label>Dialogue <select id="subtitles"><option value="both">Both languages</option><option value="fa">فارسی</option><option value="en">English</option></select></label>
+    <label>Movement <select id="movement"><option value="wasd">WASD</option><option value="arrows">Arrow keys</option><option value="zqsd">ZQSD</option></select></label>
+    <button>Resume</button>`;
+  document.body.append(menu);
+  const quality = menu.querySelector("select")!;
+  const subtitles = menu.querySelector<HTMLSelectElement>("#subtitles")!;
+  subtitles.onchange = () => {
+    document.querySelector<HTMLElement>("#fa")!.hidden = subtitles.value === "en";
+    document.querySelector<HTMLElement>("#en")!.hidden = subtitles.value === "fa";
+  };
+  const movement = menu.querySelector<HTMLSelectElement>("#movement")!;
+  quality.onchange = () => {
+    sharpness = quality.value === "auto" ? 1 : Number(quality.value);
+    if (finish) finish.fine = sharpness === 1;
+    resize();
+    adapt = createResolution(applyQuality);
+  };
+  function pause() {
+    if (menu.open) menu.close();
+    else {
+      if (document.pointerLockElement) document.exitPointerLock();
+      menu.showModal();
+    }
+    audio.pause(menu.open);
+  }
+  menu.querySelector("button")!.onclick = pause;
+  menu.oncancel = event => { event.preventDefault(); pause(); };
   const input = bindInput(renderer.domElement, view, {
+    get movement() { return movement.value; },
+    pause, get paused() { return menu.open; },
     reset, interact, door, wipers: () => { if (driving) vehicle?.wipers.toggle(); }, mute: audio.toggle, skip: daylight.skip,
     map() {
       maps.toggle();
@@ -192,10 +241,11 @@ export async function startGame(city: City, renderer = createRenderer()) {
   /** How far inside the covered bazaar the player is, for sound. */
   const bazaar = city.places.find(({ name }) => name === "Vakil Bazaar");
   const surfaceAt = createSurface(city), surface = () => surfaceAt(player.position.x, player.position.z);
+  const mouth = new T.Vector3();
   startLoop(renderer, (dt, now) => {
     // The city waits while the map is open
-    if (maps.open) return;
-    adapt(dt);
+    if (maps.open || menu.open) return;
+    if (quality.value === "auto") adapt(dt);
     assets.clock.value += dt;
     daylight.update(dt);
     live?.(dt, player.position);
@@ -222,11 +272,32 @@ export async function startGame(city: City, renderer = createRenderer()) {
     WADER.value.set(player.position.x, player.position.z, player.wet && !driving ? 1 : 0);
     partner = listener();
     if (!partner) dialogue.close();
-    people.update(dt, now, player.position, driving && vehicle ? vehicle : undefined, vehicles.map((car) => car.position), dialogue.open ? partner : undefined, people.find(mission.target));
+    traffic?.update(dt, player.position, people.crowd, vehicles, daylight.hour);
+    people.update(dt, now, player.position, driving && vehicle ? vehicle : undefined, carPositions, dialogue.open ? partner : undefined, people.find(mission.target), daylight.hour);
     maps.update({ pos: player.position, heading: player.rotation.y, yaw, driving, cars: vehicles.filter((car) => car !== vehicle).map((car) => car.position), objective: people.find(mission.target) });
     waypoint(maps.waypoint, now);
     renderUI(dialogue.open ? partner : undefined, mission.label, hint(), { distance: maps.distance, waypoint: !!maps.waypoint, pos: player.position }, daylight.label, daylight.sky);
     const indoors = bazaar ? T.MathUtils.smoothstep(bazaar.radius + 6 - Math.hypot(player.position.x - bazaar.x, player.position.z - bazaar.z), 0, 12) : 0;
+    const hear = (x: number, z: number) => {
+      const dx = x - player.position.x, dz = z - player.position.z, far = Math.hypot(dx, dz);
+      return { far, pan: ((dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(3, far)) * 0.85 };
+    };
+    if (traffic) {
+      audio.traffic(traffic.fleet.filter(({ on }) => on).map(({ position, speed, spec, rank }) => ({ ...hear(position.x, position.z), speed, pitch: spec.pitch, id: rank })), indoors, dt);
+      for (const { x, z, pitch } of traffic.hoots) { const { far, pan } = hear(x, z); audio.hoot(far, pan, pitch, indoors); }
+    }
+    // Conversations within earshot
+    const overheard = dialogue.open || driving ? undefined : people.overheard(player.position);
+    if (overheard) {
+      const { person: { position }, line } = overheard;
+      mouth.set(position.x, line.height, position.z).project(camera);
+      const shown = mouth.z < 1 && Math.abs(mouth.x) < 0.95 && Math.abs(mouth.y) < 0.95;
+      renderUI.overhear(shown ? line : undefined, (mouth.x + 1) / 2 * innerWidth, (1 - mouth.y) / 2 * innerHeight - 6);
+      audio.speak({ ...hear(position.x, position.z), high: line.high }, dt);
+    } else {
+      renderUI.overhear();
+      audio.speak(undefined, dt);
+    }
     for (const { tread, position } of people.crowd) {
       if (!tread) continue;
       const dx = position.x - player.position.x, dz = position.z - player.position.z, far = Math.hypot(dx, dz);

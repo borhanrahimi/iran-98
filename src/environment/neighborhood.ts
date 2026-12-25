@@ -5,10 +5,12 @@ import { block, buildPavilion } from "./architecture";
 import { argBlocks, argMap, buildArg } from "./arg";
 import { bazaarBlocks, bazaarMap, buildBazaar } from "./bazaar";
 import { boulevardBlocks, boulevardMap, buildBoulevard } from "./boulevard";
-import { benchBlocks, buildBenches } from "./clutter";
+import { benchBlocks, buildBenches, buildCart, cartBlocks } from "./clutter";
 import { buildOldQuarter, buildSkyline } from "./skyline";
 import { carBlocks, GARAGE } from "../garage";
-import { parkCars, parkClassic } from "./car";
+import { parkCar, parkClassic } from "./car";
+import type { VehicleKind } from "./fleet";
+import { bayBlocks, parkBays } from "./parked";
 import { buildPatrol, buildPaykan } from "./classics";
 import { hideDistant, splitIntoCells } from "./cells";
 import { at, instances, merge, random, solid, tint, worldUV, type Clock, type Place } from "./kit";
@@ -17,9 +19,11 @@ import { foliage } from "./materials";
 import { daylit, floodlit, lamplit } from "./night";
 import { placeLanterns, plantLamps } from "./lamps";
 import { buildClouds } from "./clouds";
+import { aged } from "./ground";
 import { buildHills } from "./mountains";
 import { buildSky, SKY } from "./sky";
-import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction, LAMPS, TAXI } from "./district";
+import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction, LAMPS } from "./district";
+import { buildHotel, HOTEL, hotelBlocks, hotelCars, hotelMap } from "./hotel";
 import { bend, buildStreet, followBend, groundShape, ORIGIN, pier, starScreen, STREET, streetTrees, strip, TURN, world, type XZ } from "./street";
 import * as tex from "./textures";
 import { buildWater } from "./water";
@@ -32,15 +36,16 @@ function createMaterials(clock: Clock) {
   const facade = tex.facadeTextures(), buff = tex.buffBrickTextures(), brick = tex.buffBrickTextures(0xe4d0ab, "#c9b590");
   return {
     stone,
-    paving: lit({ ...tex.pavingTextures(), ...relief(0.35) }),
+    paving: aged(lit({ ...tex.pavingTextures(), ...relief(0.35) }), "paving"),
     ashlar: lit({ ...tex.ashlarTextures(), ...relief(0.3) }),
     // The house fronts face away from the sun; a little self-light stands in for the bright street
     facade: daylit(lit({ ...facade, ...relief(0.3), vertexColors: true, emissive: 0xfff0dc, emissiveMap: facade.map, emissiveIntensity: 0.3 })),
     // The pale yellow brick of newer houses
     brick: daylit(lit({ ...brick, ...relief(0.4), vertexColors: true, emissive: 0xfff0dc, emissiveMap: brick.map, emissiveIntensity: 0.26 })),
     buff: lit({ ...buff, ...relief(0.4) }),
-    sidewalk: lit({ ...tex.sidewalkTextures(), ...relief(0.3) }),
-    asphalt: lit({ map: tex.asphaltTexture(), roughness: 0.95 }),
+    sidewalk: aged(lit({ ...tex.sidewalkTextures(), ...relief(0.3) }), "paving"),
+    asphalt: aged(lit({ map: tex.asphaltTexture(), roughness: 0.95 }), "asphalt"),
+    markings: aged(lit({ vertexColors: true, roughness: 0.9 }), "markings"),
     lawn: lit({ map: tex.lawnTexture(), color: 0xd6f09a, roughness: 1 }),
     earth: lit({ color: 0xc9a77c, roughness: 1 }),
     sign: floodlit(lit({ color: 0xc2dbef, map: tex.signTexture(), roughness: 0.35 })),
@@ -75,10 +80,10 @@ const POOL = { x: 4.95, z: -3.7, width: 3.6, length: 8.6 };
 export const CAR = { x: -2.08, z: -3.45, turn: Math.PI - 0.1 };
 /** The two classics stand further down the kerb, south of the first corner. */
 const PAYKAN = { x: -2.05, z: 14.2, turn: Math.PI }, PATROL = { x: -2.12, z: 22.6, turn: Math.PI };
-/** Simple cars parked along the main street, in street coordinates. */
-const STREET_CARS = [
-  { z: -17, color: 0xf4f2ea }, { z: -34, color: TAXI }, { z: -39.5, color: 0xb9bec1 }, { z: 12, color: TAXI }, { z: 25, color: 0xe9e8ec }, { z: -58, color: 0x30343a },
-].map((car) => ({ ...car, x: STREET.westKerb + 1.05, turn: 0 }));
+/** Cars parked along the main street, in street coordinates. */
+const STREET_CARS = ([
+  { z: -17, kind: "pars", paint: 0xf4f4f1 }, { z: -34, kind: "samand", paint: 0x6d727b }, { z: -39.5, kind: "renault", paint: 0xe0662a }, { z: 12, kind: "benz", paint: 0x24344f }, { z: 25, kind: "tondar", paint: 0xf1f0ea }, { z: -58, kind: "jian", paint: 0x7d9a6a },
+] satisfies { z: number; kind: VehicleKind; paint: number }[]).map((car) => ({ ...car, x: STREET.westKerb + 1.05, turn: 0 }));
 /** The big shade tree, in world coordinates. It stands on the wide pavement, clear of the road and the way to the gate. */
 const TREE: XZ = [6.2, 10.4];
 const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];
@@ -114,12 +119,12 @@ export const blocks: Block[] = [
   ...wallLine.slice(1).map((end, i) => topped(strip(wallLine[i], end, 0.6), WALLS.street)), ...wallLine.slice(1).map(([x, z]): Block => ({ x, z, width: 0.56, depth: 0.7, turn: TURN, top: WALLS.pier })),
   topped(strip(gate(0, 0), gateEnd, 0.85), WALLS.name), topped(strip(gate(0, 0), gate(0.86, 0), 0.9), WALLS.corner), topped(strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3), WALLS.bed),
   topped(strip(gateEnd, [EAST, NORTH], 0.6), WALLS.far), topped(strip(wallEnd, [EAST, NORTH], 0.6), WALLS.far), topped(onStreet(WALL_X, WALL_FROM, 1, 1), WALLS.gate),
-  round(TREE, 0.5), ...benchBlocks, ...boulevardBlocks, ...argBlocks,
+  round(TREE, 0.5), ...benchBlocks, ...cartBlocks, ...boulevardBlocks, ...argBlocks,
   ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(17.4, 33.2, 9.4, 27.4),
-  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.flatMap(({ x, z, color }) => {
+  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.flatMap(({ x, z, kind }) => {
     const { x: wx, z: wz, turn = 0 } = onStreet(x, z, 1, 1);
-    return carBlocks(color === TAXI ? GARAGE.paykan : GARAGE.hatchback, wx, wz, turn);
-  }), ...districtBlocks, ...bazaarBlocks,
+    return bayBlocks({ kind, x: wx, z: wz, turn });
+  }), ...districtBlocks, ...bazaarBlocks, ...hotelBlocks,
   // Garden wall between the corner houses of the square
   CORNER,
   { x: POOL.x, z: POOL.z, width: POOL.width + 0.7, depth: POOL.length + 0.7, turn: 0, top: 0.2, basin: { rim: 0.33, floor: -0.1 } },
@@ -146,6 +151,7 @@ export const map: City["map"] = [
   { kind: "building", points: alongStreet(STREET.west - 9, STREET.west, 40, -90) },
   { kind: "building", points: alongStreet(13, 22, 46, 20) },
   ...districtMap,
+  ...hotelMap,
   ...boulevardMap,
   ...argMap,
   { kind: "garden", points: [GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()] },
@@ -174,7 +180,8 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   buildDistrict(garden, m);
   buildArg(garden, m);
   buildBenches(garden, m);
-  buildSkyline(garden, { minX: -62, maxX: 40, minZ: -84, maxZ: 125 });
+  buildCart(garden, m);
+  buildSkyline(garden, { minX: -62, maxX: 40, minZ: -84, maxZ: 125 }, HOTEL.site);
   buildOldQuarter(garden, m);
   buildBazaar(garden, m, clock);
   solid(garden, worldUV(at(block(CORNER.width!, 2.8, 0.5), CORNER.x, 0, CORNER.z, CORNER.turn), 2), m.buff);
@@ -256,7 +263,7 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
 
   // Planting
   const spires: Place[] = [], beds: Place[] = [];
-  const spire = (x: number, z: number, low = 0.85, high = 1.25) => spires.push({ x, z, turn: rnd() * 6, scale: [1.35, low + rnd() * (high - low), 1.35] });
+  const spire = (x: number, z: number, low = 0.85, high = 1.25) => spires.push({ x, z, turn: rnd() * 6, scale: [1.12 + rnd() * 0.42, low + rnd() * (high - low), 1.12 + rnd() * 0.42] });
   for (let x = -8; x < 18; x += 1.75) spire(x + rnd() * 0.5, -24.5 - rnd() * 3, 0.8, 1.18);
   for (const [x, z] of [[-0.2, -13.6], [-1.6, -14.8], [0.2, -18.5], [13.2, -16.2], [14.6, -9.5], [14.8, -5.2], [15.6, -14.5], [15.4, 0.5], [16.4, -19]]) spire(x, z, 1.1, 1.45);
   for (let z = -33; z > -42; z -= 3.2) { const [x, q] = world(WALL_X + 1.6, z); spire(x, q); }
@@ -283,7 +290,11 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   plantBougainvillea(garden, m.leafy, m.petals, sprays);
   followBend(street);
   const bays = STREET_CARS.map((p) => ({ ...p, y: -0.02, x: p.x + bend(p.z).x, turn: p.turn + Math.atan(bend(p.z).slope) }));
-  await parkCars(street, m.painted, { ...CAR, y: -0.02, color: 0xe9e8ec }, [{ parent: street, places: bays }, { parent: garden, places: districtCars }], loadGLB);
+  await parkCar(street, m.painted, { ...CAR, y: -0.02, color: 0xe9e8ec }, loadGLB);
+  parkBays(street, bays, 3);
+  parkBays(garden, districtCars, 9);
+  parkBays(garden, hotelCars, 22);
+  buildHotel(garden, m, clock);
   parkClassic(street, buildPaykan(), GARAGE.paykan, { ...PAYKAN, y: -0.02 });
   parkClassic(street, buildPatrol(), GARAGE.patrol, { ...PATROL, y: -0.02 });
   splitIntoCells(scene);

@@ -3,6 +3,18 @@ import * as T from "three";
 /** Layers that only the shadow camera looks at: scenery that stays put, and whatever is marked `userData.moving`. */
 const STILL = 10, MOVING = 11;
 
+/** Lets a figure or car cast its shadow only while it is near enough to notice. Call when `near` may have changed. */
+export function castNearby(root: T.Object3D, near: boolean) {
+  // Looks again about once a second, for models that arrived meanwhile
+  if (root.userData.casting === near && (root.userData.checks = (root.userData.checks ?? 0) + 1) % 60) return;
+  root.userData.casting = near;
+  root.traverse((node) => {
+    if (!node.castShadow && !node.userData.shy) return;
+    node.userData.shy = !near;
+    node.castShadow = near;
+  });
+}
+
 /**
  * Draws the shadows of the city once and keeps them, instead of drawing the whole city again every frame.
  * Each frame starts from a copy of the kept shadows and only people and cars are added to it.
@@ -26,7 +38,7 @@ export function keepShadows(renderer: T.WebGLRenderer, sun: T.DirectionalLight) 
 
   function sort(node: T.Object3D, moving = false) {
     moving ||= !!node.userData.moving;
-    if (node.castShadow) {
+    if (node.castShadow || node.userData.shy) {
       node.layers[moving ? "enable" : "disable"](MOVING);
       node.layers[moving ? "disable" : "enable"](STILL);
     }

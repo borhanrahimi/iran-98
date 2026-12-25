@@ -4,7 +4,7 @@ import { isGolden } from "./clutter";
 import { Row } from "./houses";
 import { at, instances, merge, random, solid, tint, worldUV, type Place } from "./kit";
 import { plantStreetTrees } from "./lowpoly";
-import { shopBoards } from "./signs";
+import { shopBoards, shopsAcross, STREET_SHOPS } from "./signs";
 import type { Block } from "../city";
 import type { StreetMaterials } from "./neighborhood";
 
@@ -93,22 +93,26 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials, isJunction: 
 
   // Painted kerbs alternate green and white, as on most Iranian streets
   const kerb = (z: number, x: number, paint: number) => tint(block(0.26, 0.13, 1.19, x, 0, z), paint);
+  // A shallow concrete gutter runs along the foot of each kerb, cast in pieces
+  const gutter = (z: number, x: number, paint: number) => tint(block(0.36, 0.035, 1.17, x + (x === westKerb ? 0.31 : -0.31), -0.04, z), paint);
   for (const x of [westKerb, eastKerb]) {
     const kerbs: Place[] = [];
-    for (let z = to; z < from; z += 2.4) if (x === westKerb || !isJunction(world(x, z + 1.2)[1])) kerbs.push({ x: 0, z });
-    instances(street, merge([kerb(0.6, x, 0x2f8f3f), kerb(1.8, x, 0xf3efe4)]), m.painted, kerbs);
+    for (let z = to; z < from; z += 2.4) if (x === westKerb || !isJunction(world(x, z + 1.2)[1])) kerbs.push({ x: 0, z, color: new T.Color().setScalar(0.76 + rnd() * 0.28) });
+    instances(street, merge([kerb(0.6, x, 0x2f8f3f), kerb(1.8, x, 0xf3efe4), gutter(0.6, x, 0xa9a49b), gutter(1.8, x, 0x9c978f)]), m.painted, kerbs);
   }
   const dashes: T.BufferGeometry[] = [];
   for (const x of [(westKerb + medianWest) / 2, (medianEast + eastKerb) / 2]) for (let z = to; z < from; z += 6) dashes.push(at(new T.PlaneGeometry(0.15, 2.8).rotateX(-Math.PI / 2), x, -0.008, z));
-  solid(street, tint(merge(dashes), 0xf4f1ea), m.painted, false);
+  solid(street, tint(merge(dashes), 0xf4f1ea), m.markings, false);
 
   // Houses: shops and flats line the far side; a second row closes the view behind the spawn point
   const trees: Place[] = [], turned: Place[] = [], boards = shopBoards();
+  let nextShop = STREET_SHOPS;
   const row = (x: number, turn: number, start: number, end: number, seed: number, shops: (i: number) => boolean) => {
     const houses = new Row(), widths = [12.4, 9.6, 14.2, 11, 13], floors = [4, 3, 4, 5, 3, 4, 3];
     for (let z = start, i = 0; z > end + 6; i++) {
-      const width = Math.min(widths[(i + seed) % 5], z - end), old = shops(i) && i % 4 === 3;
-      houses.add({ width: width - 0.15, depth: 10, floors: old ? 2 : floors[(i + seed) % 7], style: i + seed, old, shop: shops(i) ? (i + seed) * 4 : undefined }, x - Math.sign(turn) * [0, 0.35, 0.15][i % 3], z - width / 2, turn);
+      const width = Math.min(widths[(i + seed) % 5], z - end), old = shops(i) && i % 4 === 3, shop = shops(i) ? nextShop : undefined;
+      if (shop !== undefined) nextShop += shopsAcross(width - 0.15);
+      houses.add({ width: width - 0.15, depth: 10, floors: old ? 2 : floors[(i + seed) % 7], style: i + seed * 4, old, shop }, x - Math.sign(turn) * [0, 0.35, 0.15][i % 3], z - width / 2, turn);
       z -= width;
     }
     houses.build(street, m, boards);

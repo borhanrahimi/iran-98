@@ -1,5 +1,6 @@
 import * as T from "three";
 import { BEHIND, random } from "./kit";
+import { SHADE } from "./overcast";
 
 /** Share of the sky covered, 0 to 1, and the two flat tones of the clouds. `daylight.ts` changes them. */
 export const CLOUDS = { cover: 0.3, lit: new T.Color(0xffffff), shade: new T.Color(0xc4d3ea) };
@@ -62,6 +63,10 @@ export function buildClouds(scene: T.Scene, sun: T.Vector3) {
   return (dt: number) => {
     blown.value += dt * DRIFT;
     cover.value = CLOUDS.cover;
+    // Their shadows race over the streets; under a closed sky there are none to tell apart
+    SHADE.x = blown.value * -0.03;
+    SHADE.y = blown.value * 0.008;
+    SHADE.z = 0.62 * T.MathUtils.smoothstep(CLOUDS.cover, 0.1, 0.45) * (1 - T.MathUtils.smoothstep(CLOUDS.cover, 0.7, 0.95));
   };
 }
 

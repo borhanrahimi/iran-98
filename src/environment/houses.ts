@@ -4,8 +4,9 @@ import { at, merge, random, solid, tint, worldUV } from "./kit";
 import { faceted } from "./lowpoly";
 import type { StreetMaterials } from "./neighborhood";
 import { glowing } from "./night";
+import { contactShade, contactStrip } from "./ground";
 import { CEILING, isGlazed, RECESS, stock } from "./goods";
-import { shopBoard, tradeOf } from "./signs";
+import { shopBoard, shopsAcross, tradeOf } from "./signs";
 import { onWall } from "./wear";
 
 export type House = {
@@ -24,14 +25,21 @@ export const houseHeight = (floors: number) => GROUND + (floors - 1) * FLOOR + P
 const finishes = [
   { brick: true, wall: 0xfffaf0, trim: 0xefe6d6 }, { brick: false, wall: 0xf6ead6, trim: 0xc9b392 }, { brick: true, wall: 0xf4dcc0, trim: 0xf0e6d2 },
   { brick: false, wall: 0xdcd6cc, trim: 0xb98d62 }, { brick: true, wall: 0xffeed0, trim: 0xb7aa98 }, { brick: false, wall: 0xf3dfbe, trim: 0x9c6f4a },
+  { brick: true, wall: 0xd99a74, trim: 0xf2e8d8 }, { brick: false, wall: 0xc9cfcb, trim: 0x6f7a78 }, { brick: true, wall: 0xe8c79a, trim: 0x8b5e3c },
+  { brick: false, wall: 0xfdf8ec, trim: 0x7f9a94 }, { brick: true, wall: 0xc98868, trim: 0xd9cbb4 }, { brick: false, wall: 0xe5c7a4, trim: 0xf4ead9 },
+  { brick: true, wall: 0xf8e6b8, trim: 0x6b5a4a }, { brick: false, wall: 0xd8c3ae, trim: 0x5f4a3d },
 ];
-const frames = [0xf1eee6, 0x7a5c44, 0x4b4a49], doors = [0x5b4334, 0x4c6b62, 0x8a8f90, 0x7a3b2e, 0x4a5d78];
+const frames = [0xf1eee6, 0x7a5c44, 0x4b4a49, 0xb8bcbc, 0x3f5a54], doors = [0x5b4334, 0x4c6b62, 0x8a8f90, 0x7a3b2e, 0x4a5d78, 0x2f5a78, 0x9a6b3c, 0x3d4a3a, 0x6b2f3a];
+/** Tiles of the glazed panels, and curtains seen through the windows. */
+const tiles = [0x1f8a94, 0x2a5fa8, 0x3f9a7a, 0xc98a2e, 0x8a3b4a], curtains = [0xf3ecdc, 0xe3d3b4, 0xc98f7a, 0x9fb3ae, 0xd8c7d6, 0xb7a27e, 0x8f4f4a, 0xf0dfa8];
+const cloths = [0xe9e4da, 0x4d8fa8, 0xb84a34, 0xf0d9a0, 0x6d5a8c, 0x7fae8d, 0x2f3f5c, 0xd9798a];
 const glass = [0x4f6468, 0x5c757a, 0x465a62], steel = 0x34373a, gas = 0xe3ab23;
 
 /** Flat-roofed Shirazi apartment house. The facade lies on z = 0 facing +Z, centred on x = 0. */
 export function house({ width, depth, floors, style, shop, old }: House) {
-  const rnd = random(style * 97 + 5), finish = old ? { brick: true, wall: 0xe2b088, trim: 0xcdb391 } : finishes[style % 6], { trim } = finish, frame = frames[(style * 2) % 3];
-  const height = houseHeight(floors), top = height - PARAPET, side = style % 2 ? 1 : -1, kind = old ? 3 : style % 3;
+  const rnd = random(style * 97 + 5), finish = old ? [{ brick: true, wall: 0xe2b088, trim: 0xcdb391 }, { brick: false, wall: 0xf0dcb8, trim: 0xb98d62 }, { brick: true, wall: 0xcf9470, trim: 0xe3d0b0 }][style % 3] : finishes[(style * 5) % 14], { trim } = finish, frame = frames[(style + Math.floor(style / 5)) % 5];
+  const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
+  const height = houseHeight(floors), top = height - PARAPET, side = style % 2 ? 1 : -1, kind = old ? 3 : [0, 1, 4, 2, 5][style % 5];
   // Behind the shop fronts the ground floor stands back, which leaves room for the goods
   const wall = shop === undefined ? [block(width, height, depth, 0, 0, -depth / 2)]
     : [block(width, height - CEILING, depth, 0, CEILING, -depth / 2), block(width, CEILING, depth - RECESS, 0, 0, -(depth + RECESS) / 2)];
@@ -45,6 +53,43 @@ export function house({ width, depth, floors, style, shop, old }: House) {
     slab(w + 0.12, h + 0.12, 0.08, x, y - 0.06, 0.02 + out, frame);
     const home = lamp(), each = w / panes;
     for (let i = 0; i < panes; i++) slab(each - 0.07, h - 0.06, 0.05, x + (i + 0.5) * each - w / 2, y + 0.03, 0.055 + out, glass[(i + style) % 3], home);
+    // Curtains drawn to one side or both, a net over the whole window, or a half-lowered blind
+    const way = rnd(), cloth = pick(curtains), z = 0.068 + out;
+    if (way < 0.55) for (const s of [-1, 1]) {
+      if (way < 0.2 && s > 0) continue;
+      const wide = w * (0.16 + rnd() * 0.2), folds = Math.max(2, Math.round(wide / 0.16));
+      for (let i = 0; i < folds; i++) slab(wide / folds, h - 0.1, 0.03, x + s * (w / 2 - 0.05 - ((i + 0.5) * wide) / folds), y + 0.05, z + (i % 2) * 0.006, i % 2 ? cloth : new T.Color(cloth).multiplyScalar(0.84).getHex(), home * 0.55);
+    } else if (way < 0.72) {
+      const drop = h * (0.3 + rnd() * 0.45), slats = Math.max(3, Math.round(drop / 0.12));
+      for (let i = 0; i < slats; i++) slab(w - 0.1, drop / slats - 0.015, 0.03, x, y + h - 0.04 - ((i + 1) * drop) / slats, z, cloth, home * 0.5);
+    }
+  };
+  /** What people keep on a balcony, `w` wide, whose rail stands `out` from the wall. */
+  const keep = (x: number, y: number, w: number, out: number) => {
+    const spots = [-0.36, -0.12, 0.14, 0.37].map((q) => x + q * w), z = out - 0.38;
+    for (const spot of spots) {
+      const what = rnd();
+      if (what < 0.26) {
+        put(faceted(at(new T.CylinderGeometry(0.15, 0.1, 0.24, 7), spot, y + 0.3, z)), pick([0xb4623c, 0x8f4a30, 0xe2dccb]));
+        put(faceted(at(new T.IcosahedronGeometry(0.24, 0).scale(1, 1.2 + rnd() * 0.8, 1), spot, y + 0.72, z)), pick([0x4f8a3a, 0x6fa33a, 0x3f7a34, 0xc8467a]));
+      } else if (what < 0.38) {
+        // Folding chair
+        slab(0.4, 0.05, 0.38, spot, y + 0.5, z, 0x3f7a8a);
+        slab(0.4, 0.42, 0.04, spot, y + 0.56, z - 0.18, 0x3f7a8a);
+        for (const s of [-1, 1]) slab(0.04, 0.34, 0.34, spot + s * 0.17, y + 0.16, z, steel);
+      } else if (what < 0.5) slab(0.46, 0.4 + rnd() * 0.3, 0.36, spot, y + 0.16, z, pick([0xb98a55, 0x9a7a5a, 0x3f6f9a, 0xd9d2c0]));
+      else if (what < 0.62) {
+        // A rug aired over the rail
+        const paint = pick([0x8f2f33, 0x2f3f6b, 0x7a4a2c]);
+        slab(0.72, 0.84, 0.03, spot, y + 0.24, out + 0.03, paint);
+        slab(0.5, 0.6, 0.02, spot, y + 0.36, out + 0.05, 0xe0c48a);
+        slab(0.26, 0.32, 0.02, spot, y + 0.5, out + 0.06, paint);
+      }
+    }
+    if (rnd() < 0.5) {
+      slab(w * 0.8, 0.015, 0.015, x, y + 2.05, z, steel);
+      for (let i = 0, n = Math.floor(w * 1.5); i < n; i++) if (rnd() < 0.8) { const drop = 0.4 + rnd() * 0.45; slab(0.3 + rnd() * 0.12, drop, 0.02, x + ((i + 0.5) / n - 0.5) * w * 0.76, y + 2.05 - drop, z, pick(cloths)); }
+    }
   };
   /** Outdoor half of a split air conditioner. */
   const cooler = (x: number, y: number, out = 0) => {
@@ -84,11 +129,55 @@ export function house({ width, depth, floors, style, shop, old }: House) {
         slab(Math.min(2.2, rest / n - 0.3), 0.1, 0.2, q, y + 0.8, 0.09, trim);
       }
       if (rnd() < 0.6) cooler(x + w * 0.2, y + 0.18, 0.25);
+      keep(x, y, w - 0.3, 1.02);
     }
     slab(w + 0.1, 0.16, 1.2, x, top - 0.2, 0.58, trim);
+  } else if (kind === 4) {
+    // Tall fins between the windows, with glazed tiles under each sill
+    const n = Math.max(3, Math.round(width / 2.5)), each = (width - 0.5) / n, panel = tiles[Math.floor(style / 5) % 5], tall = top - GROUND;
+    for (let i = 0; i <= n; i++) slab(0.2, tall + 0.35, 0.34, (i - n / 2) * each, GROUND, 0.17, trim);
+    for (let f = 0; f < floors - 1; f++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5 - n / 2) * each, y = first + f * FLOOR, w = each - 0.5;
+      pane(x, y + 0.1, w, 1.6, 0, 2);
+      slab(w + 0.1, 0.62, 0.05, x, y - 0.66, 0.03, panel);
+      // Diamonds in the glaze
+      for (let k = 0, count = Math.floor(w / 0.42); k < count; k++) put(at(new T.BoxGeometry(0.2, 0.2, 0.02).rotateZ(Math.PI / 4), x + (k - (count - 1) / 2) * 0.42, y - 0.35, 0.062), k % 2 ? 0xf4e7c4 : 0x1b3f63);
+      slab(w + 0.14, 0.07, 0.2, x, y, 0.09, trim);
+      if (rnd() < 0.3) cooler(x, y - 0.64, 0.04);
+    }
+    slab(width, 0.3, 0.42, 0, top + 0.2, 0.2, trim);
+  } else if (kind === 5) {
+    // Arched windows with raised brick surrounds, some behind shallow iron balconies
+    const n = Math.max(2, Math.round(width / 2.9)), each = width / n, paint = new T.Color(finish.wall).multiplyScalar(0.8).getHex();
+    for (let f = 0; f < floors - 1; f++) {
+      const y = GROUND + f * FLOOR;
+      slab(width + 0.04, 0.1, 0.12, 0, y + FLOOR - 0.12, 0.05, trim);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.5 - n / 2) * each, r = Math.min(0.68, each / 2 - 0.4), full = (i + f + style) % 2 === 0, sill = full ? 0.2 : 0.85, spring = 1.85;
+        const half = (radius: number, deep: number, z: number) => at(new T.CylinderGeometry(radius, radius, deep, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(-Math.PI / 2), x, y + spring, z);
+        put(faceted(half(r + 0.2, 0.1, 0.03)), paint);
+        slab(0.2, spring - sill, 0.1, x - r - 0.1, y + sill, 0.03, paint);
+        slab(0.2, spring - sill, 0.1, x + r + 0.1, y + sill, 0.03, paint);
+        put(faceted(half(r, 0.06, 0.066)), glass[(i + f) % 3], lamp());
+        for (const a of [-0.7, 0, 0.7]) put(at(at(new T.BoxGeometry(0.04, r, 0.03), 0, r / 2, 0).rotateZ(a), x, y + spring, 0.105), frame);
+        slab(r * 2, 0.07, 0.07, x, y + spring - 0.03, 0.09, frame);
+        pane(x, y + sill, r * 2 - 0.12, spring - sill - 0.04, 0.02, 2);
+        slab(0.2, 0.3, 0.16, x, y + spring + r + 0.02, 0.06, trim);
+        if (full) {
+          slab(r * 2 + 0.7, 0.12, 0.62, x, y + 0.04, 0.31, trim);
+          for (let k = 0; k <= 10; k++) slab(0.025, 0.8, 0.025, x + (k / 10 - 0.5) * (r * 2 + 0.6), y + 0.16, 0.58, steel);
+          for (const s of [-1, 1]) slab(0.03, 0.8, 0.5, x + s * (r + 0.3), y + 0.16, 0.33, steel);
+          slab(r * 2 + 0.64, 0.05, 0.06, x, y + 0.96, 0.58, steel);
+          if (rnd() < 0.6) keep(x, y, r * 2 + 0.3, 0.58);
+        } else {
+          slab(r * 2 + 0.5, 0.1, 0.22, x, y + sill - 0.1, 0.09, trim);
+          if (rnd() < 0.4) cooler(x, y + 0.12);
+        }
+      }
+    }
   } else if (kind === 3) {
     // Long wooden balcony on posts, tall shuttered windows and an apron of old roof tiles
-    const out = 1.15, timber = [0x7d4a2b, 0x8a5533, 0x6b3f26], posts = Math.round(width / 2), shutter = [0x5d7f78, 0x7d4a2b, 0x4f6a86][style % 3];
+    const out = 1.15, timber = [0x7d4a2b, 0x8a5533, 0x6b3f26], posts = Math.round(width / 2), shutter = [0x5d7f78, 0x7d4a2b, 0x4f6a86, 0x8a5a4a, 0x6f7f4a][style % 5];
     for (let f = 0; f < floors - 1; f++) {
       const y = GROUND + f * FLOOR;
       slab(width, 0.13, out, 0, y - 0.02, out / 2, timber[2]);
@@ -117,7 +206,7 @@ export function house({ width, depth, floors, style, shop, old }: House) {
       // Washing on a line, pots on the rail and a big metal cooler at one end
       const from = -side * width * 0.1;
       slab(3.2, 0.015, 0.015, from + side * 1.4, y + 1.95, out - 0.3, steel);
-      for (let i = 0; i < 6; i++) slab(0.34 + rnd() * 0.14, 0.5 + rnd() * 0.3, 0.025, from + side * (0.15 + i * 0.5), y + 1.4 - rnd() * 0.1, out - 0.3, [0xe9e4da, 0x4d8fa8, 0xb84a34, 0xf0d9a0, 0x6d5a8c, 0x7fae8d][(i + style) % 6]);
+      for (let i = 0; i < 6; i++) slab(0.34 + rnd() * 0.14, 0.5 + rnd() * 0.3, 0.025, from + side * (0.15 + i * 0.5), y + 1.4 - rnd() * 0.1, out - 0.3, pick(cloths));
       for (let i = 0; i < 4; i++) {
         const x = -side * (width * 0.5 - 0.6 - i * 0.55);
         put(faceted(at(new T.CylinderGeometry(0.13, 0.09, 0.2, 7), x, y + 1.09, out - 0.05)), 0xb4623c);
@@ -153,7 +242,7 @@ export function house({ width, depth, floors, style, shop, old }: House) {
 
   // Ground floor
   if (shop !== undefined) {
-    const n = Math.max(2, Math.round(width / 4)), each = width / n;
+    const n = shopsAcross(width), each = width / n;
     slab(width, 0.72, 0.16, 0, GROUND - 0.86, 0.1, 0x3a3835);
     for (let i = 0; i <= n; i++) slab(0.34, CEILING + 0.1, RECESS + 0.2, Math.max(-width / 2 + 0.17, Math.min(width / 2 - 0.17, i * each - width / 2)), 0, 0.09 - RECESS / 2, trim);
     slab(width - 0.1, 0.04, RECESS, 0, 0, -RECESS / 2, 0xb9ad9c);
@@ -177,7 +266,7 @@ export function house({ width, depth, floors, style, shop, old }: House) {
         slab(w, 0.24, 0.12, x, 2.46, 0.05, steel);
         if (!old && (style + i) % 2 === 0) {
           // Striped awning
-          const stripes = Math.round(w / 0.3), paint = [0xb5472f, 0x1f7f86, 0x3f7d46, 0xd9a02f][(style + i) % 4];
+          const stripes = Math.round(w / 0.3), paint = [0xb5472f, 0x1f7f86, 0x3f7d46, 0xd9a02f, 0x2f4f8a, 0x7a2f4a, 0x5a5f63][(style * 2 + i) % 7];
           for (let k = 0; k < stripes; k++) {
             const q = x + ((k + 0.5) / stripes - 0.5) * w;
             put(at(new T.BoxGeometry(w / stripes, 0.04, 1.15).rotateX(0.34), q, 2.43, 0.62), k % 2 ? 0xf3ecdc : paint);
@@ -192,22 +281,23 @@ export function house({ width, depth, floors, style, shop, old }: House) {
     const x = side * width * 0.08, garage = -side * (width / 2 - 1.85), room = side * (width / 2 - 1.5);
     slab(width + 0.04, 1.05, 0.08, 0, 0, 0.02, trim);
     slab(1.5, 2.6, 0.1, x, 0, 0.03, trim);
-    const paint = doors[style % 5], darker = new T.Color(paint).multiplyScalar(0.72).getHex();
+    const paint = doors[(style * 4) % 9], darker = new T.Color(paint).multiplyScalar(0.72).getHex();
     slab(1.16, 2.35, 0.06, x, 0.03, 0.07, paint);
     slab(0.03, 2.3, 0.03, x, 0.05, 0.095, darker);
     for (const s of [-1, 1]) {
       const leaf = x + s * 0.29;
-      if (style % 3 === 0) {
+      if (style % 4 === 0) {
         // Old timber leaves with studs, a ring and a knocker
         for (let k = 0; k < 4; k++) { slab(0.5, 0.05, 0.03, leaf, 0.3 + k * 0.55, 0.11, darker); for (const q of [-0.17, 0, 0.17]) slab(0.05, 0.05, 0.03, leaf + q, 0.3 + k * 0.55, 0.13, 0x2a2623); }
         put(at(new T.TorusGeometry(0.06, 0.016, 4, 8), x + s * 0.12, 1.22, 0.13), 0x2a2623);
-      } else if (style % 3 === 1) {
+      } else if (style % 4 === 1) {
         // Steel leaves with lit frosted glass behind a grille
         slab(0.42, 1.15, 0.03, leaf, 1.05, 0.1, 0xa9bfc0, 0.6);
         for (let k = 0; k < 5; k++) slab(0.42, 0.02, 0.03, leaf, 1.12 + k * 0.24, 0.12, darker);
         for (const q of [-0.1, 0.1]) slab(0.02, 1.15, 0.03, leaf + q, 1.05, 0.12, darker);
         slab(0.42, 0.7, 0.03, leaf, 0.2, 0.09, darker);
-      } else for (const [low, h] of [[0.18, 0.75], [1.05, 1.15]]) slab(0.4, h, 0.03, leaf, low, 0.1, darker);
+      } else if (style % 4 === 2) for (let k = 0; k < 6; k++) slab(0.42, 0.24, 0.03, leaf, 0.2 + k * 0.35, 0.1, k % 2 ? darker : 0xc9ae7a);
+      else for (const [low, h] of [[0.18, 0.75], [1.05, 1.15]]) slab(0.4, h, 0.03, leaf, low, 0.1, darker);
     }
     slab(0.04, 0.16, 0.05, x + 0.1, 1.05, 0.13, 0xd9b45a);
     // Intercom, house number, step and letter slot
@@ -217,7 +307,7 @@ export function house({ width, depth, floors, style, shop, old }: House) {
     slab(1.9, 0.12, 0.75, x, 2.72, 0.35, trim);
     slab(0.3, 0.13, 0.2, x, 2.58, 0.3, 0xffe2a0, 2.2);
     slab(3.1, 2.55, 0.1, garage, 0, 0.03, steel);
-    for (let i = 0; i < 6; i++) slab(0.43, 2.3, 0.05, garage + (i - 2.5) * 0.48, 0.08, 0.08 + (i % 2) * 0.015, doors[(style + 2) % 5]);
+    for (let i = 0; i < 6; i++) slab(0.43, 2.3, 0.05, garage + (i - 2.5) * 0.48, 0.08, 0.08 + (i % 2) * 0.015, doors[(style * 4 + 2 + (style % 3)) % 9]);
     if (width > 7) {
       pane(room, 1.35, 1.5, 1.25);
       for (let i = 0; i < 7; i++) slab(0.03, 1.35, 0.03, room + (i / 6 - 0.5) * 1.5, 1.3, 0.15, steel);
@@ -242,7 +332,7 @@ export function house({ width, depth, floors, style, shop, old }: House) {
   }
   // Black cables sag along the front, with a loop where the next flat was added
   for (const [y, drop] of old ? [[GROUND - 0.18, 0.06], [GROUND - 0.12, 0.12]] : [[GROUND + 0.34, 0.1], [GROUND + 0.42, 0.2]]) {
-    const n = 8, z = kind === 2 ? 0.66 : old ? 1.24 : kind === 1 ? 0.13 : 0.12;
+    const n = 8, z = kind === 2 ? 0.66 : kind === 4 ? 0.37 : old ? 1.24 : kind === 1 ? 0.13 : 0.12;
     for (let i = 0; i < n; i++) {
       const level = (t: number) => y - drop * Math.sin(t * Math.PI * 2) ** 2, a = i / n, b = (i + 1) / n, rise = level(b) - level(a), run = width / n;
       put(at(new T.BoxGeometry(Math.hypot(run, rise) + 0.01, 0.022, 0.022).rotateZ(Math.atan2(rise, run)), ((a + b) / 2 - 0.5) * width, (level(a) + level(b)) / 2, z), 0x24262a);
@@ -267,6 +357,23 @@ export function house({ width, depth, floors, style, shop, old }: House) {
     slab(0.05, 0.8, 0.05, dish, height, -0.9, steel);
     put(faceted(at(new T.CylinderGeometry(0.5, 0.12, 0.16, 10).rotateX(1.0), dish, height + 0.95, -0.8)), 0xdcdcd6);
   }
+  // More of what gathers on roofs: aerials, a second tank, a washing line, pigeons' boxes and pots
+  const aerial = side * width * (0.1 + rnd() * 0.3), mast = 1.6 + rnd() * 1.4;
+  slab(0.04, mast, 0.04, aerial, height, -1.2, steel);
+  for (let i = 0; i < 6; i++) slab(0.7 - i * 0.08, 0.02, 0.02, aerial, height + mast - 0.1 - i * 0.12, -1.2, 0x9a9fa0);
+  if (rnd() < 0.5) {
+    const x = -side * width * (0.05 + rnd() * 0.1), z = -depth * 0.62;
+    put(faceted(at(new T.CylinderGeometry(0.62, 0.66, 1.5, 12), x, height + 0.9, z)), pick([0xe8e6df, 0x3a3f42, 0x5a86a8]));
+    put(faceted(at(new T.CylinderGeometry(0.2, 0.6, 0.2, 12), x, height + 1.74, z)), 0xb9bfc0);
+  }
+  if (rnd() < 0.55) {
+    const x = -side * width * 0.2, z = -1.1;
+    for (const s of [-1, 1]) slab(0.05, 1.7, 0.05, x + s * 1.5, height, z, steel);
+    slab(3, 0.015, 0.015, x, height + 1.62, z, steel);
+    for (let i = 0; i < 7; i++) if (rnd() < 0.8) { const drop = 0.4 + rnd() * 0.6; slab(0.36, drop, 0.02, x - 1.25 + i * 0.42, height + 1.62 - drop, z, pick(cloths)); }
+  }
+  if (rnd() < 0.4) for (let i = 0; i < 3; i++) slab(0.5, 0.45, 0.45, side * (width * 0.12 + i * 0.54), height + 0.1, -depth * 0.8, i % 2 ? 0x8a6a48 : 0x9c7a55);
+  if (rnd() < 0.6) for (let i = 0; i < 5; i++) put(faceted(at(new T.IcosahedronGeometry(0.24 + rnd() * 0.1, 0), (i / 4 - 0.5) * width * 0.7, height + 0.32, -0.32)), pick([0x4f8a3a, 0x6fa33a, 0x3f7a34]));
   return { wall: wall.map((geo) => tint(geo, finish.wall)), brick: finish.brick, detail, boards, wear, glazing, goods };
 }
 
@@ -279,6 +386,7 @@ export class Row {
   readonly wear: T.BufferGeometry[] = [];
   readonly glazing: T.BufferGeometry[] = [];
   readonly goods: T.BufferGeometry[] = [];
+  readonly feet: T.BufferGeometry[] = [];
   add(options: House, x: number, z: number, turn: number) {
     const { wall, brick, detail, boards, wear, glazing, goods } = house(options), move = (geo: T.BufferGeometry) => at(geo, x, 0, z, turn);
     (brick ? this.brick : this.stone).push(...wall.map(move));
@@ -287,6 +395,7 @@ export class Row {
     this.wear.push(...wear.map(move));
     this.glazing.push(...glazing.map(move));
     this.goods.push(...goods.map(move));
+    this.feet.push(move(contactStrip(options.width, options.shop === undefined ? 0.9 : 1.3, 0, options.shop === undefined ? 0.02 : -0.15)));
   }
   /** Puts the finished row into the scene, one mesh for each material. */
   build(parent: T.Object3D, m: StreetMaterials, boards: T.Material) {
@@ -299,5 +408,6 @@ export class Row {
     near(this.goods, m.homes, 42);
     near(this.wear, m.wear, 60);
     near(this.glazing, m.glazing, 30);
+    near(this.feet, contactShade, 70);
   }
 }

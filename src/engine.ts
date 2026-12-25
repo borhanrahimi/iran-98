@@ -3,7 +3,7 @@ const GEARS = [4.2, 7.6, 11, 16];
 const IDLE = 820, SHIFT = 4100;
 
 /** One loop of eight turns of the crank: sixteen uneven little explosions. */
-function explosions(context: BaseAudioContext, firing: number) {
+export function explosions(context: BaseAudioContext, firing: number) {
   const beats = 16, length = Math.round((beats / firing) * context.sampleRate), buffer = context.createBuffer(1, length, context.sampleRate), data = buffer.getChannelData(0);
   const cylinders = [1, 0.84, 1.08, 0.91];
   for (let b = 0; b < beats; b++) {

@@ -111,20 +111,44 @@ function crown(lobes: Lobe[], density: number, size: number, palette: number[], 
 
 const bark = 0x7a4a2c;
 
-/** Round street tree, about 4.6 m tall. */
+/** Leaves of each tree a little lighter, greener or browner than its neighbour's. */
+const own = (place: Place, spread = 1): Place => {
+  const k = (n: number) => { const v = Math.sin(place.x * 12.7 * n + place.z * 7.3 + n * 31) * 9301; return v - Math.floor(v); };
+  return { ...place, color: place.color ?? new T.Color(1 + (k(1) - 0.55) * 0.34 * spread, 1 + (k(2) - 0.6) * 0.2 * spread, 1 + (k(3) - 0.6) * 0.4 * spread) };
+};
+
+type Habit = { lobes: Lobe[]; density: number; leaf: number; trunk: number; bark: number; fork: number; broad?: boolean };
+/** Shapes of street tree: elm, spreading plane (chenar) with pale bark, upright ash and a young mulberry. */
+const HABITS: Habit[] = [
+  { lobes: [[0, 3.35, 0, 1.25], [0.85, 2.95, 0.2, 0.85], [-0.8, 3.0, -0.25, 0.9], [0.1, 2.9, 0.8, 0.8], [0.1, 4.0, -0.1, 0.8]], density: 75, leaf: 0.34, trunk: 0.17, bark, fork: 1.7 },
+  { lobes: [[0, 4.1, 0, 1.2], [1.35, 3.6, 0.3, 0.95], [-1.25, 3.75, -0.4, 1.0], [0.3, 3.5, 1.2, 0.9], [-0.2, 3.7, -1.2, 0.85], [0.35, 5.0, 0.1, 0.85]], density: 52, leaf: 0.42, trunk: 0.21, bark: 0xb3a58c, fork: 2.1, broad: true },
+  { lobes: [[0, 2.9, 0, 0.85], [0.12, 3.75, 0.05, 0.95], [-0.1, 4.6, -0.05, 0.78], [0.05, 5.35, 0, 0.5], [0.4, 3.2, 0.35, 0.55], [-0.45, 3.4, -0.3, 0.55]], density: 85, leaf: 0.29, trunk: 0.14, bark: 0x6a5140, fork: 1.75 },
+  { lobes: [[0.1, 2.75, 0, 0.95], [-0.5, 2.5, 0.35, 0.62], [0.65, 2.45, -0.3, 0.6], [0, 3.3, -0.2, 0.55]], density: 80, leaf: 0.38, trunk: 0.11, bark: 0x8a6240, fork: 1.5 },
+];
+
+/** Street trees 3.5 to 6 m tall. Four habits, each tree stretched, turned and coloured on its own. */
 export function plantStreetTrees(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[], autumn = false) {
-  if (!places.length) return;
-  const { leaves, hearts } = crown([[0, 3.35, 0, 1.25], [0.85, 2.95, 0.2, 0.85], [-0.8, 3.0, -0.25, 0.9], [0.1, 2.9, 0.8, 0.8], [0.1, 4.0, -0.1, 0.8]],
-    75, 0.34, autumn ? golden : fresh, 401);
-  instances(parent, merge([...hearts,
-    limb([0, 0, 0], [0.05, 1.7, 0], 0.17, 0.12, bark), limb([0.05, 1.6, 0], [0.75, 2.8, 0.2], 0.1, 0.05, bark),
-    limb([0.05, 1.6, 0], [-0.6, 2.9, -0.3], 0.1, 0.05, bark), limb([0.05, 1.6, 0], [0.1, 3, 0.4], 0.09, 0.05, bark),
-  ]), painted, places);
-  instances(parent, leaves, leafy, places, { cast: false, detail: true });
+  // Keep trunks on their mapped centers while breaking up repeated silhouettes.
+  const grown = places.map((place) => {
+    const size = place.scale ?? 1, [x, y, z] = typeof size === "number" ? [size, size, size] : size;
+    const variation = Math.sin(place.x * 13.1 + place.z * 2.7);
+    return own({ ...place, scale: [x * (1 + variation * 0.09), y * (1 - variation * 0.11), z] });
+  });
+  HABITS.forEach(({ lobes, density, leaf, trunk, bark: wood, fork, broad }, k) => {
+    const mine = grown.filter((_, i) => (i * 3 + (i >> 2)) % HABITS.length === k);
+    if (!mine.length) return;
+    const { leaves, hearts } = crown(lobes, density, leaf, autumn ? golden : k === 2 ? deep : fresh, 401 + k, broad);
+    const lean = k * 0.04, top: Point = [0.05 + lean, fork, 0];
+    instances(parent, merge([...hearts, limb([0, 0, 0], top, trunk, trunk * 0.7, wood),
+      ...lobes.slice(1, 5).map(([x, y, z]) => limb([top[0], fork - 0.1, 0], [x * 0.85, y - 0.15, z * 0.85], trunk * 0.55, 0.05, wood)),
+    ]), painted, mine);
+    instances(parent, leaves, leafy, mine, { cast: false, detail: true });
+  });
 }
 
 /** Bitter-orange tree with a clipped crown hung with fruit, about 3.6 m tall. */
 export function plantFruitTrees(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
+  places = places.map((place) => own(place, 0.8));
   const rnd = random(98), solids = [
     limb([0, 0, 0], [0, 1.4, 0], 0.13, 0.09, bark), limb([0, 1.3, 0], [0.5, 2.2, 0.1], 0.08, 0.04, bark), limb([0, 1.3, 0], [-0.5, 2.2, -0.1], 0.08, 0.04, bark),
   ];
@@ -139,6 +163,7 @@ export function plantFruitTrees(parent: T.Object3D, leafy: T.Material, painted: 
 }
 
 export function plantBushes(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
+  places = places.map((place) => own(place, 0.8));
   const { leaves, hearts } = crown([[0, 0.42, 0, 0.45], [0.25, 0.3, 0.1, 0.32], [-0.25, 0.32, -0.08, 0.34]], 200, 0.21, deep, 403);
   instances(parent, merge(hearts), painted, places, { detail: true });
   instances(parent, leaves, leafy, places, { cast: false, detail: true, near: 45 });
@@ -146,6 +171,7 @@ export function plantBushes(parent: T.Object3D, leafy: T.Material, painted: T.Ma
 
 /** Slender cypress, 8 m tall at scale 1, built from upswept shards around a dark spindle. */
 export function plantSpires(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
+  places = places.map((place) => own(place, 0.8));
   const rnd = random(71), height = 7.6, foot = 0.35;
   const radius = (t: number) => 0.95 * Math.pow(t + 0.03, 0.3) * Math.pow(1 - t, 0.72);
   const profile: [number, number][] = [];
@@ -259,6 +285,7 @@ export function plantCanopy(parent: T.Object3D, leafy: T.Material, painted: T.Ma
 
 /** Tall palm of the boulevards, about 9 m: ringed trunk, a skirt of dry fronds and a fan of arching green ones. */
 export function plantPalms(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
+  places = places.map((place) => own(place, 0.8));
   const rnd = random(55), fronds = new Facets(), height = 7.2, wood: T.BufferGeometry[] = [];
   for (let i = 0; i < 9; i++) wood.push(tint(faceted(at(new T.CylinderGeometry(0.21 - i * 0.006, 0.17 - i * 0.006, height / 9, 7), 0, ((i + 0.5) * height) / 9, 0)), i % 2 ? 0x8b6a49 : 0x7a5b3d));
   wood.push(tint(faceted(at(new T.IcosahedronGeometry(0.42, 1).scale(1, 1.25, 1), 0, height, 0)), 0x5d4a2a));

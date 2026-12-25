@@ -33,7 +33,13 @@ export interface Person {
   /** Facing when standing, as for `rotation.y`. */
   turn: number;
   /** What the hands do while standing. */
-  habit?: "clasp" | "chat" | "phone" | "shop";
+  habit?: "clasp" | "chat" | "phone" | "shop" | "sell" | "buy" | "eat";
+  /** Takes part in one of the conversations in `chatter.ts`. Parts 0 and 1 take turns; anyone else listens. */
+  talk?: { about: string; part: number };
+  /** Out in the street during these hours of the day only. */
+  hours?: [from: number, to: number][];
+  /** What is eaten with the habit "eat". */
+  food?: "ice" | "wrap";
   scale?: number;
   /** Size of the head against the body. Children have larger ones. */
   head?: number;
@@ -66,6 +72,8 @@ export interface City {
     translation: string;
   };
   people?: Person[];
+  /** Whether other drivers use the streets. */
+  traffic?: boolean;
   /** Cars the player can drive. Each finds its scenery object by name. */
   cars?: CarSpec[];
   /** Obstacles inside the bounds, except the drivable cars. */

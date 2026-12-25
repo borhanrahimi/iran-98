@@ -122,5 +122,32 @@ export function buildBenches(parent: T.Object3D, m: StreetMaterials) {
   instances(parent, merge(parts), m.painted, BENCHES);
 }
 
+/** Faloodeh cart on the square before the garden. The vendor stands on its south side. */
+export const CART = { x: 10.3, z: 12.35 };
+export const cartBlocks: Block[] = [{ x: CART.x, z: CART.z, width: 1.7, depth: 0.8 }];
+export function buildCart(parent: T.Object3D, m: StreetMaterials) {
+  const { x, z } = CART, box = (w: number, h: number, d: number, dx: number, y: number, dz: number, paint: number) => tint(block(w, h, d, x + dx, y, z + dz), paint);
+  const parts = [
+    box(1.6, 0.52, 0.7, 0, 0.4, 0, 0xe9e2d0), box(1.62, 0.1, 0.72, 0, 0.46, 0, 0xc23f35), box(1.62, 0.06, 0.72, 0, 0.8, 0, 0x2f8a7c), box(1.7, 0.045, 0.8, 0, 0.92, 0, 0xd9dcdc),
+    // Steel tubs: faloodeh, saffron, pistachio, mulberry
+    ...[0xf6f2e8, 0xf4c13c, 0x9bbd5c, 0xb5485e].flatMap((paint, i) => { const u = x - 0.54 + i * 0.36; return [
+      tint(at(new T.CylinderGeometry(0.135, 0.13, 0.13, 10), u, 1.0, z), 0xb9c1c4), tint(at(new T.SphereGeometry(0.12, 8, 5).scale(1, 0.5, 1), u, 1.06, z), paint)]; }),
+    // Cones in a stack, lime bottles
+    ...[0, 1, 2].map((i) => tint(at(new T.CylinderGeometry(0.035, 0.01, 0.12, 7).rotateX(Math.PI), x + 0.72, 1.0 + i * 0.05, z - 0.24), 0xc98a45)),
+    ...[0, 1].map((i) => tint(at(new T.CylinderGeometry(0.025, 0.03, 0.2, 6), x - 0.72 + i * 0.08, 1.04, z - 0.25), i ? 0x7fae3c : 0xe05a3a)),
+    // Two big wheels and a leg
+    ...[-1, 1].flatMap((s) => [tint(at(new T.TorusGeometry(0.29, 0.03, 5, 14), x + 0.45, 0.32, z + s * 0.39), 0x2a2b30), tint(at(new T.CylinderGeometry(0.05, 0.05, 0.05, 8).rotateX(Math.PI / 2), x + 0.45, 0.32, z + s * 0.39), 0xc23f35),
+      ...[0, 1, 2].map((k) => tint(at(new T.BoxGeometry(0.025, 0.56, 0.02).rotateZ((k * Math.PI) / 3), x + 0.45, 0.32, z + s * 0.39), 0xc9cdcf))]),
+    box(0.06, 0.4, 0.5, -0.6, 0, 0, 0x4b4d52),
+    ...[[-0.78, -0.33], [0.78, -0.33], [-0.78, 0.33], [0.78, 0.33]].map(([dx, dz]) => box(0.03, 1.12, 0.03, dx, 0.96, dz, 0xe6e2d6)),
+  ];
+  // Striped awning with a scalloped edge
+  for (let i = 0; i < 9; i++) {
+    const u = x - 0.88 + i * 0.22, paint = i % 2 ? 0xfaf5e8 : 0xc9382f;
+    for (const s of [-1, 1]) parts.push(tint(at(new T.BoxGeometry(0.22, 0.02, 0.58).rotateX(s * 0.36), u, 2.18, z + s * 0.27), paint), tint(at(new T.BoxGeometry(0.2, 0.13, 0.015), u, 2.02, z + s * 0.545), paint));
+  }
+  solid(parent, merge(parts), m.painted);
+}
+
 /** Which trees of the main street have turned yellow. */
 export const isGolden = (i: number) => i % 4 === 1;

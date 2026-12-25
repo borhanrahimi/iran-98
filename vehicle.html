@@ -24,13 +24,15 @@ try {
   const car = scene.getObjectByName("Parked 206");
   const model = car.getObjectByName("Shiraz206");
   if (status !== (blocked ? 404 : 200) || !!model === blocked) throw Error("vehicle load");
-  // Parked cars may be split between several meshes
-  const simple = { count: 0 };
-  scene.traverse(node => { if (node.name === "Street hatchbacks") simple.count += node.count; });
-  if (simple.count !== (blocked ? 5 : 4)) throw Error("parked car count " + simple.count);
-  let taxis = 0;
-  scene.traverse(node => { if (node.name === "Street taxis") taxis += node.count; });
-  if (taxis !== 2) throw Error("taxi count " + taxis);
+  // Only the drivable 206 needs a stand-in, and no two other parked vehicles are alike
+  let spare = 0;
+  const parked = [];
+  scene.traverse(node => {
+    if (node.name.endsWith("hatchbacks")) spare += node.count;
+    if (node.name.startsWith("Parked ") && !shiraz.cars.some(({ object }) => object === node.name)) parked.push(node.name);
+  });
+  if (spare !== (blocked ? 1 : 0)) throw Error("stand-in count " + spare);
+  if (parked.length < 13 || new Set(parked).size !== parked.length) throw Error("parked vehicles " + parked.sort());
   for (const { object } of shiraz.cars) {
     const root = scene.getObjectByName(object);
     if (!root) throw Error("missing " + object);

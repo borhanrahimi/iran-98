@@ -3,8 +3,8 @@ import { BEHIND, DETAIL_LAYER } from "./environment/kit";
 
 const { clamp, damp } = MathUtils;
 /** The opening view is composed like the reference illustration. The first steps ease into the follow camera. */
-const OPENING = { distance: 3.22, pitch: 0.013, height: 1.54, side: 0.02 };
-const FOLLOW = { pitch: 0.17, height: 1.6, side: 0.26 };
+const OPENING = { distance: 3.55, pitch: 0.085, height: 1.58, side: 0.02 };
+const FOLLOW = { pitch: 0.205, height: 1.7, side: 0.26 };
 /** Distances behind the walker; V steps through them. A car adds CAR_ROOM. */
 const VIEWS = [3.1, 4.3, 6.2], CAR_ROOM = 2.3;
 const FOV = 55, REST = 9;

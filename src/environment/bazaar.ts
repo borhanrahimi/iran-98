@@ -149,13 +149,13 @@ function vaultBay() {
   return geo;
 }
 
-type Goods = { sign: string; color: string; parts: (rnd: () => number) => T.BufferGeometry[] };
+type Goods = { parts: (rnd: () => number) => T.BufferGeometry[] };
 const wood = 0x6e4a30, darkWood = 0x4a3223, copper = 0xc8743c, brass = 0xd9a441;
 const shelves = (rows: number) => Array.from({ length: rows }, (_, i) => piece(2.7, 0.05, 0.34, 0, 0.95 + i * 0.52, -1.9, wood));
 /** Stock of each trade, laid out in a shop whose front stands on z = 0 and opens towards +Z. */
 const trades: Goods[] = [
   {
-    sign: "ادویه و عطاری", color: "#8c4a24", parts: (rnd) => {
+    parts: (rnd) => {
       const spice = [0xd9921e, 0xb5341d, 0xe0b429, 0x7a8a34, 0x8a4a23, 0xc9572b, 0x6b2f2a, 0xe3cf8a], out = shelves(3);
       for (let r = 0; r < 2; r++) for (let i = 0; i < 6; i++) {
         const x = -1.15 + i * 0.46, z = 0.02 - r * 0.46, y = 0.3 + r * 0.22;
@@ -166,7 +166,7 @@ const trades: Goods[] = [
     },
   },
   {
-    sign: "فرش شیراز", color: "#7a2f2d", parts: () => {
+    parts: () => {
       const wool = [0x9b2d2a, 0x263a5e, 0xc08a4a, 0x7a2438, 0x2f5a52], out: T.BufferGeometry[] = [];
       for (let i = 0; i < 6; i++) out.push(piece(1.15, 0.07, 0.75, -0.75, 0.3 + i * 0.075, -0.45, wool[i % 5]), piece(1.17, 0.02, 0.77, -0.75, 0.365 + i * 0.075, -0.45, 0xe6d6b4));
       for (let i = 0; i < 5; i++) out.push(drum(0.14, 0.14, 1.75 + (i % 2) * 0.25, 0.3 + i * 0.29, 0.3, -1.6 + (i % 2) * 0.24, wool[(i + 1) % 5]), drum(0.05, 0.05, 1.78 + (i % 2) * 0.25, 0.3 + i * 0.29, 0.3, -1.6 + (i % 2) * 0.24, 0xe6d6b4));
@@ -174,7 +174,7 @@ const trades: Goods[] = [
     },
   },
   {
-    sign: "پارچه‌فروشی", color: "#23627a", parts: () => {
+    parts: () => {
       const silk = [0xc23b5a, 0x2b8a8a, 0xe0a83a, 0x6a4a9a, 0x3f7a4a, 0xd56a3a, 0x2f4f8f, 0xe8c7cf], out = shelves(3);
       for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) out.push(piece(0.28, 0.34, 0.3, -1.2 + i * 0.34, 1 + r * 0.52, -1.88, silk[(i * 3 + r * 5) % 8]));
       out.push(piece(2.7, 0.62, 0.55, 0, 0.3, -0.3, wood), piece(2.8, 0.05, 0.62, 0, 0.92, -0.3, darkWood));
@@ -184,7 +184,7 @@ const trades: Goods[] = [
     },
   },
   {
-    sign: "مس و خاتم", color: "#6b4a1f", parts: () => {
+    parts: () => {
       const out = shelves(2);
       const pot = (r: number, x: number, y: number, z: number, paint: Paint) => tint(at(faceted(turned([[r * 0.6, 0], [r, r * 0.5], [r * 0.92, r], [r * 0.5, r * 1.35], [r * 0.62, r * 1.55]], 10)), x, y, z), paint);
       out.push(piece(2.7, 0.35, 0.8, 0, 0.3, -0.35, wood));
@@ -196,7 +196,7 @@ const trades: Goods[] = [
     },
   },
   {
-    sign: "کاشی و سفال", color: "#0b6b7d", parts: () => {
+    parts: () => {
       const glaze = [0x1f8fa3, 0x2456a0, 0xeee9dc, 0x37a59a, 0x1b3f7a], out = [...shelves(3), piece(2.7, 0.3, 0.8, 0, 0.3, -0.35, wood)];
       for (let r = 0; r < 3; r++) for (let i = 0; i < 6; i++) out.push(tint(faceted(at(new T.CylinderGeometry(0.17, 0.13, 0.03, 12).rotateX(Math.PI / 2 - 0.2), -1.1 + i * 0.44, 1.18 + r * 0.52, -1.86)), glaze[(i + r * 2) % 5]), tint(faceted(at(new T.CylinderGeometry(0.08, 0.08, 0.035, 10).rotateX(Math.PI / 2 - 0.2), -1.1 + i * 0.44, 1.18 + r * 0.52, -1.855)), glaze[(i + r * 2 + 2) % 5]));
       for (let i = 0; i < 6; i++) out.push(tint(faceted(at(turned([[0.07, 0], [0.15, 0.1], [0.17, 0.2], [0.1, 0.32], [0.07, 0.4], [0.1, 0.45]], 9), -1.1 + i * 0.44, 0.6, -0.2 - (i % 2) * 0.3)), glaze[(i * 2) % 5]));
@@ -204,7 +204,7 @@ const trades: Goods[] = [
     },
   },
   {
-    sign: "آجیل و مسقطی", color: "#3f6b3a", parts: (rnd) => {
+    parts: (rnd) => {
       const nuts = [0xb9874c, 0xd8b27a, 0x8fa04a, 0x7a4a2c, 0xe9d9b0, 0xe39a5f], out = [piece(2.8, 0.42, 1.0, 0, 0.3, -0.35, wood), ...shelves(2)];
       for (let r = 0; r < 2; r++) for (let i = 0; i < 5; i++) out.push(piece(0.5, 0.08, 0.44, -1.1 + i * 0.55, 0.72, -0.12 - r * 0.47, darkWood), tint(faceted(at(new T.ConeGeometry(0.24, 0.16, 8), -1.1 + i * 0.55, 0.87, -0.12 - r * 0.47)), nuts[(i + r * 2) % 6]));
       for (let r = 0; r < 2; r++) for (let i = 0; i < 8; i++) out.push(piece(0.24, 0.2 + rnd() * 0.12, 0.22, -1.2 + i * 0.34, 1 + r * 0.52, -1.9, [0xc94f6d, 0xf0e2c4, 0x3b8f86, 0xe0a83a][(i + r) % 4]));
@@ -212,6 +212,32 @@ const trades: Goods[] = [
     },
   },
 ];
+
+/** Names over the three stalls of each trade, in the order of `trades`. */
+const stalls: [name: string, color: string][][] = [
+  [["ادویه و عطاری", "#8c4a24"], ["زعفران قائنات", "#a83a1f"], ["گیاهان کوهستان", "#4a5f2a"]],
+  [["فرش شیراز", "#7a2f2d"], ["گلیم و گبه", "#2f3f6b"], ["قالی قشقایی", "#8a5a1f"]],
+  [["پارچه‌فروشی", "#23627a"], ["حریر و ترمه", "#6a3a6f"], ["پارچه عروس", "#a8506a"]],
+  [["مس و خاتم", "#6b4a1f"], ["مسگری پدربزرگ", "#8a3f1f"], ["قلم‌زنی نقش", "#3a3f4a"]],
+  [["کاشی و سفال", "#0b6b7d"], ["سفال لالجین", "#1f4f8a"], ["کاشی هفت‌رنگ", "#1f7a5a"]],
+  [["آجیل و مسقطی", "#3f6b3a"], ["مسقطی لاری", "#8a2f4f"], ["خشکبار انجیر", "#5f3a5a"]],
+];
+/** Makes the stock of each stall its own: other dyes, and gaps where something was sold. */
+function assorted(parts: T.BufferGeometry[], variant: number, rnd: () => number) {
+  const paint = new T.Color(), hsl = { h: 0, s: 0, l: 0 }, size = new T.Vector3(), middle = new T.Vector3();
+  return parts.filter((geo) => {
+    geo.computeBoundingBox();
+    geo.boundingBox!.getSize(size);
+    geo.boundingBox!.getCenter(middle);
+    if (middle.z < -1.7 && Math.max(size.x, size.y, size.z) < 0.4 && rnd() < 0.14) return false;
+    const color = geo.getAttribute("color");
+    paint.fromBufferAttribute(color as T.BufferAttribute, 0).getHSL(hsl);
+    if (hsl.s < 0.45 || size.x > 2) return true;
+    paint.setHSL((hsl.h + variant * 0.09 + (rnd() - 0.5) * 0.05 + 1) % 1, hsl.s * (0.8 + rnd() * 0.2), hsl.l * (0.85 + rnd() * 0.3));
+    for (let i = 0; i < color.count; i++) color.setXYZ(i, paint.r, paint.g, paint.b);
+    return true;
+  });
+}
 
 /** Shiraz style carpet: a lozenge medallion in a framed field. White wool takes the instance colour. */
 function carpetTexture() {
@@ -322,11 +348,14 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials, clock: Clock)
     tint(archTrim(opening.width, opening.spring, opening.rise, 0.09, 0.05), 0x1f8fa3), piece(3.5, 0.3, 2.3, 0, 0, -1.2, 0xb39272),
     piece(3.5, 3.3, 0.1, 0, 0, -2.2, room), piece(0.1, 3.3, 2, -1.7, 0, -1.2, room), piece(0.1, 3.3, 2, 1.7, 0, -1.2, room), piece(3.6, 0.1, 2.3, 0, 3.1, -1.2, darkWood),
   ]), painted, shopPlaces);
-  trades.forEach(({ sign, color, parts }, i) => {
+  trades.forEach(({ parts }, i) => {
     const places = shopPlaces.filter((p) => p.trade === i);
     if (!places.length) return;
-    instances(root, merge(parts(rnd)), painted, places);
-    instances(root, at(new T.PlaneGeometry(2.1, 0.46), 0, 3.22, 0.05), shopSign(sign, color), places, { cast: false });
+    places.forEach(({ x, z, turn }, k) => {
+      const place = (geo: T.BufferGeometry) => at(geo, x, 0, z, turn), [name, color] = stalls[i][k];
+      solid(root, place(merge(assorted(parts(rnd), k, rnd))), painted);
+      solid(root, place(at(new T.PlaneGeometry(2.1, 0.46), 0, 3.22, 0.05)), shopSign(name, color), false);
+    });
   });
 
   // Crossroads: eight sides under one dome

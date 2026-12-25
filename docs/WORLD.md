@@ -18,11 +18,15 @@ The look follows photographs of the real city. The main street borrows from Zand
 | Arg of Karim Khan | ارگ کریم‌خان | Fortress wall, patterned towers and the tiled picture of Rostam, at the north end of the boulevard |
 | Vakil Bazaar | بازار وکیل | Vaulted lane of shops and a domed crossroads with a fountain, carpets and Haj Rahim |
 | Caravanserai | کاروانسرا | Open court behind the bazaar with a pool, orange trees and day beds. A stair on its west wall leads to the roof |
+| Chamran Grand Hotel | هتل بزرگ چمران | A 25-floor tower east of the garden, reached from the crossing on the east street. Forecourt with a pool, and a lobby with reception, cafe and sofas that can be walked into. The upper floors are scenery |
 
-The shops sell spices, carpets, fabric, copper, ceramics, and nuts and sweets. They are scenery; nothing can be bought yet.
+The hotel is named after the real one on Chamran Boulevard, but its façade, forecourt and position are inventions.
+
+Every shop front and bazaar stall has its own name and colours. They sell spices, carpets, fabric, copper, ceramics, and nuts and sweets. They are scenery; nothing can be bought yet.
 
 ![The tiled gate of Vakil Bazaar](images/bazaar-gate.jpg)
 ![The domed crossroads with its fountain and carpets](images/bazaar-crossroads.jpg)
+![Chamran Grand Hotel and its forecourt](images/hotel.jpg)
 ![The caravanserai court](images/bazaar-caravanserai.jpg)
 
 ## The map
@@ -62,7 +66,7 @@ Units are meters. In world coordinates +X is east and +Z is south, so north is -
 
 **A mission step.** Give the person an `id`, then add `{ objective, who }` to `mission.steps` in `src/shiraz.ts`. Steps run in order.
 
-**A bazaar trade.** Add an entry to `trades` in `src/environment/bazaar.ts`. Shops share the trades out in turn.
+**A bazaar stall.** Add an entry to `stalls` in `src/environment/bazaar.ts` with its own name and colour. Nothing in the game appears twice: shops in `src/environment/signs.ts`, houses, figures and vehicles are each used once, so add a new one instead of repeating an old one.
 
 If the walkable area grows, extend `bounds` in `src/shiraz.ts` too. Then run:
 

@@ -1,4 +1,4 @@
-import { createEngine } from "./engine";
+import { createEngine, explosions } from "./engine";
 import { createFootsteps, type Surface } from "./footsteps";
 
 /** Everything but the footsteps is synthesized. Sound starts with the first key or click. */
@@ -14,7 +14,7 @@ export function createAudio() {
     if (live) for (const event of ["keydown", "pointerdown"]) window.removeEventListener(event, start);
   };
   for (const event of ["keydown", "pointerdown"]) window.addEventListener(event, start);
-  let chirp = 2;
+  let chirp = 2, syllable = 0, murmuring = false;
 
   return {
     get muted() { return muted; },
@@ -28,6 +28,44 @@ export function createAudio() {
       const loud = 0.75 / (1 + (far / 2.6) ** 2);
       if (loud > 0.03) live?.steps.play(surface, tread, indoors, false, undefined, loud, pan);
     },
+    /** The nearest few vehicles are heard. Each keeps its voice while it stays among them. */
+    traffic(cars: { id: number; far: number; pan: number; speed: number; pitch: number }[], indoors: number, dt: number) {
+      if (!live) return;
+      const { passing, context: { currentTime: now } } = live, near = cars.sort((a, b) => a.far - b.far).slice(0, passing.length).filter(({ far }) => far < 45);
+      for (const voice of passing) if (!near.some(({ id }) => id === voice.id)) voice.id = -1;
+      for (const { id } of near) if (!passing.some((voice) => voice.id === id)) passing.find((voice) => voice.id < 0)!.id = id;
+      for (const voice of passing) {
+        const car = near.find(({ id }) => id === voice.id);
+        if (!car) { voice.level.gain.setTargetAtTime(0, now, 0.12); continue; }
+        // Higher while it comes closer, lower once it has passed
+        const closing = voice.last === car.id && dt > 0 ? Math.max(-9, Math.min(9, (voice.far - car.far) / dt)) : 0;
+        voice.last = car.id;
+        voice.far = car.far;
+        voice.pan.pan.setTargetAtTime(car.pan, now, 0.08);
+        voice.motor.playbackRate.setTargetAtTime((0.62 + (0.5 * (car.speed % 4.4)) / 4.4 + car.speed * 0.045) * car.pitch * (1 + closing / 90), now, 0.12);
+        voice.road.gain.setTargetAtTime(car.speed * 0.05, now, 0.1);
+        voice.level.gain.setTargetAtTime(((1 - indoors) * 0.3) / (1 + (car.far / 5.5) ** 2), now, 0.09);
+      }
+    },
+    /** Somebody talking nearby: a soft murmur without words, higher for women and children. */
+    speak(who: { far: number; pan: number; high: number } | undefined, dt: number) {
+      if (!live) return;
+      const { speech, context: { currentTime: now } } = live;
+      syllable -= dt;
+      if (!who) { if (murmuring) speech.level.gain.setTargetAtTime(0, now, 0.06); murmuring = false; return; }
+      murmuring = true;
+      if (syllable > 0) return;
+      const pause = Math.random() < 0.14, length = 0.1 + Math.random() * 0.11, loud = pause ? 0 : 0.075 / (1 + (who.far / 3) ** 2);
+      syllable = pause ? 0.3 : length;
+      speech.pan.pan.setTargetAtTime(who.pan, now, 0.05);
+      speech.voice.frequency.setTargetAtTime(112 * who.high * (0.9 + Math.random() * 0.26), now, 0.035);
+      speech.low.frequency.setTargetAtTime((320 + Math.random() * 380) * (0.8 + 0.2 * who.high), now, 0.03);
+      speech.high.frequency.setTargetAtTime((950 + Math.random() * 1150) * (0.8 + 0.2 * who.high), now, 0.03);
+      speech.level.gain.setTargetAtTime(loud, now, 0.018);
+      speech.level.gain.setTargetAtTime(loud * 0.25, now + length * 0.65, 0.02);
+    },
+    /** A driver out of patience. */
+    hoot(far: number, pan: number, pitch: number, indoors: number) { if (far < 60) live?.hoot((0.16 * (1 - 0.8 * indoors)) / (1 + (far / 9) ** 2), pan, pitch); },
     /** A car door swinging open, or falling shut. */
     door(shut: boolean) { live?.thud(shut); },
     /**
@@ -84,6 +122,51 @@ function build() {
     return node;
   };
   const engine = createEngine(context, master, noise);
+  // Passing vehicles: the same firing engine as the player's car, muffled, over the rush of the tyres
+  const firing = explosions(context, 40);
+  const passing = [0, 1, 2].map((i) => {
+    const pan = context.createStereoPanner();
+    pan.connect(master);
+    const level = gain(0, pan), motor = context.createBufferSource(), rush = context.createBufferSource(), road = gain(0, level);
+    motor.buffer = firing;
+    rush.buffer = noise;
+    motor.loop = rush.loop = true;
+    motor.connect(filter("bandpass", 230, 0.7, gain(1.5, level)));
+    motor.connect(filter("lowpass", 900, 0.4, gain(0.35, level)));
+    rush.connect(filter("bandpass", 620, 0.6, road));
+    motor.start(0, i * 0.11);
+    rush.start(0, i * 0.7);
+    return { pan, level, motor, road, id: -1, last: -1, far: 0 };
+  });
+  // One voice, two formants
+  const mouthPan = context.createStereoPanner();
+  mouthPan.connect(master);
+  const said = gain(0, mouthPan), voice = context.createOscillator(), low = filter("bandpass", 450, 4, said), high = filter("bandpass", 1500, 6, gain(0.45, said));
+  voice.type = "sawtooth";
+  voice.connect(low);
+  voice.connect(high);
+  voice.start();
+  const speech = { pan: mouthPan, level: said, voice, low, high };
+  /** Two short notes from one horn. */
+  function hoot(loud: number, side: number, pitch: number) {
+    const now = context.currentTime, pan = context.createStereoPanner(), level = gain(0, pan), soft = filter("lowpass", 1500, 0.8, level), small = pitch > 1.4;
+    pan.pan.value = side;
+    pan.connect(master);
+    const voices = (small ? [520, 655] : [392, 494]).map((frequency) => {
+      const voice = context.createOscillator();
+      voice.type = "sawtooth";
+      voice.frequency.value = frequency;
+      voice.connect(soft);
+      voice.start(now);
+      voice.stop(now + 0.9);
+      return voice;
+    });
+    for (const [from, to] of small ? [[0, 0.09], [0.16, 0.3]] : [[0, 0.13], [0.24, 0.62]]) {
+      level.gain.setTargetAtTime(loud, now + from, 0.012);
+      level.gain.setTargetAtTime(0, now + to, 0.02);
+    }
+    voices[0].onended = () => pan.disconnect();
+  }
   const beep = gain(0);
   tone("square", 415, filter("lowpass", 1600, 1, beep));
   tone("square", 523, filter("lowpass", 1600, 1, beep));
@@ -151,5 +234,5 @@ function build() {
     voice.stop(now + 1.1);
     voice.onended = () => level.disconnect();
   }
-  return { context, master, engine, beep, crowd, steps, squeal, rubber, thud, bird, cricket };
+  return { context, master, passing, hoot, speech, engine, beep, crowd, steps, squeal, rubber, thud, bird, cricket };
 }

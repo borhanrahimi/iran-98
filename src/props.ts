@@ -19,6 +19,19 @@ export function giveBag(figure: SkinnedMesh, color: number) {
   return bag;
 }
 
+/** Something to eat in the right hand: saffron ice cream in a cone, or a wrapped sandwich. */
+export function giveFood(figure: SkinnedMesh, kind: "ice" | "wrap") {
+  const food = new Mesh(merge(kind === "ice"
+    ? [tint(new CylinderGeometry(0.034, 0.008, 0.11, 7), 0xc98a45), at(tint(new OctahedronGeometry(0.047, 1), 0xf4c542), 0, 0.078, 0), at(tint(new OctahedronGeometry(0.014), 0x6b8f3a), 0.02, 0.118, 0.016)]
+    : [tint(new CylinderGeometry(0.032, 0.03, 0.12, 7), 0xf1eee6), at(tint(new CylinderGeometry(0.03, 0.031, 0.07, 7), 0xd9a05a), 0, 0.09, 0), at(tint(new OctahedronGeometry(0.02), 0x5d9a38), 0.008, 0.125, 0)]), painted);
+  // Upright while the forearm points up and forward
+  food.position.set(-0.212, 0.745, 0.055);
+  food.rotation.x = 1.9;
+  food.castShadow = true;
+  onBone(figure, "ForearmR").add(food);
+  return food;
+}
+
 /** Telephone in the right hand, put away until it is made visible. */
 export function givePhone(figure: SkinnedMesh) {
   const phone = new Mesh(tint(new BoxGeometry(0.068, 0.145, 0.011), 0x1b1d22), painted), glass = new Mesh(new BoxGeometry(0.058, 0.128, 0.003), screen);

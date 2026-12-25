@@ -21,6 +21,20 @@ try {
   };
   // The topmost outline at a point is what the map shows there
   const shown = (x, z) => map.findLast(({ points }) => inside(points, x, z))?.kind;
+  const { ROUTES, sampleRoute } = await server.ssrLoadModule("/src/routes.ts");
+  const lane = new Vector3(), nose = new Vector3(), probe = new Vector3();
+  const curb = createCollider(blocks, 0.81);
+  for (const [name, way] of Object.entries(ROUTES)) for (let d = 0; d < way.length; d += 0.2) {
+    sampleRoute(way, d, lane);
+    sampleRoute(way, d + 0.05, nose);
+    nose.sub(lane).normalize();
+    for (const offset of [-1.4, 0, 1.4]) {
+      probe.copy(lane).addScaledVector(nose, offset);
+      const before = probe.clone();
+      curb(before, probe, new Vector3());
+      assert(probe.distanceTo(before) < 0.001 && shown(before.x, before.z) === "road", `traffic on ${name} leaves the road at ${before.x.toFixed(1)}, ${before.z.toFixed(1)}`);
+    }
+  }
   const solid = createCollider(blocks.filter(b => Math.max(b.width ?? 0, b.depth ?? 0) > 5 && Math.min(b.width ?? 0, b.depth ?? 0) > 1.6), 0);
   const p = new Vector3(), v = new Vector3(), clear = (x, z) => { p.set(x, 0, z); solid(p, p, v.set(0, 0, 0)); return Math.hypot(p.x - x, p.z - z) < 1e-6; };
   // Ground the player can really get to, spreading out from the spawn point

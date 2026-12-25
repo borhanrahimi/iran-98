@@ -17,10 +17,10 @@ export interface MapState {
 }
 
 const PAINT: Record<Ground, string> = {
-  paved: "#6f7278", road: "#b9bcc0", building: "#43464c", garden: "#8c8778", park: "#5f8455", water: "#4fa3b8", landmark: "#e3d3a8", bazaar: "#c98f52",
+  paved: "#8b8f97", road: "#e9ebee", building: "#3b3f47", garden: "#a59d85", park: "#5d9a50", water: "#3fb0cf", landmark: "#f0dca6", bazaar: "#d9964c",
 };
 const LAND = "#2a2d32", GOAL = "#ffc400", ROUTE = "#b45cff";
-const SIZE = 150, SCALE = 1.75;
+const SIZE = 220, SCALE = 2.4;
 
 /** The corner radar and the full-screen map. Both draw the same outlines, places and route. */
 export function createMaps(city: City) {
@@ -155,7 +155,7 @@ export function createMaps(city: City) {
     c.scale(k, k);
     c.translate(-pos.x, -pos.z);
     ground(c);
-    trace(c, 9 / k);
+    trace(c, 13 / k);
     c.setTransform(1, 0, 0, 1, 0, 0);
     /** Screen position, held at the edge for anything out of view. */
     const pin = (x: number, z: number, margin: number, hold = true): XZ | undefined => {
@@ -164,25 +164,25 @@ export function createMaps(city: City) {
       if (hold || fit === 1) return [SIZE + px * fit, SIZE + py * fit];
     };
     for (const { x, z, icon } of city.places) {
-      const spot = pin(x, z, 20, false);
-      if (spot) badge(c, ...spot, 17, icon);
+      const spot = pin(x, z, 28, false);
+      if (spot) badge(c, ...spot, 24, icon);
     }
     for (const car of cars) {
-      const parked = pin(car.x, car.z, 20, false);
-      if (parked) badge(c, ...parked, 15, "car");
+      const parked = pin(car.x, car.z, 24, false);
+      if (parked) badge(c, ...parked, 19, "car");
     }
-    if (objective) diamond(c, ...pin(objective.position.x, objective.position.z, 24)!, 17, GOAL);
-    if (waypoint) diamond(c, ...pin(...waypoint, 24)!, 17, ROUTE);
-    const [nx, ny] = [SIZE + (SIZE - 18) * clampUnit(sin, cos), SIZE - (SIZE - 18) * clampUnit(cos, sin)];
-    c.font = "bold 26px system-ui";
+    if (objective) diamond(c, ...pin(objective.position.x, objective.position.z, 32)!, 25, GOAL);
+    if (waypoint) diamond(c, ...pin(...waypoint, 32)!, 25, ROUTE);
+    const [nx, ny] = [SIZE + (SIZE - 26) * clampUnit(sin, cos), SIZE - (SIZE - 26) * clampUnit(cos, sin)];
+    c.font = "bold 36px system-ui";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.lineWidth = 6;
+    c.lineWidth = 8;
     c.strokeStyle = "#1b1d1f";
     c.fillStyle = "#fff";
     c.strokeText("N", nx, ny);
     c.fillText("N", nx, ny);
-    arrow(c, SIZE, SIZE, 24, Math.PI - heading + yaw);
+    arrow(c, SIZE, SIZE, 32, Math.PI - heading + yaw);
   }
 
   const toScreen = ([x, z]: XZ): XZ => [sheet.width / 2 + (x - centre[0]) * zoom, sheet.height / 2 + (z - centre[1]) * zoom];

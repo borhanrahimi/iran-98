@@ -40,6 +40,11 @@ const ICONS = {
     ["M4.65 8l1.7-1.6L8 8l1.6-1.6L11.2 8l1.6-1.6L14.4 8L16 6.4L17.7 8l1.5-1.4l.25 2.9L17.7 11L16 9.4L14.4 11l-1.6-1.6L11.2 11L9.6 9.4L8 11L6.3 9.4L4.5 11z", "#a8693a"],
     ["M4.1 16h15.8l.15 1.4H4z", "#a8693a"], ["M11 12.3h2v2.5h-2z", DARK],
   ],
+  /** Tall bowed tower with a round restaurant on its roof. */
+  hotel: [
+    ["M7 22V6.4c3.3-1.6 6.7-1.6 10 0V22z", STONE], ["M10.7 5.3h2.6V22h-2.6z", TILE], ["M7.9 8h2v1.6h-2zM7.9 11h2v1.6h-2zM7.9 14h2v1.6h-2zM14.1 8h2v1.6h-2zM14.1 11h2v1.6h-2zM14.1 14h2v1.6h-2z", "#5b8ea0"],
+    ["M8.6 2.8h6.8v2.4H8.6z", GOLD], ["M11.7.6h.6v2.4h-.6z", DARK], ["M3 17.6h18V22H3z", BRICK], ["M10 18.8h4V22h-4z", DARK],
+  ],
   /** Shop front under a striped awning. */
   shops: [
     ["M3 10h18v12H3z", STONE], ["M2 4h20l.8 5.5a2 2 0 0 1-2 1.8H3.2a2 2 0 0 1-2-1.8z", "#d2473f"],

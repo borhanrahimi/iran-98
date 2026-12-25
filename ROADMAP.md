@@ -84,7 +84,23 @@ Rendering pass for milestone 5. Compare both quality settings at 1280 × 720. Pr
 
 22. **Detail pass (2026-12-25).** No new streets. Shops show their goods behind glass, with awnings, old brick houses with wooden balconies, orange direction signs, yellowing trees, cables, bins, benches and worn walls. Eight more figures sit, shop, carry bags and wear chadors; people blink, look, move their mouths and are heard walking. The player has separate fingers, moving hair and shirt, and idle habits. Cars have four opening doors, moving wipers, exhaust and tyre smoke, tyre marks, dust and a new engine sound. Alternating forced-sync runs at 1344 × 756 on Intel UHD 770, before to after: spawn about 29 to 31 ms, shopping street 22 to 24 ms, bazaar unchanged at 23 ms. Covered by `check-boarding.mjs`, `check-people.mjs` and `/smoke.html`. Still open: every sound judged by ear, passengers, and opening the 206's bonnet or boot.
 
-Next from the user's reference photos: moving pickup and saloon traffic with yellow taxis on the avenue.
+23. **Shiraz street life and presentation (first pass).** A yellow Paykan taxi and a saloon circulate on the divided avenue. They slow for turns and at night, yield to nearby people and cars, and have drivers, rolling wheels, lamps and positional sound. One shopper crosses at the south junction. The opening view leaves space below the shoes. The hills fade into the sky, trees vary in shape, and the guide marker has a dark edge. P opens controls, resolution, movement layouts and bilingual dialogue settings. Check the loop with `node scripts/check-map.mjs`, pedestrians with `node scripts/check-people.mjs` and pause and reset in `/smoke.html`.
+
+## Planned work
+
+24. **Busier streets, first pass complete (2026-12-25).** Nine drivers on three routes: taxi, Pride, Xantia, Zamyad pickup, bus, two vans and two motorcycles, with visible occupants. They signal, queue, give way, steer round obstacles and thin out at night. 49 townspeople, no two alike, keep their own hours; they buy, sell, eat, sit, cross roads and hold Persian conversations with subtitles. Ten simulated minutes at rush hour, with the player on the kerb, in the lane and blocking a side street, showed no overlapping vehicles. Still open: traffic lights and recorded voices.
+
+25. **Environment and characters, first pass complete (2026-12-25).** Hazy smooth mountains, cloud shadows, wider ambient occlusion and shaded wall feet. Unique house fronts with balconies, curtains, coolers and tanks, 44 unique shops and 18 unique stalls. Patched asphalt, worn paint, drains and kerb joints. Four habits of street tree. New hair, folds and hands. Alternating forced-sync runs at 1344 × 756 on Intel UHD 770, against the previous commit's working copy: spawn 32 to between 36 and 41 ms, shops 24 to 25 ms, bazaar crossroads 24 to 25 ms. The automatic quality levels absorb this. Next: cheaper crowds near spawn.
+
+    **Chamran Grand Hotel (2026-12-25).** One new place east of the garden, with a lobby to walk into and four people. Still open: the upper floors, and figures look dark in the lit lobby at night.
+
+26. **Progress and economy.** Save and restore a multi-stop mission, player position and vehicle state across a reload. Add paid taxi jobs, bazaar deliveries, a toman balance, shops for food and clothes, car upgrades and ownership of apartments and garages. Check that reloading cannot duplicate payments.
+
+27. **Interiors.** Start with a tea house and a supermarket, then homes and traditional restaurants. Verify entry, exit, camera clearance and return positions on foot and near a parked car.
+
+28. **Interface and performance.** Add full Persian and English interface localization, individual key rebinding and persistent preferences. Check narrow windows, keyboard navigation and right-to-left layouts. Investigate the 644 map samples over walls, driving route accuracy and the large startup bundle. Compare the same benchmark views before and after asset or rendering changes.
+
+29. **Travel.** Expand Shiraz first. After save and resume work, connect one Tehran district and verify return travel, objectives and unloading before adding more cities.
 
 Ideas for more of Shiraz: Nasir al-Mulk Mosque, Eram Garden, the Quran Gate and a tea house.
 

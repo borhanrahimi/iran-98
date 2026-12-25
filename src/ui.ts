@@ -21,6 +21,13 @@ export function createUI(city: City) {
   clock.append(time24);
   far.after(clock);
   document.body.append(sign);
+  // What people nearby say to each other, over the head of whoever speaks
+  const bubble = document.createElement("div"), said = document.createElement("b"), meant = document.createElement("div");
+  bubble.id = "chatter";
+  said.lang = "fa";
+  said.dir = "rtl";
+  bubble.append(said, meant);
+  document.body.append(bubble);
   let here = "";
   function arrive(x: number, z: number) {
     const place = city.places.filter((p) => Math.hypot(p.x - x, p.z - z) < p.radius).sort((a, b) => a.radius - b.radius)[0];
@@ -38,8 +45,21 @@ export function createUI(city: City) {
     sign.classList.add("show");
   }
 
+  /** Shows a line at a point of the screen, in pixels, or nothing. Follows the choice of languages for dialogue. */
+  function overhear(line?: { persian: string; english: string }, x = 0, y = 0) {
+    bubble.classList.toggle("show", !!line);
+    if (!line) return;
+    if (said.textContent !== line.persian) {
+      said.textContent = line.persian;
+      meant.textContent = line.english;
+    }
+    said.hidden = (fa as HTMLElement).hidden;
+    meant.hidden = (en as HTMLElement).hidden;
+    bubble.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+  }
+
   /** `hint` replaces the control list and stays on screen while it applies. */
-  return (line: { greeting: string; translation: string } | undefined, label: string, hint: string | undefined, trip: { distance: number; waypoint: boolean; pos: { x: number; z: number } }, time = "", sky?: IconName) => {
+  const render = (line: { greeting: string; translation: string } | undefined, label: string, hint: string | undefined, trip: { distance: number; waypoint: boolean; pos: { x: number; z: number } }, time = "", sky?: IconName) => {
     if (time24.textContent !== time) time24.textContent = time;
     if (sky && sky !== shown) {
       if (shown) clock.firstChild!.remove();
@@ -59,4 +79,5 @@ export function createUI(city: City) {
     arrive(trip.pos.x, trip.pos.z);
     if (panel.hidden === !!line) panel.hidden = !line;
   };
+  return Object.assign(render, { overhear });
 }

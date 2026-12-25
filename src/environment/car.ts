@@ -1,8 +1,7 @@
 import * as T from "three";
 import type { Assets } from "../assets";
 import { GARAGE, type CarSpec } from "../garage";
-import { buildPaykan } from "./classics";
-import { TAXI } from "./district";
+import { plate, plateMaterial } from "./parked";
 import { contactMaterial, contactPlane } from "./contact";
 import { at, instances, merge, solid, tint, type Place } from "./kit";
 import { Facets, faceted, type Point } from "./lowpoly";
@@ -19,34 +18,6 @@ function decal(width: number, height: number, draw: (c: CanvasRenderingContext2D
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
   return new T.MeshStandardMaterial({ map, transparent: true, roughness: 0.5 });
-}
-
-/** Iranian private plate: blue band, two digits, letter, three digits, then the region code. */
-function plateMaterial() {
-  return decal(512, 112, (c) => {
-    c.fillStyle = "#f7f7f2";
-    c.fillRect(0, 0, 512, 112);
-    c.fillStyle = "#1747a6";
-    c.fillRect(0, 0, 54, 112);
-    ["#239f40", "#ffffff", "#da0000"].forEach((color, i) => { c.fillStyle = color; c.fillRect(9, 12 + i * 8, 36, 8); });
-    c.fillStyle = "#fff";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.font = "bold 20px Tahoma, sans-serif";
-    c.fillText("ایران", 27, 84);
-    c.fillStyle = "#15171a";
-    c.font = "bold 70px Tahoma, sans-serif";
-    // Placed one by one, so bidirectional reordering cannot swap the groups
-    for (const [text, x] of [["۴۵", 110], ["ب", 202], ["۸۷۳", 318]] as const) c.fillText(text, x, 58);
-    c.fillRect(408, 0, 5, 112);
-    c.font = "bold 18px Tahoma, sans-serif";
-    c.fillText("ایران", 462, 22);
-    c.font = "bold 50px Tahoma, sans-serif";
-    c.fillText("۶۳", 462, 70);
-    c.lineWidth = 7;
-    c.strokeStyle = "#15171a";
-    c.strokeRect(3, 3, 506, 106);
-  });
 }
 
 /** Lower body half width: rounded in plan at both ends and tucked in at the sill. */
@@ -115,24 +86,6 @@ async function loadHatchback(load: Loader) {
   }
 }
 
-/** Draws any number of parked copies with one call per material. Paint takes the colour of each place. */
-function parkCopies(parent: T.Object3D, model: T.Object3D, places: Place[], name = "hatchbacks") {
-  const surfaces = new Map<T.Material, T.BufferGeometry[]>();
-  model.updateMatrixWorld(true);
-  model.traverse(node => {
-    if (!(node instanceof T.Mesh)) return;
-    const list = surfaces.get(node.material) ?? [];
-    list.push(node.geometry.clone().applyMatrix4(node.matrixWorld));
-    surfaces.set(node.material, list);
-  });
-  for (const [source, parts] of surfaces) {
-    const paint = source.name === "Pearl", material = source.clone() as T.MeshStandardMaterial;
-    if (paint) material.color.set(0xffffff);
-    const mesh = instances(parent, merge(parts), material, paint ? places : places.map(({ color: _, ...p }) => p), { cast: paint || source.name === "Rubber" });
-    if (paint) mesh.name = parent.name + name;
-  }
-}
-
 /** Parks a drivable car built in code, with its plates and the shade under it. */
 export function parkClassic(parent: T.Object3D, model: T.Object3D, spec: CarSpec, { x, y = 0, z, turn = 0 }: Place) {
   model.name = spec.object;
@@ -143,21 +96,15 @@ export function parkClassic(parent: T.Object3D, model: T.Object3D, spec: CarSpec
   parent.add(model);
   const length = spec.boxes[0].depth, low = spec === GARAGE.patrol ? 0.72 : 0.57;
   instances(model, contactPlane, contactMaterial(), [{ x: 0, y: 0.012, z: 0, scale: [2.6, 1, length + 1.5] }], { cast: false, receive: false, detail: true });
-  const plate = plateMaterial(), tail = spec.nose + (spec === GARAGE.patrol ? 0.145 : 0.038);
-  solid(model, at(new T.PlaneGeometry(0.5, 0.109).rotateY(Math.PI), spec === GARAGE.patrol ? 0.45 : 0, low, -tail), plate, false);
-  solid(model, at(new T.PlaneGeometry(0.5, 0.109), 0, spec === GARAGE.patrol ? 0.58 : 0.44, spec.nose + 0.09), plate, false);
+  const numbers = plateMaterial(), number = spec === GARAGE.patrol ? 2 : 30, tail = spec.nose + (spec === GARAGE.patrol ? 0.145 : 0.038);
+  solid(model, at(plate(number, 0.5).rotateY(Math.PI), spec === GARAGE.patrol ? 0.45 : 0, low, -tail), numbers, false);
+  solid(model, at(plate(number, 0.5), 0, spec === GARAGE.patrol ? 0.58 : 0.44, spec.nose + 0.09), numbers, false);
 }
 
-export type Parking = { parent: T.Object3D; places: Place[] };
-
-/** Parks a small 206 style hatchback, 3.6 m long and facing +Z, at `near`, and simpler copies in every other bay. */
-export async function parkCars(parent: T.Object3D, painted: T.Material, near: Place, others: Parking[], load: Loader) {
+/** Parks the small 206 style hatchback, 3.6 m long and facing +Z, at `near`. A simpler one built in code stands in if the model cannot be loaded. */
+export async function parkCar(parent: T.Object3D, painted: T.Material, near: Place, load: Loader) {
   const detailed = await loadHatchback(load);
-  const taxi = buildPaykan(0xffffff, true), isTaxi = ({ color }: Place) => color === TAXI;
-  for (const { parent, places } of others) if (places.some(isTaxi)) parkCopies(parent, taxi, places.filter(isTaxi), "taxis");
-  others = others.map(({ parent, places }) => ({ parent, places: places.filter((place) => !isTaxi(place)) }));
-  if (detailed) for (const { parent, places } of others) parkCopies(parent, detailed, places);
-  else others.forEach(({ parent: bay, places }) => parkSimpleCars(bay, painted, bay === parent ? [near, ...places] : places));
+  if (!detailed) parkSimpleCars(parent, painted, [near]);
   const root = new T.Object3D();
   root.name = "Parked 206";
   root.userData.whole = true;
@@ -166,11 +113,11 @@ export async function parkCars(parent: T.Object3D, painted: T.Material, near: Pl
   parent.add(root);
   if (detailed) root.add(detailed);
   instances(root, contactPlane, contactMaterial(), [{ x: 0, y: 0.012, z: 0, scale: [2.65, 1, 5.2] }], { cast: false, receive: false, detail: true });
-  const plate = plateMaterial();
+  const numbers = plateMaterial();
   const back = (w: number, h: number, px: number, py: number, pz: number) =>
     at(new T.PlaneGeometry(w, h).rotateY(Math.PI), px, py, pz);
-  solid(root, detailed ? back(0.6, 0.131, 0, 0.334, -1.8) : back(0.54, 0.118, 0, 0.37, -1.958), plate, false);
-  solid(root, at(new T.PlaneGeometry(0.5, 0.109), 0, detailed ? 0.465 : 0.455, detailed ? 1.822 : 1.972), plate, false);
+  solid(root, detailed ? at(plate(0, 0.6).rotateY(Math.PI), 0, 0.334, -1.8) : at(plate(0, 0.54).rotateY(Math.PI), 0, 0.37, -1.958), numbers, false);
+  solid(root, at(plate(0, 0.5), 0, detailed ? 0.465 : 0.455, detailed ? 1.822 : 1.972), numbers, false);
   const badge = decal(256, 96, c => {
     c.fillStyle = "#37343a";
     c.font = "italic 900 92px Arial, sans-serif";

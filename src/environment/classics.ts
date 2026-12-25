@@ -46,17 +46,35 @@ function kit() {
     on, add,
     box: (name: Surface, w: number, h: number, d: number, x: number, y: number, z: number, color?: T.ColorRepresentation, tilt = 0) =>
       add(name, new T.BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z), color),
-    /** Round plate facing along Z or X. */
-    disc: (name: Surface, r: number, deep: number, x: number, y: number, z: number, color?: T.ColorRepresentation, axis: "x" | "z" = "z", sides = 12) => {
+    /** Round plate facing along the selected axis. */
+    disc: (name: Surface, r: number, deep: number, x: number, y: number, z: number, color?: T.ColorRepresentation, axis: "x" | "y" | "z" = "z", sides = 12) => {
       const geo = new T.CylinderGeometry(r, r, deep, sides);
-      add(name, (axis === "z" ? geo.rotateX(Math.PI / 2) : geo.rotateZ(Math.PI / 2)).translate(x, y, z), color);
+      add(name, (axis === "y" ? geo : axis === "z" ? geo.rotateX(Math.PI / 2) : geo.rotateZ(Math.PI / 2)).translate(x, y, z), color);
     },
-    build(materials: Record<Surface, T.MeshStandardMaterial>, parent: T.Object3D) {
+    build(materials: Record<Surface, T.MeshStandardMaterial>, parent: T.Object3D, compact = false) {
+      const body: T.BufferGeometry[] = [];
       for (const name of new Set([...faces.keys(), ...parts.keys()])) {
         const list = [...parts.get(name) ?? []], face = faces.get(name);
         if (face) list.push(face.build());
+        // Traffic has no opening doors. Bake trim and tyre colours into one batch per moving part.
+        if (compact && name !== "Smoke" && name !== "Lens" && name !== "Tail") {
+          const paint = materials[name].color;
+          for (const geometry of list) {
+            const color = geometry.getAttribute("color");
+            if (!color) tint(geometry, paint);
+            else for (let i = 0; i < color.count; i++)
+              color.setXYZ(i, color.getX(i) * paint.r, color.getY(i) * paint.g, color.getZ(i) * paint.b);
+            body.push(geometry);
+          }
+          continue;
+        }
         const mesh = new T.Mesh(merge(list), materials[name]);
         mesh.castShadow = mesh.receiveShadow = name !== "Smoke";
+        parent.add(mesh);
+      }
+      if (body.length) {
+        const mesh = new T.Mesh(merge(body), materials.Upholstery);
+        mesh.castShadow = mesh.receiveShadow = true;
         parent.add(mesh);
       }
     },
@@ -151,7 +169,7 @@ function interior(k: Kit, s: Shape, cloth: number) {
 }
 
 /** Four wheels as separate nodes, each turning about its own hub. */
-function wheels(root: T.Object3D, s: Shape, materials: Record<Surface, T.MeshStandardMaterial>, style: "hubcap" | "steel") {
+function wheels(root: T.Object3D, s: Shape, materials: Record<Surface, T.MeshStandardMaterial>, style: "hubcap" | "steel", compact = false) {
   const { axles, wheelRadius: r } = s.spec, wide = style === "steel" ? 0.23 : 0.17;
   for (const [end, z] of [["R", axles[0]], ["F", axles[1]]] as const) for (const [name, side] of [["L", 1], ["R", -1]] as const) {
     const k = kit(), node = new T.Object3D(), out = side * wide / 2;
@@ -173,7 +191,7 @@ function wheels(root: T.Object3D, s: Shape, materials: Record<Surface, T.MeshSta
       const a = (i / 6) * Math.PI * 2;
       k.box("Graphite", 0.012, 0.04, 0.04, out + side * 0.014, Math.cos(a) * r * 0.45, Math.sin(a) * r * 0.45);
     }
-    k.build(materials, node);
+    k.build(materials, node, compact);
     node.name = "Wheel" + end + name;
     node.position.set(side * (s.half(z, r) - wide / 2 - 0.005), r, z);
     root.add(node);
@@ -185,7 +203,7 @@ function materialSet(color: T.ColorRepresentation): Record<Surface, T.MeshStanda
     new T.MeshStandardMaterial({ name, color: paint, roughness, vertexColors: true, side: T.DoubleSide, ...extra });
   return {
     Pearl: make("Pearl", color, 0.42), Roof: make("Roof", 0xf1ecdc, 0.5), Graphite: make("Graphite", 0x2b2c31, 0.8), Rubber: make("Rubber", 0x1c1b20, 0.9),
-    Smoke: make("Smoke", 0x42536d, 0.4, { transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 0.35 }),
+    Smoke: make("Smoke", 0x40506a, 0.26, { transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 0.52 }),
     Seam: make("Seam", 0x4d4a50, 0.9), Alloy: make("Alloy", 0xd3d7dd, 0.28, { metalness: 0.35 }), Lens: make("Lens", 0xe6edf2, 0.3),
     Tail: make("Tail", 0xd8322b, 0.45), Amber: make("Amber", 0xf09a2a, 0.45), Upholstery: make("Upholstery", 0xffffff, 0.95),
     // Only the walls facing the viewer from inside
@@ -235,7 +253,7 @@ function badge(root: T.Object3D, material: T.Material, w: number, h: number, x: 
 }
 
 /** Paykan saloon in the cream white most of them wore, with oblong lamps and plain hubcaps. */
-export function buildPaykan(color: T.ColorRepresentation = 0xece7d6, taxi = false) {
+export function buildPaykan(color: T.ColorRepresentation = 0xece7d6, taxi = false, occupied = false) {
   const spec = GARAGE.paykan, root = new T.Object3D(), k = kit(), materials = materialSet(color);
   const shape: Shape = {
     spec, nose: 1.98, tail: -2.04, sill: 0.24, arch: 0.345,
@@ -250,7 +268,8 @@ export function buildPaykan(color: T.ColorRepresentation = 0xece7d6, taxi = fals
   bodywork(k, shape);
   interior(k, shape, 0x8a5a34);
   fittings(k, shape, [-0.86, spec.door.back, spec.door.front]);
-  wheels(root, shape, materials, "hubcap");
+  if (occupied) materials.Upholstery.roughness = 0.57;
+  wheels(root, shape, materials, "hubcap", occupied);
 
   // Two oblong lamps and a grille in two halves, each in a bright frame on a dark panel
   k.box("Graphite", 1.44, 0.235, 0.03, 0, 0.69, 1.985, 0x9a9a9a);
@@ -300,7 +319,16 @@ export function buildPaykan(color: T.ColorRepresentation = 0xece7d6, taxi = fals
       k.on(taxi ? "Alloy" : "Pearl").quad(p(i + 1, 0.7), p(i, 0.7), p(i, taxi ? 0.722 : 0.712), p(i + 1, taxi ? 0.722 : 0.712), taxi ? 0xffffff : crease);
     }
   }
-  k.build(materials, root);
+  if (occupied) {
+    // A seated silhouette behind the glass, batched with the existing interior.
+    const { x, z } = spec.seat;
+    const shirt = taxi ? 0x31545c : 0x6f4740;
+    k.box("Upholstery", 0.4, 0.44, 0.22, x, 0.79, z, shirt);
+    k.disc("Upholstery", 0.114, 0.22, x, 1.12, z + 0.04, 0xb4815c, "y", 8);
+    k.disc("Upholstery", 0.12, 0.088, x, 1.215, z + 0.03, 0x322821, "y", 8);
+    for (const side of [-1, 1]) k.box("Upholstery", 0.095, 0.1, 0.38, x + side * 0.18, 0.89, z + 0.19, shirt);
+  }
+  k.build(materials, root, occupied);
   badge(root, script("پیکان", "#e9ebee"), 0.3, 0.112, -0.02, 0.76, -2.052, Math.PI);
   return root;
 }

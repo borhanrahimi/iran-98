@@ -6,6 +6,9 @@ interface CameraControls {
 }
 
 export interface Actions {
+  pause(): void;
+  readonly movement: string;
+  readonly paused: boolean;
   reset(): void;
   interact(): void;
   map(open?: boolean): void;
@@ -21,6 +24,11 @@ export interface Actions {
 
 export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actions: Actions) {
   const keys = new Set<string>();
+  const layouts: Record<string, string[]> = {
+    wasd: ["KeyW", "KeyA", "KeyS", "KeyD"],
+    arrows: ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"],
+    zqsd: ["KeyZ", "KeyQ", "KeyS", "KeyD"],
+  };
   /** Remembers a tap shorter than a frame. */
   let tapped = false;
   canvas.addEventListener("click", async () => {
@@ -43,6 +51,14 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actio
     view.scroll(event.deltaY * unit);
   }, { passive: false });
   window.addEventListener("keydown", (event) => {
+    if (event.code === "KeyP" && !actions.busy) {
+      if (!event.repeat) actions.pause();
+      keys.clear();
+      tapped = false;
+      view.behind(false);
+      return;
+    }
+    if (actions.paused) return;
     if (event.code === "Escape" && document.pointerLockElement === canvas) document.exitPointerLock();
     if (event.code === "Space") event.preventDefault();
     if (!event.repeat && (event.code === "KeyM" || (actions.busy && event.code === "Escape"))) {
@@ -51,6 +67,7 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actio
       view.behind(false);
     }
     if (actions.busy) return;
+    if (event.code.startsWith("Arrow") && actions.movement === "arrows") event.preventDefault();
     keys.add(event.code);
     if (event.repeat) return;
     if (event.code === "Space") tapped = true;
@@ -73,8 +90,8 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, actio
   });
 
   return {
-    get dx() { return Number(keys.has("KeyD")) - Number(keys.has("KeyA")); },
-    get dz() { return Number(keys.has("KeyS")) - Number(keys.has("KeyW")); },
+    get dx() { return Number(keys.has(layouts[actions.movement][3])) - Number(keys.has(layouts[actions.movement][1])); },
+    get dz() { return Number(keys.has(layouts[actions.movement][2])) - Number(keys.has(layouts[actions.movement][0])); },
     get horn() { return keys.has("KeyH"); },
     get jump() {
       const jump = tapped || keys.has("Space");

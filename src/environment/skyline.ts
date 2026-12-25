@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Block } from "../city";
 import { block } from "./architecture";
 import { at, merge, random, solid, tint, worldUV } from "./kit";
 import { inBazaar } from "./bazaar";
@@ -8,14 +9,15 @@ import { TURN, type XZ } from "./street";
 import { NIGHT } from "./night";
 import { skylineTextures } from "./textures";
 
-/** The rest of the city: plain apartment blocks between the streets of the game and the mountains. Nobody can reach them. */
-export function buildSkyline(parent: T.Object3D, { minX, maxX, minZ, maxZ }: { minX: number; maxX: number; minZ: number; maxZ: number }) {
+/** The rest of the city: plain apartment blocks between the streets of the game and the mountains. Nobody can reach them. The last block stays free of them. */
+export function buildSkyline(parent: T.Object3D, { minX, maxX, minZ, maxZ }: { minX: number; maxX: number; minZ: number; maxZ: number }, { x: kx, z: kz, width = 0, depth = 0 }: Block) {
   const rnd = random(1404), parts: T.BufferGeometry[] = [], placed: [number, number][] = [];
   const paints = [0xf0e4d0, 0xe3cfae, 0xdcd8d0, 0xf4ecdf, 0xd9b98e, 0xcfc8bd, 0xe8d6bb];
   for (let tries = 0; tries < 4000 && placed.length < 170; tries++) {
     const x = minX - 95 + rnd() * (maxX - minX + 190), z = minZ - 95 + rnd() * (maxZ - minZ + 190);
     const away = Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ));
     if (away < 30 || away > 90 || placed.some(([a, b]) => Math.hypot(a - x, b - z) < 13)) continue;
+    if (Math.abs(x - kx) < width / 2 + 12 && Math.abs(z - kz) < depth / 2 + 12) continue;
     placed.push([x, z]);
     // Mostly four to six storeys, with a few towers further out
     const floors = away > 55 && rnd() < 0.16 ? 10 + Math.floor(rnd() * 6) : 4 + Math.floor(rnd() * 4), height = floors * 3.1 + 0.8;
@@ -23,8 +25,9 @@ export function buildSkyline(parent: T.Object3D, { minX, maxX, minZ, maxZ }: { m
     // The roof boxes sample the windowless edge of the texture
     const clutter = [block(2.8, 2.4, 3, (rnd() - 0.5) * wide * 0.5, height, 0), block(1.2, 1.3, 1.2, wide * 0.3, height, deep * 0.2)];
     for (const geo of clutter) { const uv = geo.getAttribute("uv"); for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.01, 0.01); }
+    const spread = [0.8, 1, 1.3][placed.length % 3];
     const body = worldUV(block(wide, height, deep), 12.4), uv = body.getAttribute("uv"), normal = body.getAttribute("normal"), shift = Math.floor(rnd() * 4) / 4;
-    for (let i = 0; i < uv.count; i++) Math.abs(normal.getY(i)) > 0.5 ? uv.setXY(i, 0.01, 0.01) : uv.setX(i, uv.getX(i) + shift);
+    for (let i = 0; i < uv.count; i++) Math.abs(normal.getY(i)) > 0.5 ? uv.setXY(i, 0.01, 0.01) : uv.setX(i, uv.getX(i) * spread + shift);
     parts.push(tint(at(merge([body, ...clutter]), x, -1, z, turn), paint));
   }
   const { map, lights } = skylineTextures();

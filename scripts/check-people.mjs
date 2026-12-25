@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
+import { Mesh, MeshStandardMaterial, Object3D, PerspectiveCamera, Scene, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createServer } from "vite";
 
@@ -17,7 +17,7 @@ try {
   const rigs = [], pending = [];
   const assets = {
     person(look, x, z) { const rig = createCharacter(look); rig.body.position.set(x, 0, z); rigs.push(rig); return rig; },
-    mesh: () => ({ material: { emissive: { set() {} } }, rotation: {}, position: new Vector3(), visible: true, userData: {} }),
+    mesh: geometry => new Mesh(geometry, new MeshStandardMaterial()),
     loadGLB(url) {
       const file = readFile(new URL("../public/" + url, import.meta.url))
         .then(bytes => new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ""));
@@ -31,16 +31,28 @@ try {
   assert(rigs.every(rig => rig.body.getObjectByName("FootR")?.isBone), "every person uses an authored model");
   assert.equal(new Set(rigs.map(rig => rig.body.getObjectByName("Chest"))).size, rigs.length, "separate skeletons");
 
+  const figures = shiraz.people.map(({ model }) => model);
+  assert.equal(new Set([...figures, "shiraz-guide", "shiraz-streetwear"]).size, figures.length + 2, "nobody shares a figure");
+
   // Nobody walks through scenery or each other while the player is elsewhere
   const away = new Vector3(-40, 0, 20), collide = createCollider(shiraz.blocks, 0.12), spot = new Vector3(), slip = new Vector3();
   const start = town.crowd.map(p => p.position.clone()), walked = town.crowd.map(() => 0), last = start.map(p => p.clone());
   let now = 0;
+  // Everyone keeps their own hours, so the day is sampled in the morning, afternoon, evening and night
+  let hour = 13.7;
   const live = (seconds, player, car, driving, partner) => {
-    for (let t = 0; t < seconds; t += dt) town.update(dt, now += dt * 1000, player, driving, car ? [car] : [], partner, town.guide);
+    for (let t = 0; t < seconds; t += dt) town.update(dt, now += dt * 1000, player, driving, car ? [car] : [], partner, town.guide, hour);
   };
-  for (let t = 0; t < 240; t += dt) {
+  const crowded = {}, strolled = town.crowd.map(() => 0);
+  for (hour of [2, 8.5, 13.7, 19.5]) {
+   town.reset();
+   live(1, away);
+   crowded[hour] = town.crowd.filter(p => p.present).length;
+   town.crowd.forEach((person, i) => { walked[i] = 0; last[i].copy(person.position); });
+   for (let t = 0; t < 90; t += dt) {
     live(dt / 2, away);
     town.crowd.forEach((person, i) => {
+      if (!person.present) return;
       walked[i] += person.position.distanceTo(last[i]);
       last[i].copy(person.position);
       if (i && shiraz.people[i - 1].seat) return;
@@ -48,10 +60,15 @@ try {
       assert(spot.distanceTo(person.position) < 1e-6, `person ${i} walks into scenery at ${person.position.x.toFixed(1)}, ${person.position.z.toFixed(1)}`);
       for (const other of town.crowd) assert(other === person || other.position.distanceTo(person.position) > 0.45, `person ${i} touches somebody at ${person.position.x.toFixed(1)}, ${person.position.z.toFixed(1)}`);
     });
+   }
+   walked.forEach((far, i) => { strolled[i] = Math.max(strolled[i], far); });
   }
+  hour = 13.7;
   const strollers = shiraz.people.flatMap(({ route }, i) => route ? i + 1 : []);
-  for (const i of strollers) assert(walked[i] > 120, `stroller ${i} only walked ${walked[i].toFixed(0)} m`);
-  console.log("walked in 4 minutes:", strollers.map(i => walked[i].toFixed(0) + " m").join(", "));
+  for (const i of strollers) assert(strolled[i] > 40 && strolled[i] < 200, `stroller ${i} walked ${strolled[i].toFixed(0)} m in 90 s`);
+  console.log("furthest walk in 90 s:", strollers.map(i => strolled[i].toFixed(0) + " m").join(", "));
+  console.log("people about at 2:00, 8:30, 13:42 and 19:30:", Object.values(crowded).join(", "));
+  assert(crowded[2] < crowded[8.5] && crowded[8.5] < crowded[13.7], "the streets fill up during the day");
 
   // Seated people stay on their bench with bent knees, and walkers are heard step by step
   town.reset();
@@ -59,6 +76,7 @@ try {
   assert(sitters.length >= 3, "somebody sits");
   live(4, start[sitters[0]].clone().add(new Vector3(6, 0, 0)));
   for (const i of sitters) {
+    if (!town.crowd[i].present) continue;
     assert(town.crowd[i].position.distanceTo(start[i]) < 0.01, `sitter ${i} stays`);
     const joint = name => rigs[i].body.getObjectByName(name).getWorldPosition(new Vector3());
     rigs[i].body.updateWorldMatrix(true, true);
@@ -133,7 +151,7 @@ try {
   view.reset(pos);
   settle(0.5, Math.PI, new Vector3());
   const opening = view.camera.position.z;
-  assert(opening < 3.3, "opening view");
+  assert(opening > 3.4 && opening < 3.6, "opening view: " + opening.toFixed(2));
   settle(3, Math.PI / 2, velocity, () => view.rotate(0, 0));
   assert(Math.abs(view.camera.position.x) < 0.5 && view.camera.position.z > opening + 0.7, "mouse in charge, further back");
   settle(12, Math.PI / 2, velocity);

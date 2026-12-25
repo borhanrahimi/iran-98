@@ -2,7 +2,7 @@
 
 ## Where we left off
 
-Shiraz is playable on `feature/game-architecture`. Everything up to item 20 in [ROADMAP.md](ROADMAP.md) is committed in a46325d. Items 21 and 22, the walking and physics pass and the detail pass, are not committed yet.
+Shiraz is playable on `feature/game-architecture`. Everything up to item 20 in [ROADMAP.md](ROADMAP.md) is committed in a46325d. Items 21 and 22 followed in 9fd2b82. Items 23 to 25, with traffic, new vehicles, the crowd and Chamran Grand Hotel, are not committed yet.
 
 An earlier pass changed `src/player.ts` and `scripts/check-gait.mjs`. A turn now eases out at the same angle even if a frame crosses the speed limit transition. At matching times across 30, 60 and 120 FPS, the maximum heading difference for a 90° turn dropped from 0.436° to under 0.000001°. Both directions passed.
 

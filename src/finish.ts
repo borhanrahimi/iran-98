@@ -75,7 +75,7 @@ export function createFinish(renderer: T.WebGLRenderer, camera: T.PerspectiveCam
           float px = z / (size.y * focal);
           for (int i = 0; i < 8; ++i) {
             float a = float(i) * 1.9634954;
-            float r = clamp(.032 + .024 * float(i), px, 18. * px);
+            float r = clamp(.034 + .036 * float(i), px, 18. * px);
             vec2 offset = vec2(cos(a), sin(a)) * (r / px) / size;
             float left = z - distanceAt(vUv + offset);
             float right = z - distanceAt(vUv - offset);
@@ -86,7 +86,7 @@ export function createFinish(renderer: T.WebGLRenderer, camera: T.PerspectiveCam
           }
           shade *= 1. - smoothstep(25., 45., z);
         }
-        rgb *= exp(-.105 * shade);
+        rgb *= exp(-.12 * shade);
         float light = dot(rgb, vec3(.2126, .7152, .0722));
         rgb = mix(vec3(light), rgb, 1.06);
         rgb = max(rgb, vec3(0.)) * vec3(1.01, 1., .985) + vec3(.006);

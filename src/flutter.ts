@@ -1,8 +1,9 @@
 import { BufferAttribute, type MeshStandardMaterial, type SkinnedMesh, Vector3 } from "three";
 
 /** Figures whose locks swing freely, and those in long coats. Everyone else only has a shirt hem to move. */
-const LOCKS = ["shiraz-streetwear", "shiraz-student", "shiraz-hoodie", "shiraz-kid"];
-const LONG = ["shiraz-lady", "shiraz-mina", "shiraz-nika", "shiraz-granny", "shiraz-sara", "shiraz-girl", "shiraz-chador"];
+const LOCKS = ["shiraz-streetwear", "shiraz-student", "shiraz-hoodie", "shiraz-kid", "shiraz-farid", "shiraz-milad"];
+const LONG = ["shiraz-lady", "shiraz-mina", "shiraz-nika", "shiraz-granny", "shiraz-sara", "shiraz-girl", "shiraz-chador",
+  ...["leila", "zahra", "parisa", "taraneh", "bahar", "nane", "azam", "mahin", "shirin", "roya", "reception", "golnar"].map((name) => "shiraz-" + name)];
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 
 /** How freely each corner moves: hair, then cloth. Worked out once for each model. */
