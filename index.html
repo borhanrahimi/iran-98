@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Shiraz 071</title>
+  <style>
+    body {
+      margin: 0;
+      background: #192933;
+      color: white;
+      font: 16px system-ui;
+    }
+    canvas {
+      display: block;
+    }
+    header,
+    footer,
+    aside {
+      position: fixed;
+      background: #102632e8;
+      border-radius: 12px;
+      padding: 14px 20px;
+    }
+    header {
+      top: 4%;
+      left: 3%;
+    }
+    small {
+      color: #ffcf71;
+      font-weight: 700;
+      letter-spacing: 3px;
+    }
+    #task {
+      margin-top: 6px;
+    }
+    footer,
+    aside {
+      bottom: 4%;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      width: max-content;
+      max-width: 85%;
+    }
+    aside {
+      bottom: 16%;
+      border: 1px solid #f7d994;
+    }
+    p {
+      margin: 6px;
+      font-size: 22px;
+    }
+  </style>
+  <header>
+    <small>SHIRAZ / 071</small>
+    <div id="task">◆ Meet the guide at Hafezieh</div>
+  </header>
+  <aside hidden>
+    <p lang="fa" dir="rtl" id="fa"></p>
+    <div id="en"></div>
+  </aside>
+  <footer>WASD · Walk &nbsp; Shift · Run &nbsp; R · Reset</footer>
+  <script type="module" src="/src/main.ts"></script>
+</html>
