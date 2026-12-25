@@ -5,35 +5,76 @@ import { plantBushes, plantStreetTrees } from "./lowpoly";
 import type { StreetMaterials } from "./neighborhood";
 
 /** Across-street layout in meters. The street runs along local -Z; +X is the garden side. */
-export const STREET = { west: -12.2, westKerb: -9.6, eastKerb: -0.88, from: 46, to: -100 };
+export const STREET = { west: -9.9, westKerb: -7.7, eastKerb: -0.88, from: 46, to: -100 };
 
-const glass = 0x33455c, frame = 0x24282f, stoneTrim = 0xf6e3c6;
+// Beyond the gateway the road eases left, so its far end closes behind the garden wall
+const BEND = { from: -6, length: 16, slope: 0.22 };
+/** Sideways offset of the street at `z`, and its rate of change. */
+export function bend(z: number) {
+  const t = Math.max(0, BEND.from - z), { length, slope } = BEND;
+  return t < length ? { x: (-slope * t * t) / (2 * length), slope: (slope * t) / length } : { x: -slope * (t - length / 2), slope };
+}
 
-type House = { width: number; depth: number; floors: number; bays: number; balcony?: boolean };
+/** Shifts everything laid out along a straight street onto the bend. */
+export function followBend(street: T.Object3D) {
+  const matrix = new T.Matrix4(), turn = new T.Matrix4(), p = new T.Vector3();
+  for (const child of street.children) {
+    if (child instanceof T.InstancedMesh) {
+      for (let i = 0; i < child.count; i++) {
+        child.getMatrixAt(i, matrix);
+        p.setFromMatrixPosition(matrix);
+        const b = bend(p.z);
+        matrix.setPosition(0, 0, 0).premultiply(turn.makeRotationY(Math.atan(b.slope))).setPosition(p.x + b.x, p.y, p.z);
+        child.setMatrixAt(i, matrix);
+      }
+    } else if (child instanceof T.Mesh) {
+      const { position, normal } = child.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        const b = bend(position.getZ(i));
+        position.setX(i, position.getX(i) + b.x);
+        p.set(normal.getX(i), normal.getY(i), normal.getZ(i) - b.slope * normal.getX(i)).normalize();
+        normal.setXYZ(i, p.x, p.y, p.z);
+      }
+    }
+  }
+}
+
+const glass = 0x3d5068, frame = 0x24282f, stoneTrim = 0xfaf1e0;
+
+type House = { width: number; depth: number; floors: number; bays: number; balcony?: boolean; style: number };
+/** Render colours and door colours, repeated out of step with the house widths. */
+const renders = [0xffffff, 0xf4e6d0, 0xfffaf0, 0xeadfce, 0xfff1dc], doors = [0x3a4658, 0x6a4a35, 0x2f5a58];
 
 /** Flat-roofed Shirazi town house. The facade lies on z = 0 facing +Z, centred on x = 0. */
-function house({ width, depth, floors, bays, balcony }: House) {
+function house({ width, depth, floors, bays, balcony, style }: House) {
   const height = floors * 3.15 + 0.55, wall = [block(width, height, depth, 0, 0, -depth / 2)];
+  // Stair head on the flat roof; some houses add a projecting upper room
+  const side = style % 2 ? 1 : -1, tall = style % 3 === 1;
+  wall.push(block(2.6, 2.1, 3, side * (width / 2 - 1.8), height, -depth / 2));
+  if (!balcony) wall.push(block(width * 0.4, height - 3.3, 0.5, side * width * 0.3, 3.3, 0.2));
   const detail: T.BufferGeometry[] = [];
   const slab = (w: number, h: number, d: number, x: number, y: number, z: number, paint: number) => detail.push(tint(block(w, h, d, x, y, z), paint));
   slab(width + 0.24, 0.16, depth + 0.24, 0, height, -depth / 2, stoneTrim);
   slab(width + 0.1, 0.12, 0.12, 0, 3.15, 0.03, stoneTrim);
-  slab(width + 0.06, 0.4, 0.06, 0, 0, 0.02, 0xd9bd97);
+  slab(width + 0.06, 0.55, 0.06, 0, 0, 0.02, 0xd8c4a6);
+  slab(2.8, 0.12, 3.2, side * (width / 2 - 1.8), height + 2.1, -depth / 2, stoneTrim);
   const step = width / bays;
   for (let f = 0; f < floors; f++) for (let b = 0; b < bays; b++) {
     const x = (b + 0.5) * step - width / 2, y = f * 3.15, door = f === 0 && b === Math.floor(bays / 2);
-    const w = door ? 1.25 : b % 2 ? 0.95 : 1.45, h = door ? 2.4 : 1.65, low = door ? 0.02 : y + 0.95;
-    slab(w + 0.18, h + 0.12, 0.07, x, low - (door ? 0 : 0.06), 0.02, frame);
+    const w = door ? 1.25 : (b + style) % 2 ? 0.95 : 1.45, h = door ? 2.4 : tall && f ? 2.15 : 1.65, low = door ? 0.02 : y + (tall && f ? 0.6 : 0.95);
+    // Windows on the projecting room sit on its face
+    const out = !balcony && f > 0 && Math.abs(x - side * width * 0.3) < width * 0.2 ? 0.45 : 0;
+    slab(w + 0.18, h + 0.12, 0.07, x, low - (door ? 0 : 0.06), 0.02 + out, frame);
     if (door) {
-      for (const s of [-1, 1]) slab(w / 2 - 0.05, h - 0.12, 0.05, x + (s * w) / 4, low + 0.02, 0.06, 0x3a4658);
+      for (const s of [-1, 1]) slab(w / 2 - 0.05, h - 0.12, 0.05, x + (s * w) / 4, low + 0.02, 0.06, doors[style % 3]);
       slab(w + 0.8, 0.12, 0.7, x, h + 0.2, 0.3, stoneTrim);
       // Wall lantern
       slab(0.13, 0.22, 0.13, x + 1.05, 1.95, 0.14, frame);
       slab(0.08, 0.14, 0.15, x + 1.05, 1.99, 0.14, 0xffe2a0);
     } else {
-      slab(w / 2 - 0.03, h - 0.06, 0.05, x - w / 4, low, 0.05, glass);
-      slab(w / 2 - 0.03, h - 0.06, 0.05, x + w / 4, low, 0.05, 0x3d526c);
-      slab(w + 0.34, 0.08, 0.2, x, low - 0.14, 0.08, stoneTrim);
+      slab(w / 2 - 0.03, h - 0.06, 0.05, x - w / 4, low, 0.05 + out, glass);
+      slab(w / 2 - 0.03, h - 0.06, 0.05, x + w / 4, low, 0.05 + out, 0x4d6480);
+      slab(w + 0.34, 0.08, 0.2, x, low - 0.14, 0.08 + out, stoneTrim);
       if (f === 0) for (let i = 0; i < 7; i++) slab(0.025, h, 0.025, x + (i / 6 - 0.5) * w, low, 0.12, frame);
     }
   }
@@ -44,7 +85,7 @@ function house({ width, depth, floors, bays, balcony }: House) {
     for (const s of [-1, 1]) for (let i = 0; i < 5; i++) slab(0.025, 0.85, 0.025, -width / 4 + s * (w / 2 - 0.04), 3.28, 0.16 + i * 0.2, frame);
     slab(w, 0.05, 0.05, -width / 4, 4.12, 0.97, frame);
   }
-  return { wall, detail };
+  return { wall: wall.map((geo) => tint(geo, renders[style % 5])), detail };
 }
 
 /** Road, kerbs, pavements, houses and street trees around the garden corner. */
@@ -52,7 +93,7 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials) {
   const rnd = random(710), { west, westKerb, eastKerb, from, to } = STREET;
   const length = from - to, middle = (from + to) / 2;
   const ground = (x0: number, x1: number, z0: number, z1: number, y: number, size: number) =>
-    worldUV(at(new T.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), (x0 + x1) / 2, y, (z0 + z1) / 2), size);
+    worldUV(at(new T.PlaneGeometry(x1 - x0, z1 - z0, 1, Math.ceil((z1 - z0) / 2)).rotateX(-Math.PI / 2), (x0 + x1) / 2, y, (z0 + z1) / 2), size);
   solid(street, ground(westKerb, eastKerb, to, from, -0.02, 5), m.asphalt, false);
   solid(street, merge([
     ground(west - 14, westKerb, to, from, 0, 6), ground(eastKerb, 0.6, to, -6, 0, 4), ground(eastKerb, 34, -6, from, 0, 4),
@@ -74,7 +115,7 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials) {
     const s = Math.sign(turn);
     for (let z = start, i = 0; z > end; i++) {
       const width = [8.4, 10.2, 7.6, 9.4][i % 4], setback = [0, 0.9, 0.3, 1.3][i % 4];
-      const { wall, detail } = house({ width: width - 0.15, depth: 9, floors: [2, 2, 3, 2, 2][i % 5], bays: width > 9 ? 4 : 3, balcony: i % 2 === 0 });
+      const { wall, detail } = house({ width: width - 0.15, depth: 9, floors: [2, 2, 3, 2, 2][i % 5], bays: width > 9 ? 4 : 3, balcony: i % 2 === 0, style: i });
       const cx = x - s * setback, cz = z - width / 2;
       walls.push(...wall.map((geo) => at(geo, cx, 0, cz, turn)));
       details.push(...detail.map((geo) => at(geo, cx, 0, cz, turn)));
@@ -87,20 +128,20 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials) {
   };
   row(west, Math.PI / 2, 40, to + 4);
   row(13, -Math.PI / 2, 46, 18);
-  solid(street, worldUV(merge(walls), 3), m.ashlar);
+  solid(street, worldUV(merge(walls), 3), m.facade);
   solid(street, merge(details), m.painted);
   solid(street, worldUV(merge(tubs), 2), m.stone);
   plantBushes(street, m.leafy, m.painted, bushes);
 
-  for (let z = 30; z > to + 6; z -= 7.2) trees.push({ x: westKerb - 0.75, z: z + rnd() * 0.8, turn: rnd() * 6, scale: 0.86 + rnd() * 0.24 });
-  for (let z = -46; z > to; z -= 8) trees.push({ x: eastKerb + 0.8, z, turn: rnd() * 6, scale: 0.9 + rnd() * 0.3 });
+  for (let z = 34.4; z > to + 6; z -= 9.8) trees.push({ x: westKerb - 0.7, z: z + rnd() * 0.8, turn: rnd() * 6, scale: 0.68 + rnd() * 0.16 });
+  for (let z = -27; z > to; z -= 13) trees.push({ x: eastKerb + 0.8, z, turn: rnd() * 6, scale: 0.9 + rnd() * 0.3 });
   plantStreetTrees(street, m.leafy, m.painted, trees);
 }
 
 /** Pierced screen cut with eight-pointed stars, centred on x and standing on y = 0. */
 export function starScreen(width: number, height: number, depth: number) {
   const shape = new T.Shape([[-width / 2, 0], [width / 2, 0], [width / 2, height], [-width / 2, height]].map(([x, y]) => new T.Vector2(x, y)));
-  const columns = Math.round(width / 0.4), rows = Math.round(height / 0.4), cw = width / columns, ch = height / rows, r = Math.min(cw, ch) / 2;
+  const columns = Math.round(width / 0.54), rows = Math.round(height / 0.54), cw = width / columns, ch = height / rows, r = Math.min(cw, ch) / 2;
   const hole = (x: number, y: number, radius: number, inner: number, points: number, turn: number) => {
     const list: T.Vector2[] = [];
     for (let i = 0; i < points * 2; i++) {

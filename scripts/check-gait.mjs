@@ -1,0 +1,71 @@
+﻿import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createServer } from "vite";
+
+const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+try {
+  const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
+  const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
+  const rig = createCharacter({});
+  let loaded;
+  const player = createPlayer({
+    person: () => rig,
+    loadGLB(url) {
+      loaded = readFile(new URL("../public/" + url, import.meta.url))
+        .then(bytes => new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length), ""));
+      return loaded;
+    },
+  }, { spawn: [0, 0], blocks: [], bounds: { minX: -100, minZ: -100, maxX: 100, maxZ: 100 } });
+  await loaded;
+  const feet = ["FootR", "FootL"].map(name => rig.body.getObjectByName(name));
+  const pos = new Vector3();
+  const toe = new Vector3();
+  for (const fps of [30, 60, 120]) for (const running of [false, true]) {
+    player.reset();
+    const input = { dx: 0, dz: -1, running };
+    const contacts = [[], []];
+    for (let frame = 0; frame < fps * 4; frame++) {
+      player.update(1 / fps, input, 0);
+      for (const [i, foot] of feet.entries()) {
+        foot.getWorldPosition(pos);
+        toe.set(0, -.089, .19).applyMatrix4(foot.matrixWorld);
+        assert(toe.y >= -.002, "toe below ground");
+        if (frame < fps || Math.abs(pos.y - .09) > .003) continue;
+        const last = contacts[i].at(-1);
+        if (!last || last.end !== frame - 1) contacts[i].push({ start: frame, end: frame, min: pos.z, max: pos.z });
+        else {
+          last.end = frame;
+          last.min = Math.min(last.min, pos.z);
+          last.max = Math.max(last.max, pos.z);
+        }
+      }
+    }
+    const spans = contacts.flat().filter(c => c.end > c.start);
+    const drift = Math.max(0, ...spans.map(c => c.max - c.min));
+    assert(contacts.every(steps => steps.filter(c => c.end > c.start).length >= 4), "missing stance");
+    assert(drift < .012, "excessive stance drift");
+    console.log(fps, running ? "sprint" : "walk", spans.length, "contacts, max drift (mm)", (drift * 1000).toFixed(2));
+    input.dx = 1;
+    input.dz = 0;
+    for (let i = 0; i < fps; i++) {
+      const yaw = player.rotation.y;
+      player.update(1 / fps, input, 0);
+      assert(Math.abs(player.rotation.y - yaw) <= 10 / fps + 1e-8, "turn snapped");
+    }
+    assert(Math.abs(player.rotation.y - Math.PI / 2) < .001, "turn did not finish");
+    input.dx = 0;
+    for (let i = 0; i < fps * 2; i++) player.update(1 / fps, input, 0);
+    for (const foot of feet) {
+      foot.getWorldPosition(pos);
+      assert(Math.abs(pos.y - .09) < .001, "foot did not settle");
+      assert(Math.abs(pos.x - player.position.x) < .001, "feet not aligned at rest");
+    }
+    player.reset();
+    assert.equal(player.position.length(), 0);
+    assert.equal(player.rotation.y, Math.PI);
+  }
+} finally {
+  await server.close();
+}

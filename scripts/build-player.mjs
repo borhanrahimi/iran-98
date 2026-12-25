@@ -7,9 +7,10 @@ const bones = [
   ["Chest", -1, 0, 0, 0], ["Head", 0, 0, 1.497, 0],
   ["ArmR", 0, -0.203, 1.388, 0], ["ForearmR", 2, -0.034, -0.311, 0], ["ThighR", 0, -0.106, 0.9, 0], ["ShinR", 4, 0, -0.43, 0],
   ["ArmL", 0, 0.203, 1.388, 0], ["ForearmL", 6, 0.034, -0.311, 0], ["ThighL", 0, 0.106, 0.9, 0], ["ShinL", 8, 0, -0.43, 0],
+  ["FootR", 5, 0, -0.38, 0], ["FootL", 9, 0, -0.38, 0],
 ];
 const id = (name) => bones.findIndex(([n]) => n === name);
-const SKIN = 0xdf9d6b, HAIR = 0x201a17, TEE = 0x28282c, DENIM = 0x5d83b0, SHOE = 0xf3efe8;
+const SKIN = 0xdf9d6b, HAIR = 0x241c1a, TEE = 0x262326, DENIM = 0x506c91, SHOE = 0xf3efe8;
 
 let seed = 71;
 const rnd = () => {
@@ -45,11 +46,13 @@ const rigid = (name) => () => [id(name), 0, 0];
 const blend = (lower, upper, from, to) => ({ y }) => [id(lower), id(upper), Math.min(1, Math.max(0, (y - from) / (to - from)))];
 
 /** Faceted sleeve through rings [y, halfWidth, halfDepth, centreX, centreZ], listed bottom to top. */
-function loft(rings, sides, paint, skin, { square = 2.4, rough = 0, vary = 0.05, caps = true, turn = 0.5 } = {}) {
+function loft(rings, sides, paint, skin, { square = 2.4, rough = 0, vary = 0.05, caps = true, turn = 0.5, shape } = {}) {
   const rows = rings.map(([y, w, d, cx = 0, cz = 0]) => Array.from({ length: sides }, (_, i) => {
     const a = ((i + turn) / sides) * Math.PI * 2, bend = (v) => Math.sign(v) * Math.abs(v) ** (2 / square);
     const k = 1 + (rnd() - 0.5) * 2 * rough;
-    return new Vector3(cx + bend(Math.cos(a)) * w * k, y + (rnd() - 0.5) * rough * 0.12, cz + bend(Math.sin(a)) * d * k);
+    const p = new Vector3(cx + bend(Math.cos(a)) * w * k, y + (rnd() - 0.5) * rough * 0.12, cz + bend(Math.sin(a)) * d * k);
+    shape?.(p, a, y);
+    return p;
   }));
   for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i < sides; i++) {
     const n = (i + 1) % sides, [a, b, c, d] = [rows[j][i], rows[j][n], rows[j + 1][n], rows[j + 1][i]];
@@ -78,7 +81,11 @@ function lump(x, y, z, size, paint, skin, { toward, jitter = 0, vary = 0.05 } = 
 // Oversized T-shirt, neck and the seat of the jeans
 const chest = rigid("Chest"), head = rigid("Head");
 loft([[0.835, 0.212, 0.166], [0.95, 0.204, 0.153], [1.1, 0.195, 0.141], [1.25, 0.2, 0.14], [1.36, 0.202, 0.128, 0, -0.004], [1.425, 0.155, 0.105, 0, -0.008], [1.475, 0.08, 0.078, 0, -0.004]],
-  12, TEE, chest, { rough: 0.035, vary: 0.3 });
+  16, TEE, chest, { rough: 0.013, vary: 0.14, shape(p, a, y) {
+    const loose = Math.max(0, (1.35 - y) / 0.52);
+    p.z += loose * (0.023 * Math.cos(5 * a + 6 * y) + 0.009 * Math.sin(8 * a));
+    p.y += loose * (0.014 * Math.sin(3 * a + 1) + 0.011 * Math.sin(a));
+  } });
 loft([[1.462, 0.088, 0.084, 0, -0.002], [1.492, 0.077, 0.075, 0, 0]], 10, 0x232327, chest, { square: 2 });
 loft([[1.4, 0.058, 0.06], [1.585, 0.054, 0.06, 0, 0.006]], 8, SKIN, blend("Chest", "Head", 1.48, 1.57), { square: 2 });
 loft([[0.79, 0.15, 0.1], [0.84, 0.176, 0.126], [0.98, 0.17, 0.12]], 12, DENIM, chest);
@@ -114,9 +121,13 @@ for (let i = 0; i < 40; i++) {
 }
 for (const d of chunks) {
   const big = d.y > 0.1 ? 1 : 0.8, reach = d.y > 0.1 ? 1.06 : 0.93;
-  lump(d.x * 0.112 * reach, 1.738 + d.y * 0.098, -0.012 + d.z * 0.112 * reach, [0.055 * big, 0.052 * big, 0.04 * big], HAIR, head,
-    { toward: d.clone().add(new Vector3((rnd() - 0.5) * 0.7, 0.25, (rnd() - 0.5) * 0.7)), jitter: 0.24, vary: 0.4 });
+  lump(d.x * 0.108 * reach + d.y * 0.018, 1.732 + d.y * 0.105, -0.012 + d.z * 0.112 * reach,
+    [0.049 * big, 0.045 * big, 0.074 * big], HAIR, head,
+    { toward: d.clone().add(new Vector3(0.75, 0.28, -0.48)), jitter: 0.14, vary: 0.28 });
 }
+// Taper the nape into the crown, leaving the ears exposed.
+loft([[1.595, 0.062, 0.029, 0, -0.064], [1.63, 0.088, 0.05, 0, -0.061],
+  [1.7, 0.105, 0.069, 0, -0.055]], 12, HAIR, head, { rough: 0.035 });
 
 for (const [s, side] of [[-1, "R"], [1, "L"]]) {
   const arm = blend(`Forearm${side}`, `Arm${side}`, 1.04, 1.115);
@@ -135,9 +146,24 @@ for (const [s, side] of [[-1, "R"], [1, "L"]]) {
   // The top of each leg stays with the seat, so a long stride cannot push it through the shirt
   const leg = (p) => (p.y > 0.6 ? hip(p) : knee(p)), x = s * 0.106;
   loft([[0.075, 0.094, 0.118, x, 0.004], [0.125, 0.099, 0.122, x, 0.002], [0.165, 0.089, 0.108, x, -0.004], [0.23, 0.095, 0.112, x, -0.006], [0.35, 0.09, 0.106, x, -0.006], [0.47, 0.091, 0.109, x, 0.002], [0.6, 0.093, 0.113, x], [0.74, 0.097, 0.122, x], [0.86, 0.092, 0.122, s * 0.1], [0.94, 0.07, 0.1, s * 0.09]],
-    8, DENIM, leg, { rough: 0.045, vary: 0.13 });
-  const foot = rigid(`Shin${side}`);
-  loft([[0.001, 0.062, 0.146, x, 0.042], [0.034, 0.066, 0.152, x, 0.042]], 10, 0xd9d4ca, foot, { square: 2.8, vary: 0.02 });
+    10, DENIM, leg, { rough: 0.028, vary: 0.09, shape(p, a, y) {
+      // Alternate diagonal breaks at the cuff and knee.
+      if (y < 0.24 || y === 0.47) {
+        p.y += 0.019 * Math.sin(a + s * 18 * y);
+        p.z += 0.012 * Math.cos(2 * a + 26 * y);
+      }
+      if (y < 0.14) p.y += 0.024;
+      if (y < 0.8) {
+        p.x += (p.x - x) * 0.08;
+        p.z += 0.012 * Math.sin(3 * a + y * 10);
+      }
+    } });
+  const foot = rigid(`Foot${side}`);
+  loft([[0.001, 0.063, 0.149, x, 0.042], [0.012, 0.068, 0.155, x, 0.042]], 12, 0x998779, foot, { square: 3 });
+  loft([[0.012, 0.068, 0.155, x, 0.042], [0.038, 0.067, 0.153, x, 0.042]], 12, 0xeee5d8, foot, { square: 3, vary: 0.02 });
+  loft([[0.038, 0.057, 0.037, x, -0.071], [0.103, 0.049, 0.03, x, -0.071]], 10, 0xdfd5c8, foot);
+  for (let j = 0; j < 3; j++)
+    lump(x, 0.078 + j * 0.012, 0.137 - j * 0.019, [0.045, 0.006, 0.009], 0xfffaf1, foot);
   loft([[0.034, 0.061, 0.144, x, 0.04], [0.068, 0.06, 0.134, x, 0.034], [0.1, 0.053, 0.098, x, 0.008], [0.145, 0.047, 0.062, x, -0.02]], 10, SHOE, foot, { square: 2.6, vary: 0.03 });
 }
 

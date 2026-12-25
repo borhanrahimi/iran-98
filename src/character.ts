@@ -20,6 +20,7 @@ export interface Rig {
   head: T.Object3D;
   legs: T.Group[];
   knees: T.Object3D[];
+  feet: T.Object3D[];
   arms: T.Object3D[];
   elbows: T.Object3D[];
 }
@@ -146,6 +147,7 @@ export function createCharacter(look: Look): Rig {
   const torso = joint(new T.Object3D(), body, 0, 0, 0, clothes);
   const head = joint(new T.Object3D(), torso, 0, 1.495, 0, [headGeometry(skin, hair, look.moustache ?? false)]);
 
+  const feet: T.Object3D[] = [];
   const arms: T.Object3D[] = [], elbows: T.Object3D[] = [], legs: T.Group[] = [], knees: T.Object3D[] = [];
   for (const s of [-1, 1]) {
     const sleeve = look.longSleeves ? shirt : skin;
@@ -170,14 +172,17 @@ export function createCharacter(look: Look): Rig {
     const stripe = shoes.clone().multiplyScalar(0.72);
     const knee = joint(new T.Object3D(), leg, 0, -0.43, 0, [
       loft([[-0.405, 0.052, 0.062, -0.004], [-0.395, 0.058, 0.07, -0.004], [-0.3, 0.054, 0.062, -0.008], [-0.12, 0.058, 0.066, -0.01], [0, 0.056, 0.061], [0.03, 0.045, 0.05], [0.045, 0.004, 0.004]], trousers, 2.1, 0.08),
+    ]);
+    const foot = joint(new T.Object3D(), knee, 0, -0.38, 0, [
       loft([[-0.448, 0.044, 0.125, 0.048], [-0.425, 0.047, 0.128, 0.048], [-0.405, 0.044, 0.112, 0.036], [-0.38, 0.041, 0.075, 0.004], [-0.35, 0.04, 0.05, -0.014]], shoes, 2.4),
       loft([[-0.47, 0.044, 0.128, 0.048], [-0.466, 0.05, 0.135, 0.048], [-0.448, 0.05, 0.135, 0.048], [-0.444, 0.044, 0.126, 0.048]], stripe, 2.4),
       at(tint(new T.CylinderGeometry(0.048, 0.048, 0.002, 12).scale(1, 1, 2.6), stripe), 0, -0.4695, 0.048),
-    ]);
+    ].map(geometry => geometry.translate(0, 0.38, 0)));
+    feet.push(foot);
     arms.push(arm);
     elbows.push(elbow);
     legs.push(leg);
     knees.push(knee);
   }
-  return { body, torso, head, legs, knees, arms, elbows };
+  return { body, torso, head, legs, knees, feet, arms, elbows };
 }

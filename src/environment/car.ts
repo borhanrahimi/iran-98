@@ -1,4 +1,5 @@
 import * as T from "three";
+import type { Assets } from "../assets";
 import { at, instances, merge, solid, tint, type Place } from "./kit";
 import { Facets, faceted, type Point } from "./lowpoly";
 
@@ -68,7 +69,48 @@ function shoulder(z: number) {
 }
 
 /** A small Peugeot 206 style hatchback, 3.83 m long, facing +Z with its wheels on y = 0. */
-export function parkCars(parent: T.Object3D, painted: T.Material, places: Place[]) {
+export async function parkCars(parent: T.Object3D, painted: T.Material, places: Place[], load: Assets["loadGLB"]) {
+  const [near, ...background] = places;
+  let detailed: T.Group | undefined;
+  try {
+    const { scene } = await load("./models/vehicles/shiraz-206.glb");
+    if (!scene.getObjectByName("Shiraz206")) throw new Error("Missing hatchback mesh");
+    scene.traverse(node => {
+      if (!(node instanceof T.Mesh)) return;
+      node.castShadow = !node.material.transparent;
+      node.receiveShadow = true;
+      if (node.material.name === "Smoke") {
+        node.material.depthWrite = false;
+        node.material.envMapIntensity = 1.55;
+      }
+    });
+    detailed = scene;
+  } catch (error) {
+    console.warn("Using procedural hatchback", error);
+  }
+  parkSimpleCars(parent, painted, detailed ? background : places);
+  const root = new T.Object3D();
+  root.name = "Parked 206";
+  root.position.set(near.x, near.y ?? 0, near.z);
+  root.rotation.y = near.turn ?? 0;
+  parent.add(root);
+  if (detailed) root.add(detailed);
+  const plate = plateMaterial();
+  const back = (w: number, h: number, px: number, py: number, pz: number) =>
+    at(new T.PlaneGeometry(w, h).rotateY(Math.PI), px, py, pz);
+  solid(root, back(0.54, 0.118, 0, detailed ? 0.348 : 0.37, detailed ? -1.923 : -1.958), plate, false);
+  solid(root, at(new T.PlaneGeometry(0.54, 0.118), 0, 0.455, detailed ? 1.924 : 1.972), plate, false);
+  const badge = decal(256, 96, c => {
+    c.fillStyle = "#39373b";
+    c.font = "italic bold 84px Arial, sans-serif";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText("206", 128, 50);
+  });
+  solid(root, back(0.18, 0.068, -0.33, 0.673, detailed ? -1.883 : -1.942), badge, false);
+}
+
+function parkSimpleCars(parent: T.Object3D, painted: T.Material, places: Place[]) {
   const shell = new Facets(), dark = new Facets(), white = 0xffffff;
   const stations = [-1.9, -1.76];
   for (const axle of axles) for (let i = 0; i <= 8; i++) stations.push(axle - Math.cos((i / 8) * Math.PI) * arch);
@@ -170,23 +212,6 @@ export function parkCars(parent: T.Object3D, painted: T.Material, places: Place[
     }
   }
   const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12, envMapIntensity: 0.9 });
-  instances(parent, shell.build(), paint, places);
+  instances(parent, shell.build(), paint, places).name = "Street hatchbacks";
   instances(parent, merge(fittings), painted, places.map(({ color: _, ...p }) => p));
-
-  const root = new T.Object3D(), badge = decal(256, 96, (c) => {
-    c.fillStyle = "#4a4d54";
-    c.font = "italic bold 84px Arial, sans-serif";
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.fillText("206", 128, 50);
-  });
-  const { x, y = 0, z, turn = 0 } = places[0];
-  root.position.set(x, y, z);
-  root.rotation.y = turn;
-  parent.add(root);
-  const back = (w: number, h: number, px: number, py: number, pz: number) => at(new T.PlaneGeometry(w, h).rotateY(Math.PI), px, py, pz);
-  solid(root, back(0.56, 0.1225, 0, 0.37, -1.958), plateMaterial(), false);
-  solid(root, back(0.2, 0.075, -0.3, 0.7, -1.942), badge, false);
-  // Plain faceted emblem
-  solid(root, at(tint(faceted(new T.OctahedronGeometry(0.055).scale(0.8, 1, 0.25)), 0x5c6068), 0, 0.8, -1.945), painted, false);
 }

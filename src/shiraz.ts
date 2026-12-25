@@ -13,7 +13,5 @@ export const shiraz: City = {
   guide: { x: 5.4, z: -9.4, shirt: 0x027c84, radius: 2.6, greeting, translation },
   mission: { objective: "Visit Hafezieh", completed: "Welcome to Shiraz" },
 
-  build(scene, { clock }) {
-    buildNeighborhood(scene, clock);
-  },
+  build: buildNeighborhood,
 };

@@ -32,8 +32,13 @@ Verified in the local working tree on 2026-12-25. The integration was outside Gi
 - [x] Verify the Blender export in Chrome. The 797,896-byte GLB returned HTTP 200. The visible Shiraz_player mesh has 7,238 triangles and ten bones. The procedural body was hidden and leg rotations changed during walking and sprinting.
 - [x] Reach the guide with the custom model, open bilingual dialogue, complete the objective and reset. Verify the original character appears when the model request is blocked.
 - [x] Run the build and browser smoke page. The production GLB matched the source byte for byte. Vite warned about the 676.68 kB minified main chunk.
-- [ ] Add a dedicated asynchronous asset test. Require the visible skinned mesh, expected bones and a changing pose. Keep a separate failure-path test. The current smoke page passes even when the GLB is blocked.
-- [ ] Correct the README's procedural-only asset description and document the Blender export workflow. Confirm the integration from a clean checkout once recorded in Git.
+- [x] Add a dedicated asynchronous asset test. On the Vite server, open `/character.html` and `/character.html?blocked` to check the 12-bone generated player and the procedural fallback separately.
+
+Phase 2.1 replaces the [base mesh](screenshots/playerPhase2.png) with a 5,272-triangle Blender model. Compare the [rear](screenshots/streetwear.png) and [front](screenshots/streetwearFront.png) poses. The 12-bone skeleton keeps FootR and FootL for ankle motion. The camera eases back by up to 38 cm during movement.
+
+- [x] Document Blender regeneration, export and the procedural fallback in the README.
+- [x] Phase 2.2. Drive ankle targets from displacement and solve hip and knee angles on flat ground. Compare the [new gait](screenshots/gaitPhase2.png) with the Phase 2.1 poses. Inspect the full motion in play for arm clearance and foot sliding during sharp turns.
+- [ ] Confirm the integration from a clean checkout once recorded in Git. Test slopes and stairs when elevation is supported.
 
 ## Milestones 2–5 — Movement and rendering quality
 
@@ -50,9 +55,17 @@ Rendering pass for milestone 5. Compare the [original lighting](screenshots/hafe
 
 6. **First entrance pass complete.** The gateway, lattice screens, flowering canopy and raised beds frame the existing walk. Compare [before](screenshots/gardenBefore.png), [after](screenshots/gardenAfter.png) and [side view](screenshots/angleGate.png). At 1280 × 720 in headless Chrome, spawn draw calls rose from 133 to 155 and submitted triangles from 880,006 to 880,098. Profile on target hardware before expanding the approach.
    **Street corner pass (2026-12-25).** `neighborhood.ts` replaces the enclosed garden with a street, houses, parked hatchbacks, an angled gateway, the garden and two standing visitors. See the [street corner](screenshots/streetCorner.png). It includes first versions of items 4, 7, 8, 9 (206 only) and 11. Forced-sync frame time at 1280 × 720 on Intel UHD 770 was 25 ms for the enclosed garden and 21.5 ms for this scene. Still open: walking up the pavilion steps, camera checks near every new obstacle and a longer walkable street.
+   **Reference match pass (2026-12-25).** Moves the spawn view closer to the garden gate illustration. See the [current view](screenshots/referenceMatch.png). The road bends beyond the car, the garden wall turns its pierced screens to the visitor, the houses are pale and varied, and the light, paving, flowers, hills and dome follow the illustration's colours. In headless Chrome at 1280 × 720 the median frame interval stayed near 6.3 ms, with 284 draw calls and 889,580 submitted triangles against 908,202 before. Profile on target hardware. Still to match:
+   - [ ] Hatchback: shorter, rounder body, flush headlight surrounds and clean lower edges below the bumpers.
+   - [ ] Player: larger flat facets on the shirt and jeans, looser denim and a more natural standing pose.
+   - [ ] Guide and visitors: bring them up to the detail of the player model.
+   - [ ] Flowers: distinct cupped roses on visible stems and fuller bougainvillea.
+   - [ ] Pavilion: a flatter dome with clearer seams, and more slender columns.
+   - [ ] Garden wall: show more of the pierced screens from the spawn point.
+   - [ ] Minimap: a denser grid of surrounding streets.
 7. Expand the surrounding Shiraz neighborhood and define walkable routes.
 8. Add Iranian streets, sidewalks and residential buildings.
-9. Create Peugeot 206 and Pride vehicle assets at consistent scale.
+9. **Phase 3, parked Peugeot 206.** The [foreground hatchback](screenshots/shiraz206.png) uses a Blender model with 13,956 triangles and eight material groups. The [street view](screenshots/phase3Street.png) retains the existing parking footprint. Profile camera probes and rendering on target hardware before expanding the fleet. The Pride remains open. Separate wheels and steering pivots from the static mesh before driving work.
 10. Implement driving physics, steering, braking and vehicle collisions.
 11. Add a functional minimap aligned with player position, heading and objectives.
 12. Add Persian NPC voice acting with synchronized dialogue and subtitles.

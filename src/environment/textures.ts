@@ -186,7 +186,7 @@ export function brickTextures() {
 /** Honed travertine with faint horizontal veins. */
 export function stoneTexture() {
   return texture(paint(512, 512, (ctx) => {
-    ctx.fillStyle = "#f0d1a6";
+    ctx.fillStyle = "#ecd3b0";
     ctx.fillRect(0, 0, 512, 512);
     weather(ctx, 0.08, 4, 4);
     weather(ctx, 0.07, 32);
@@ -488,8 +488,8 @@ export function bladeTexture() {
 
 /** Large sandstone flags in broken courses, 6 m square. */
 export function pavingTextures() {
-  const rnd = random(76), tones = [0xe3bd98, 0xdcb18c, 0xe8c7a5, 0xd8b093, 0xe2b99f];
-  return masonry(1024, "#b98f6e", (slab) => {
+  const rnd = random(76), tones = [0xe2c8ae, 0xdcc0a4, 0xe7cfb7, 0xd9bda5, 0xe0c5ad];
+  return masonry(1024, "#bfa189", (slab) => {
     const rows = 8, d = 1024 / rows;
     for (let r = 0; r < rows; r++) {
       const widths = Array.from({ length: 5 }, () => 0.7 + rnd() * 0.7), sum = widths.reduce((a, b) => a + b);
@@ -506,8 +506,16 @@ export function pavingTextures() {
 export function ashlarTextures() {
   return masonry(512, "#d3b48c", (slab) => {
     const rows = 8, d = 512 / rows;
-    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -64 : 0; x < 512; x += 128) slab(x, r * d, 128, d, 0xf0d6b2, 0.03, 0.8);
+    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -64 : 0; x < 512; x += 128) slab(x, r * d, 128, d, 0xecd6b8, 0.03, 0.8);
   }, 0.05);
+}
+
+/** Pale travertine cladding for the town houses, 3 m square. */
+export function facadeTextures() {
+  return masonry(512, "#d9ccb8", (slab) => {
+    const rows = 6, d = 512 / rows;
+    for (let r = 0; r < rows; r++) for (let x = r % 2 ? -85 : 0; x < 512; x += 171) slab(x, r * d, 171, d, 0xf3e8d7, 0.02, 0.8);
+  }, 0.04);
 }
 
 /** Slim buff brick, 2 m square. */
@@ -521,7 +529,7 @@ export function buffBrickTextures() {
 export function asphaltTexture() {
   const rnd = random(44);
   return texture(paint(512, 512, (ctx) => {
-    ctx.fillStyle = "#75706c";
+    ctx.fillStyle = "#6f6d6c";
     ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 7000; i++) {
       const v = 82 + rnd() * 44;
@@ -535,7 +543,7 @@ export function asphaltTexture() {
 /** Verdigris sheets with darker rain streaks. */
 export function patinaTexture() {
   return texture(paint(256, 256, (ctx) => {
-    ctx.fillStyle = "#74b39b";
+    ctx.fillStyle = "#84ad9d";
     ctx.fillRect(0, 0, 256, 256);
     weather(ctx, 0.16, 8, 0.25);
     weather(ctx, 0.08, 16);

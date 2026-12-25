@@ -1,0 +1,56 @@
+﻿<!doctype html>
+<meta charset="utf-8">
+<title>Shiraz 206 inspection</title>
+<style>body{margin:0;background:#20252b;color:white;font:16px system-ui}canvas{width:50%}pre{margin:12px}</style>
+<pre>Loading car…</pre>
+<script type="module">
+import * as T from "three";
+import { createWorld } from "./src/world";
+import { shiraz } from "./src/shiraz";
+import { DETAIL_LAYER } from "./src/environment/kit";
+
+const report = document.querySelector("pre");
+const blocked = location.search.includes("blocked");
+const request = window.fetch.bind(window);
+let status;
+window.fetch = async (input, options) => {
+  if (!String(input.url ?? input).endsWith("shiraz-206.glb")) return request(input, options);
+  const response = blocked ? new Response(null, { status: 404 }) : await request(input, options);
+  status = response.status;
+  return response;
+};
+try {
+  const { scene } = await createWorld(shiraz);
+  const car = scene.getObjectByName("Parked 206");
+  const model = car.getObjectByName("Shiraz206");
+  if (status !== (blocked ? 404 : 200) || !!model === blocked) throw Error("vehicle load");
+  const simple = scene.getObjectByName("Street hatchbacks");
+  if (simple.count !== (blocked ? 4 : 3)) throw Error("parked car count");
+  if (model) {
+    const materials = new Set();
+    model.traverse(node => { if (node.isMesh) materials.add(node.material.name); });
+    for (const name of ["Pearl","Smoke","Tail","Lens","Upholstery","Alloy"])
+      if (!materials.has(name)) throw Error("missing " + name);
+  }
+  const camera = new T.PerspectiveCamera(38, 1.45, .05, 420);
+  camera.layers.enable(DETAIL_LAYER);
+  const renderer = new T.WebGLRenderer({antialias:true});
+  renderer.setSize(870,600,false);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  for (const p of [[-3,1.65,-4.5],[3.4,1.45,4.1],[-4.85,1.15,0],[0,1.25,-4.9]]) {
+    camera.position.copy(car.localToWorld(new T.Vector3(...p)));
+    camera.lookAt(car.localToWorld(new T.Vector3(0,.72,0)));
+    renderer.render(scene,camera);
+    const tile = document.createElement("canvas");
+    tile.width = 870;
+    tile.height = 600;
+    tile.getContext("2d").drawImage(renderer.domElement,0,0);
+    document.body.append(tile);
+  }
+  if (renderer.getContext().getError()) throw Error("WebGL");
+  report.textContent = "PASS · " + (blocked ? "procedural fallback" : "Shiraz 206 · GLB 200");
+} catch (e) { report.textContent = "FAIL " + e.stack; }
+finally { window.fetch = request; }
+</script>

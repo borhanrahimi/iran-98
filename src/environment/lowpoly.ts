@@ -40,6 +40,17 @@ export class Facets {
     this.tri(root, tip, left, paint.clone().multiplyScalar(0.86), out);
   }
 
+  /** Rounder leaf with two shoulders, for crowns seen from a few steps away. */
+  broadLeaf(base: T.Vector3, along: T.Vector3, across: T.Vector3, out: T.Vector3, paint: T.Color) {
+    const p = (t: number, side: number) => base.clone().addScaledVector(along, t).addScaledVector(across, side)
+      .addScaledVector(out, across.length() * 0.35 * Math.abs(side)).toArray() as Point;
+    const root = p(0, 0), rib = p(0.55, 0), tip = p(1, 0);
+    for (const s of [1, -1]) {
+      const tone = s > 0 ? paint : paint.clone().multiplyScalar(0.86), low = p(0.3, s), high = p(0.68, s * 0.82);
+      this.tri(root, low, rib, tone, out).tri(low, high, rib, tone, out).tri(high, tip, rib, tone, out);
+    }
+  }
+
   build() {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
@@ -76,7 +87,7 @@ function direction(rnd: () => number) {
 }
 
 /** Crown of overlapping leafy lobes. The dark opaque hearts are separate: they cast the shadow, which is far cheaper than drawing every leaf twice. */
-function crown(lobes: Lobe[], density: number, size: number, palette: number[], seed: number) {
+function crown(lobes: Lobe[], density: number, size: number, palette: number[], seed: number, broad = false) {
   const rnd = random(seed), leaves = new Facets(), hearts: T.BufferGeometry[] = [];
   for (const [x, y, z, radius] of lobes) {
     const heart = new T.IcosahedronGeometry(radius * 0.84, 1).scale(1, 0.86, 1);
@@ -87,9 +98,10 @@ function crown(lobes: Lobe[], density: number, size: number, palette: number[], 
       const along = direction(rnd).addScaledVector(out, 0.55);
       along.y -= 0.35;
       along.normalize().multiplyScalar(length);
-      const across = new T.Vector3().crossVectors(along, out).normalize().multiplyScalar(length * 0.36);
+      const across = new T.Vector3().crossVectors(along, out).normalize().multiplyScalar(length * (broad ? 0.4 : 0.36));
       const paint = new T.Color(palette[Math.floor(rnd() * palette.length)]).multiplyScalar(0.82 + 0.26 * (out.y * 0.5 + 0.5) + rnd() * 0.12);
-      leaves.leaf(base, along, across, out, paint);
+      if (broad) leaves.broadLeaf(base, along, across, out, paint);
+      else leaves.leaf(base, along, across, out, paint);
     }
   }
   return { leaves: leaves.build(), hearts };
@@ -180,7 +192,7 @@ export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Mate
   }
   const heart = tint(faceted(new T.IcosahedronGeometry(0.22, 1).scale(1, 1.3, 1)), 0x2f5f1e);
   instances(parent, merge([leaves.build(), heart]), leafy, places, { cast: false, detail: true });
-  const pinks = [0xff6fa8, 0xff8dbb, 0xf4558f, 0xffa6c9];
+  const pinks = [0xff94b8, 0xffa8c6, 0xfa7ea8, 0xffbccf];
   for (const { x, y = 0, z, scale = 1 } of places) {
     const k = scale as number;
     for (let i = 0; i < 6; i++) {
@@ -206,17 +218,17 @@ export function plantBougainvillea(parent: T.Object3D, leafy: T.Material, petals
     flowers.push(at(head, out.x * 0.3, out.y * 0.26, out.z * 0.3));
   }
   instances(parent, leaves.build(), leafy, places.map(({ color: _, ...p }) => p), { cast: false, detail: true });
-  const pinks = [0xff4f9f, 0xf23d8c, 0xff74b4];
+  const pinks = [0xff84b6, 0xfb70a6, 0xff9cc4];
   instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 3)] })), { cast: false, detail: true });
 }
 
 /** Large framing tree whose limbs carry leaves over the pavement. Lobes are relative to its foot. */
 export function plantCanopy(parent: T.Object3D, leafy: T.Material, painted: T.Material, foot: Point, lobes: Lobe[]) {
   const wood = 0x6d3f26, fork: Point = [0.05, 2.35, -0.1];
-  const { leaves, hearts } = crown(lobes, 95, 0.36, fresh, 404);
+  const { leaves, hearts } = crown(lobes, 210, 0.25, fresh, 404, true);
   const place = [{ x: foot[0], y: foot[1], z: foot[2] }];
   instances(parent, merge([
-    ...hearts, limb([0, 0, 0], fork, 0.27, 0.2, wood, 8),
+    ...hearts, limb([0, 0, 0], fork, 0.21, 0.16, wood, 8),
     ...lobes.map(([x, y, z, r]) => limb(fork, [x * 0.92, y - r * 0.2, z * 0.92], 0.13, 0.04, wood)),
   ]), painted, place);
   // One tree near the spawn point can afford true leaf shadows on the paving

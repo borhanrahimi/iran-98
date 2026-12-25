@@ -5,7 +5,7 @@ import { BEHIND, type Clock } from "./kit";
 export const SUN = new T.Vector3(-0.54, 0.68, 1.08).normalize();
 
 export const HAZE = new T.Color(0xcfe4f7);
-const zenith = new T.Color(0x2f7de0), middle = new T.Color(0x79b6f7);
+const zenith = new T.Color(0x4a93ec), middle = new T.Color(0x86bdf8);
 
 /** Gradient dome with drifting high cloud, plus a matching low-resolution environment map. */
 export function buildSky(scene: T.Scene, clock: Clock) {

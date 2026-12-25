@@ -4,7 +4,7 @@ import { at, merge, surface, tint } from "./kit";
 import { faceted, limb } from "./lowpoly";
 
 /** Standing visitors near the gate. They are scenery: no movement and no dialogue. */
-export function placeVisitors(parent: T.Object3D, painted: T.Material) {
+export function placeVisitors(parent: T.Object3D, painted: T.Material, womanAt: [x: number, z: number], manAt: [x: number, z: number]) {
   // Characters are Groups, so they stay under a plain Object3D
   const root = new T.Object3D();
   parent.add(root);
@@ -17,7 +17,7 @@ export function placeVisitors(parent: T.Object3D, painted: T.Material) {
   // A woman in a long dark manteau and headscarf, with a tan shoulder bag
   const cloth = 0x23252e;
   const woman = createCharacter({ shirt: cloth, trousers: 0x1c1d24, shoes: 0x141418, hair: cloth, longSleeves: true });
-  woman.body.position.set(1.75, 0, 1.9);
+  woman.body.position.set(womanAt[0], 0, womanAt[1]);
   woman.body.rotation.y = Math.PI - 0.25;
   woman.body.scale.setScalar(0.93);
   const ring = (rows: [y: number, rx: number, rz: number, cz: number][], paint: number) => tint(faceted(surface(12, rows.length - 1, (u, v, out) => {
@@ -34,7 +34,7 @@ export function placeVisitors(parent: T.Object3D, painted: T.Material) {
 
   // An older man looking at the pavilion, hands clasped behind his back
   const man = createCharacter({ shirt: 0xeadfc6, trousers: 0x5c4330, shoes: 0x2b1d16, hair: 0x9a9a98 });
-  man.body.position.set(4.05, 0, 1.7);
+  man.body.position.set(manAt[0], 0, manAt[1]);
   man.body.rotation.y = Math.PI - 0.18;
   man.arms.forEach((arm, i) => {
     const s = i ? 1 : -1;

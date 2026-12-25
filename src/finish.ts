@@ -60,7 +60,7 @@ export function createFinish(renderer: T.WebGLRenderer, camera: T.PerspectiveCam
         rgb *= exp(-.105 * shade);
         float light = dot(rgb, vec3(.2126, .7152, .0722));
         rgb = mix(vec3(light), rgb, 1.06);
-        rgb = max(rgb, vec3(0.)) * vec3(1.04, 1., .97) + vec3(.009, .007, .012);
+        rgb = max(rgb, vec3(0.)) * vec3(1.01, 1., .985) + vec3(.006);
         gl_FragColor = vec4(rgb, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

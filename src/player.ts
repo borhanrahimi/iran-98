@@ -17,14 +17,17 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     position.set(spawn[0], 0, spawn[1]);
     velocity.set(0, 0, 0);
     body.rotation.y = Math.PI;
+    animate(0, 0, true);
   }
 
   function update(dt: number, { dx, dz, running }: Movement, yaw: number) {
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     desired.set(dx * cos + dz * sin, 0, dz * cos - dx * sin).setLength(running ? 6.3 : 3.5);
+    const previousYaw = body.rotation.y;
     if (dx || dz) {
       const angle = Math.atan2(desired.x, desired.z) - body.rotation.y;
-      body.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-15 * dt));
+      const turn = Math.atan2(Math.sin(angle), Math.cos(angle)) * (1 - Math.exp(-13 * dt));
+      body.rotation.y += MathUtils.clamp(turn, -10 * dt, 10 * dt);
     }
 
     // Integrate exponential velocity smoothing exactly over this frame.
@@ -40,7 +43,7 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     if (z !== position.z) velocity.z = 0;
     position.set(x, 0, z);
     collide(previous, position, velocity);
-    animate(position.distanceTo(previous), dt);
+    animate(position.distanceTo(previous), dt, false, dt ? (body.rotation.y - previousYaw) / dt : 0);
   }
 
   reset();

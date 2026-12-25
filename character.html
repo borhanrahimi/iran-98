@@ -1,0 +1,96 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Shiraz player verification</title>
+<style>
+  body { margin: 0; background: #20232a; color: white; font: 16px system-ui }
+  body > :not(main) { display: none }
+  main { display: flex; flex-wrap: wrap }
+  figure { margin: 0; width: 25%; text-align: center }
+  figure canvas { width: 100% }
+  pre { margin: 8px }
+</style>
+<main><pre>Loading player…</pre></main>
+<script type="module">
+import { WebGLRenderer } from "three";
+import { startGame } from "./src/game";
+import { shiraz } from "./src/shiraz";
+
+const main = document.querySelector("main"), report = main.querySelector("pre");
+const blocked = new URLSearchParams(location.search).has("blocked");
+const front = new URLSearchParams(location.search).has("front");
+const check = (ok, message) => { if (!ok) throw Error(message); };
+try {
+  const page = new DOMParser().parseFromString(await (await fetch("/")).text(), "text/html");
+  document.body.append(...page.querySelectorAll("header, aside, footer"));
+  const request = window.fetch.bind(window);
+  let status, frame, world, draw = false;
+  window.fetch = async (input, options) => {
+    if (!String(input.url ?? input).endsWith("shiraz-streetwear.glb")) return request(input, options);
+    const response = blocked ? new Response(null, {status: 404}) : await request(input, options);
+    status = response.status;
+    return response;
+  };
+  const renderer = new WebGLRenderer({antialias: true});
+  renderer.setAnimationLoop = callback => frame = callback;
+  const render = renderer.render.bind(renderer);
+  renderer.render = (scene, camera) => {
+    if (!world && scene.isScene) {
+      world = scene;
+      mainCamera = camera;
+    }
+    if (!draw) return;
+    if (front && camera === mainCamera) {
+      player.rotation.y += Math.PI;
+      render(scene, camera);
+      player.rotation.y -= Math.PI;
+    } else render(scene, camera);
+  };
+  let mainCamera;
+  await startGame(shiraz, renderer);
+  let now = performance.now();
+  const tick = () => frame(now += 1000 / 60);
+  tick();
+  const player = world.children.find(node => node.isGroup);
+  const fallback = player.children.filter(node => !node.isMesh);
+  for (let i = 0; i < 250 && !(blocked ? status : player.getObjectByName("Shiraz_player")); i++)
+    await new Promise(resolve => setTimeout(resolve, 20));
+  window.fetch = request;
+  const skin = player.getObjectByName("Shiraz_player");
+  check(status === (blocked ? 404 : 200), "GLB response");
+  check(fallback.length === 3 && fallback.every(part => part.visible === blocked), "fallback visibility");
+  if (blocked) check(!skin, "unexpected model");
+  else {
+    let visible = false;
+    player.traverseVisible(node => { if (node === skin && node.isSkinnedMesh) visible = true; });
+    check(visible && skin.skeleton.bones.length === 12, "visible skinned player");
+  }
+  const leg = blocked ? fallback[1] : player.getObjectByName("ThighR");
+  const ankle = player.getObjectByName("FootR");
+  const key = (code, down = true) => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {code}));
+  const capture = (label, frames) => {
+    const previous = leg.quaternion.clone(), foot = ankle?.quaternion.clone();
+    for (let i = 1; i < frames; i++) tick();
+    draw = true;
+    tick();
+    draw = false;
+    if (label !== "Idle") {
+      check(previous.angleTo(leg.quaternion) > .01, "leg motion " + label);
+      if (ankle) check(foot.angleTo(ankle.quaternion) > .01, "ankle motion " + label);
+    }
+    const figure = document.createElement("figure"), canvas = document.createElement("canvas");
+    const source = renderer.domElement;
+    canvas.width = Math.round(source.height * .45);
+    canvas.height = Math.round(source.height * .67);
+    canvas.getContext("2d").drawImage(source, (canvas.width - source.width) / 2, canvas.height - source.height);
+    figure.append(canvas, label);
+    main.insertBefore(figure, report);
+  };
+  capture("Idle", 1);
+  key("KeyW"); capture("Walk", 32);
+  key("ShiftLeft"); capture("Sprint", 19);
+  key("KeyW", false); key("KeyD"); capture("Turn", 8);
+  key("KeyD", false); key("ShiftLeft", false); key("KeyR"); tick();
+  check(world.children.includes(player) && player.position.z === shiraz.spawn[1], "stable reset");
+  report.textContent = "PASS · GLB " + status + (blocked ? " · fallback" : " · 12 bones");
+} catch (error) { report.textContent = "FAIL " + error.stack; }
+</script>
