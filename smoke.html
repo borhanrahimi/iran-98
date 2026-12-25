@@ -1,0 +1,70 @@
+﻿<!doctype html><body><pre>Running</pre><script type="module">
+import { WebGLRenderer } from "three";
+const result = document.querySelector("pre");
+try {
+  const html = await (await fetch("/")).text();
+  const page = new DOMParser().parseFromString(html, "text/html");
+  document.body.append(...page.querySelectorAll("header, aside, footer"));
+  const renderer = new WebGLRenderer();
+  let frame, scene, camera;
+  renderer.setAnimationLoop = callback => frame = callback;
+  const render = renderer.render;
+  renderer.render = function (world, view) {
+    if (!scene) render.call(this, world, view);
+    scene = world;
+    camera = view;
+  };
+  const { startGame } = await import("./src/game");
+  const { shiraz } = await import("./src/shiraz");
+  await startGame(shiraz, renderer);
+  let now = performance.now() + 100;
+  function tick(count = 1) {
+    for (let i = 0; i < count; i++) frame(now += 50);
+  }
+  function key(code, down = true, repeat = false) {
+    window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", {code, repeat}));
+  }
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+  }
+  tick();
+  const player = scene.children.find(child => child.isGroup);
+  const marker = scene.children.find(child => child.geometry?.type === "OctahedronGeometry");
+  const panel = document.querySelector("aside");
+  const task = document.querySelector("#task");
+  const pos = player.position;
+  key("KeyE"); tick();
+  check(panel.hidden && marker.visible, "out of range");
+  key("KeyW"); tick(20);
+  check(Math.abs(pos.z - 6.5) < 0.001, "walk");
+  key("ShiftRight"); tick(10);
+  check(Math.abs(pos.z - 3.35) < 0.001, "run");
+  tick(40);
+  window.dispatchEvent(new Event("blur"));
+  tick();
+  check(pos.z === -5 && Math.abs(camera.position.z - 0.1) < 0.001, "path and camera");
+  key("KeyE"); tick();
+  check(!panel.hidden && !marker.visible && task.textContent === shiraz.mission.completed, "talk");
+  check(panel.querySelector("#fa").textContent === shiraz.guide.greeting &&
+    panel.querySelector("#en").textContent === shiraz.guide.translation, "translations");
+  key("KeyE", true, true); tick();
+  check(!panel.hidden, "repeat");
+  key("KeyE"); tick();
+  check(panel.hidden, "close");
+  key("KeyE"); tick();
+  key("KeyS"); tick(20);
+  check(panel.hidden && !marker.visible, "leave");
+  key("KeyS", false); key("KeyW"); tick(20); key("KeyW", false);
+  key("KeyE"); tick();
+  check(!panel.hidden, "return");
+  key("KeyR"); tick();
+  check(panel.hidden && marker.visible && pos.z === 10 && task.textContent === shiraz.mission.objective, "reset");
+  key("KeyD"); tick(20); key("KeyD", false);
+  check(pos.x === 2, "right bound");
+  key("KeyA"); tick(40);
+  check(pos.x === -2, "left bound");
+  result.textContent = "PASS";
+} catch (error) {
+  result.textContent = "FAIL " + error.stack;
+}
+</script>
