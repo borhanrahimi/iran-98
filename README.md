@@ -1,26 +1,46 @@
-# Shiraz 071
+﻿# IRAN 98 | Shiraz 071
 
-A small original Three.js walking demo inspired by Hafezieh. The layout is fictional. All shapes are generated in src/main.ts. No external art or API keys are needed.
+An original Three.js walking prototype set in a fictional garden inspired by Hafezieh. All geometry and textures are original and generated at startup, so there are no image or model files.
 
-## Run locally
+## Run
 
-Install Node.js 24 LTS with npm. Open the folder containing package.json in VS Code. Select Terminal > New Terminal and run these commands in order.
+Use Node.js 24 LTS and a WebGL 2 browser.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the Local URL in the terminal on a computer with WebGL 2 enabled. Keep the terminal running. Press Ctrl+C to stop it. For later sessions just run npm run dev.
+Open the local URL printed by Vite. Run `npm run build` to type-check in strict mode and produce `dist/`.
 
-## Play
+## Play and verify
 
-Hold W to approach the yellow marker. A and D move sideways and S steps back. Hold Shift to run. Press E near the guide to toggle Persian and English text. R resets the scene. The camera follows from a fixed angle and movement is limited to the central path.
+Walk with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The marker disappears and the objective changes. Press E again to close, or walk away. Return to reopen the conversation. R restores the spawn, marker and objective.
 
-## Your first change
+For a repeatable smoke test open `/smoke.html` on the development server. The page renders the first frame in WebGL, then advances the actual game loop in 50 ms steps with synthetic keyboard events. It reports PASS or the failing assertion. This checks game state and DOM behavior. Inspect visual smoothness separately on the main page.
 
-Open src/main.ts and edit greeting and translation near the top. Save and return to the browser to test. Run npm run build to type-check and produce dist/.
+## Architecture
 
-## Suggested next milestone
+All modules below live in `src/`. One game instance owns the page for its lifetime.
 
-Give the guide two selectable replies with distinct follow-up text. Keep voice playback and driving for later. Test leaving, returning and resetting during a conversation.
+- `main.ts` selects the city. `game.ts` initializes the renderer, handles resizing, and connects controls to gameplay and UI.
+- `world.ts` creates the scene, installs `lighting.ts`, and awaits the city's scenery builder. `assets.ts` supplies basic meshes, characters and the shared animation clock. Its optional `loadGLB(url)` imports the Three.js loader on demand and returns the parsed model and clips. A builder can add the returned model's scene to the world.
+- `loop.ts` caps elapsed time at 50 ms. `input.ts` tracks held keys, filters repeated actions and clears movement on blur.
+- `player.ts` normalizes movement in the XZ plane, clamps it to city bounds and drives `animation.ts`. Units are meters and seconds. `camera.ts` follows the updated position at a fixed angle.
+- `npc.ts` owns the guide, interaction radius and marker. `dialogue.ts` controls conversation visibility independently of completion in `mission.ts`. Leaving range closes the panel while completion persists until reset. `ui.ts` updates the DOM when displayed values change.
+
+## Environment art
+
+`shiraz.ts` calls `environment/hafezieh.ts`, which lays out the garden from reusable parts in `src/environment/`:
+
+- `kit.ts` has the shared tools: seeded random, noise, geometry merging, arches, turned profiles and `instances()`, which draws any number of copies in one call.
+- `textures.ts` paints stone, brick, tilework and foliage onto canvases. `materials.ts` turns them into one shared material set and adds wind to foliage.
+- `architecture.ts` builds the pavilion, arcade bays, columned hall and pots. `plants.ts` builds cypresses, orange trees, flowers, hedges and grass. Both take lists of placements.
+- `water.ts` draws every pool with one reflection pass. All pools must share one level.
+- `sky.ts` owns the sun direction, haze, clouds and environment light. `lighting.ts` adds the matching sun and shadows. `mountains.ts` builds the skyline.
+
+`character.ts` builds the jointed figures and `animation.ts` moves them. Keep two rules when adding scenery: parent it to a plain `Object3D`, because the smoke test finds the player as the first `Group` in the scene, and pass `detail: true` for small ground cover so reflections skip it.
+
+## Adding cities
+
+Implement the `City` interface in `city.ts` using `shiraz.ts` as an example. Supply the label, spawn, walkable bounds, guide, bilingual text, objective and scene builder. Keep the guide within interaction distance of the walkable area. Select the new configuration in `main.ts` before startup. Tehran, Isfahan, Rasht and Kish can each provide their own module. The current contract covers one guide and one objective per city. Runtime travel is outside this phase.
