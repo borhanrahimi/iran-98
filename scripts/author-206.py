@@ -31,10 +31,18 @@ lens = finish("Lens", "ecf5ff", .18, .22)
 glass = finish("Smoke", "28415f", .14, .32, .67)
 cloth = finish("Upholstery", "414755", .93)
 parts = []
+group = "Shiraz206"
+# Shorten the cabin between the wheel openings. Both ends keep their shape and move inwards.
+CUT = .11
+
+
+def along(z):
+    return z*(1-CUT/.84) if abs(z) < .84 else z-(CUT if z > 0 else -CUT)
 
 
 def xyz(p):
     x,y,z = p
+    z = along(z)
     return Vector((x,-z,y))
 
 
@@ -45,6 +53,7 @@ def part(obj, mat, bevel=0):
         mod.width = bevel
         mod.segments = 2 if bevel >= .02 else 1
         mod.harden_normals = True
+    obj["group"] = group
     parts.append(obj)
 
 
@@ -92,7 +101,7 @@ def line(points, r, mat):
 # Fender stations follow the wheel openings. The sill returns underneath the body.
 axles = (-1.24,1.2)
 def width(z):
-    return .829-.13*max(0,(abs(z)-1.37)/.5)**2
+    return .829-.17*max(0,(abs(z)-1.3)/.56)**2
 
 
 def shoulder(z):
@@ -104,11 +113,21 @@ for axle in axles:
     stations += [axle+.344*cos(i*pi/14) for i in range(15)]
     stations += [axle-.35,axle+.35]
 stations.sort()
+
+
+def skin(z,y):
+    """Half width of the painted side at a height, matching the panel rows below."""
+    h,w = shoulder(z),width(z)
+    if y > h-.048:
+        return w-.019-.039*min(1,(y-h+.048)/.048)
+    return w-.019*max(0,(y-.55)/(h-.048-.55)) if y > .55 else w
+
+
 for s in (-1,1):
     side = []
     for z in stations:
         d = min(abs(z-a) for a in axles)
-        y = .3+sqrt(max(0,.344**2-d*d)) if d < .345 else .188
+        y = .3+sqrt(max(0,.344**2-d*d)) if d < .345 else .188 if abs(z) < 1.6 else .27
         h,w = shoulder(z),width(z)
         side.append([(s*(w-.16),y,z),(s*(w-.025),y,z),(s*w,y+.024,z),
                      (s*(w+.002),y+(h-y)*.54,z),(s*(w-.019),h-.048,z),(s*(w-.058),h,z)])
@@ -118,6 +137,7 @@ for s in (-1,1):
         def disc(inner,outer,r,m,b=0):
             rod((s*inner,.302,axle),(s*outer,.302,axle),r,m,24 if r>.1 else 12,b)
         disc(.47,.64,.34,black)
+        group = "Wheel"+("F" if axle > 0 else "R")+("L" if s > 0 else "R")
         disc(.634,.816,.302,black,.032)
         disc(.802,.823,.203,silver,.009)
         disc(.819,.826,.172,trim)
@@ -126,7 +146,8 @@ for s in (-1,1):
         for k in range(8):
             a = k*pi/4
             box((s*.83,.302+.12*cos(a),axle+.12*sin(a)),(.018,.123,.036),silver,.007,a)
-    box((s*.83,.51,-.02),(.023,.069,1.69),trim,.011)
+        group = "Shiraz206"
+    box((s*.83,.51,-.02),(.023,.069,1.46),trim,.011)
     for z in (-.82,-.13,.78):
         line([(s*.812,.21,z),(s*.833,.53,z),(s*.811,shoulder(z)-.05,z),(s*.772,shoulder(z),z)],.004,trim)
     for z in (-.71,.01):
@@ -135,38 +156,44 @@ for s in (-1,1):
     box((s*.896,1.045,.617),(.181,.117,.122),trim,.048)
     box((s*.896,1.045,.555),(.144,.083,.012),silver,.005)
 
-box((0,.355,0),(1.31,.32,3.54),black,.08)
+box((0,.355,0),(1.31,.32,3.3),black,.08)
 # Curved hood and rounded front fascia
-strip([[(u*(width(z)-.058),shoulder(z)+.054*(1-u*u),z) for u in [k/6 for k in range(-6,7)]]
+strip([[(u*(width(z)-.058),shoulder(z)+.07*(1-u*u),z) for u in [k/6 for k in range(-6,7)]]
        for z in stations if z >= .74],paint,True)
 strip([[(u*w,y+h*(1-u*u),z) for u in [k/6 for k in range(-6,7)]]
-       for w,y,h,z in [(.67,.49,0,1.875),(.67,.62,.032,1.875),
-                       (width(1.85)-.058,shoulder(1.85),.054,1.85)]],paint)
-box((0,.428,1.75),(1.425,.424,.262),paint,.075)
-box((0,.466,1.862),(1.407,.106,.114),trim,.048)
+       for w,y,h,z in [(.62,.49,0,1.875),(.62,.62,.032,1.875),
+                       (width(1.85)-.058,shoulder(1.85),.07,1.85)]],paint)
+box((0,.428,1.75),(1.37,.424,.262),paint,.1)
+box((0,.466,1.862),(1.36,.106,.114),trim,.048)
 box((0,.332,1.88),(.93,.152,.052),black,.025)
 for y in (.29,.326,.362):
     box((0,y,1.909),(.88,.01,.009),trim,.004)
-box((0,.625,1.862),(.68,.072,.061),black,.027)
+box((0,.625,1.862),(.5,.066,.061),black,.027)
 for s in (-1,1):
-    # Tapered wraparound headlight housing
-    lower = [(.31,.591,1.903),(.43,.566,1.908),(.639,.586,1.904),(.755,.63,1.825),(.803,.72,1.627)]
-    upper = [(.327,.634,1.902),(.45,.678,1.903),(.629,.707,1.862),(.736,.738,1.762),(.803,.735,1.627)]
-    for band in [lower,upper]:
-        line([(s*x,y,z) for x,y,z in band],.006,trim)
-        strip([[(s*x,y,z) for x,y,z in band],
-               [(s*(x-.063),y-.042,z-.09) for x,y,z in band]],paint,(s<0) != (band is lower))
-    strip([[(s*x,y,z) for x,y,z in row] for row in [lower,upper]],lens,s<0)
-    rod((s*.536,.638,1.895),(s*.536,.638,1.91),.059,silver,16)
-    rod((s*.536,.638,1.91),(s*.536,.638,1.915),.043,lens,16)
+    # Wraparound headlight laid on the panels: front corner first, then back along the wing
+    def lamp(grow,lift):
+        front = [(.3,.592,.622),(.42,.572,.648),(.54,.568,.656)]
+        wing = [(1.85,.572),(1.79,.592),(1.71,.622),(1.6,.68)]
+        rows = []
+        for x,low,high in front:
+            rows.append([(x,low-grow,1.881+lift),((x,(low+high)/2,1.881+lift)),(x,high+grow,1.877+lift)])
+        for z,low in wing:
+            ys = [low-grow,(low+shoulder(z)-.02)/2,shoulder(z)-.02+grow]
+            rows.append([(skin(z,y)+lift,y,z) for y in ys])
+        rows[0] = [(x-grow,y,z) for x,y,z in rows[0]]
+        rows[-1] = [(x,y,z-grow) for x,y,z in rows[-1]]
+        return [[(s*x,y,z) for x,y,z in row] for row in rows]
+    strip(lamp(.007,.004),trim,s>0)
+    strip(lamp(0,.008),lens,s>0)
+    rod((s*.47,.612,1.88),(s*.47,.612,1.893),.036,silver,16)
+    rod((s*.47,.612,1.893),(s*.47,.612,1.896),.027,lens,16)
     rod((s*.57,.329,1.86),(s*.57,.329,1.9),.05,trim,16)
     rod((s*.57,.329,1.9),(s*.57,.329,1.907),.039,lens,16)
-    line([(s*.29,.665,1.878),(s*.47,.716,1.791),(s*.627,.875,1.08)],.006,silver)
 
 # Hatch, bumper and tail lamps
-box((0,.598,-1.748),(1.443,.79,.261),paint,.098)
-box((0,.345,-1.769),(1.514,.304,.277),paint,.082)
-box((0,.511,-1.846),(1.512,.103,.151),trim,.047)
+box((0,.598,-1.748),(1.41,.79,.261),paint,.12)
+box((0,.345,-1.769),(1.49,.304,.277),paint,.11)
+box((0,.511,-1.846),(1.49,.103,.151),trim,.047)
 box((0,.348,-1.908),(.565,.147,.025),trim,.012)
 for s in (-1,1):
     line([(s*.426,.566,-1.882),(s*.445,.674,-1.882),(s*.537,.833,-1.882),
@@ -175,8 +202,8 @@ for s in (-1,1):
     strip([[(s*x,y,z) for x,y,z in row] for row in [
         [(.452,.652,-1.893),(.48,.73,-1.9),(.522,.799,-1.892),(.573,.838,-1.875)],
         [(.562,.645,-1.903),(.586,.71,-1.913),(.621,.81,-1.9),(.668,.842,-1.871)],
-        [(.689,.658,-1.881),(.708,.729,-1.9),(.718,.794,-1.879),(.72,.831,-1.823)],
-        [(.753,.682,-1.769),(.772,.727,-1.763),(.776,.781,-1.754),(.754,.811,-1.725)],
+        [(.675,.658,-1.881),(.692,.729,-1.896),(.702,.794,-1.875),(.704,.831,-1.823)],
+        [(.733,.682,-1.769),(.75,.727,-1.763),(.752,.781,-1.754),(.735,.811,-1.725)],
         [(.799,.735,-1.63),(.801,.748,-1.625),(.797,.768,-1.621),(.785,.781,-1.615)]
     ]],red,s<0)
     line([(s*.474,.688,-1.906),(s*.581,.687,-1.915),(s*.687,.692,-1.9)],.004,red)
@@ -186,13 +213,13 @@ rod((.455,.191,-1.815),(.455,.191,-1.927),.038,trim,16)
 
 # Framed glazing with a convex screen and a rising belt line
 def cabin(s,u,t):
-    z = -1.815 + 2.696*u + t*(.368-.992*u)
-    y = .997-.107*u + t*(.384+.065*u+.052*sin(u*pi))
-    return (s*(.75-.157*t+.019*sin(pi*t)),y,z)
+    z = -1.815 + 2.696*u + t*(.45-1.05*u)
+    y = .997-.107*u + t*(.385+.05*u+.085*sin(u*pi))
+    return (s*(.75-.17*t+.03*sin(pi*t)),y,z)
 
 
 for s in (-1,1):
-    for a,b,m in [(0,.091,paint),(.091,.246,glass),(.246,.269,trim),(.269,.57,glass),
+    for a,b,m in [(0,.15,paint),(.15,.275,glass),(.275,.3,trim),(.3,.57,glass),
                   (.57,.607,trim),(.607,.954,glass),(.954,1,paint)]:
         us = [a,(a+b)*.5,b]
         for lo,hi,material in [(0,.07,paint),(.07,.099,trim),(.099,.924,m),(.924,.96,trim),(.96,1,paint)]:
@@ -219,9 +246,9 @@ strip([[(v*.598,y+.029*(1-v*v),z+.062*(1-v*v)*(2*u-1))
        for u in [i/12 for i in range(13)] for _,y,z in [cabin(1,u,1)]],paint,True)
 rod((0,1.433,-1.28),(0,1.674,-1.442),.006,black)
 # Cabin furniture
-box((0,.61,0),(1.49,.31,2.98),trim,.09)
+box((0,.61,0),(1.44,.31,2.6),trim,.09)
 box((0,.815,.65),(1.491,.16,.585),trim,.055)
-box((0,.93,-1.468),(1.37,.076,.735),trim,.033)
+box((0,.93,-1.42),(1.22,.076,.6),trim,.033)
 box((0,.865,-1.014),(1.29,.416,.19),cloth,.08,-.16)
 for s in (-1,1):
     box((s*.372,.828,-.137),(.514,.513,.157),cloth,.068,-.16)
@@ -239,11 +266,25 @@ box((0,1.285,.271),(.236,.077,.045),trim,.019)
 bpy.ops.object.select_all(action='SELECT')
 bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.object.convert(target='MESH')
-bpy.ops.object.join()
-car = bpy.context.object
 bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-car.name = "Shiraz206"
+nodes = {}
+for name in ["Shiraz206","WheelFL","WheelFR","WheelRL","WheelRR"]:
+    members = [o for o in bpy.context.scene.objects if o.get("group") == name]
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in members:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = members[0]
+    bpy.ops.object.join()
+    nodes[name] = bpy.context.object
+    nodes[name].name = nodes[name].data.name = name
+car = nodes.pop("Shiraz206")
 car.data.name = "Five door hatchback"
+# Each wheel turns about its own hub: X spins it, Y steers it.
+for name,wheel in nodes.items():
+    hub = xyz(((1 if name[-1] == "L" else -1)*.725,.302,axles[1] if name[-2] == "F" else axles[0]))
+    wheel.data.transform(Matrix.Translation(-hub))
+    wheel.location = hub
+    wheel.parent = car
 bpy.ops.wm.save_as_mainfile(filepath=str(root / "art/vehicles/shiraz-206.blend"),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(root / "public/models/vehicles/shiraz-206.glb"),
                           export_format="GLB",export_animations=False)

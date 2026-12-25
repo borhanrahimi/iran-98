@@ -179,6 +179,23 @@ function bloom(radius: number, rings = [[0.42, 0.98, 4], [0.76, 0.8, 5], [1.05, 
   return petals.build();
 }
 
+/** Cupped rose: overlapping upright petals around a tight heart, on a short stem. */
+function rose(radius: number) {
+  const petals = new Facets();
+  [[0.3, 0.95, 3], [0.62, 0.86, 5], [0.98, 0.6, 5]].forEach(([reach, lift, count], layer) => {
+    for (let i = 0; i < count; i++) {
+      const a = ((i + layer * 0.5) / count) * Math.PI * 2, wide = (Math.PI / count) * 1.25;
+      const p = (turn: number, r: number, y: number): Point => [Math.cos(a + turn) * r * radius, y * radius, Math.sin(a + turn) * r * radius];
+      const out = new T.Vector3(Math.cos(a) * 0.8, 0.6, Math.sin(a) * 0.8), tone = new T.Color().setScalar([0.7, 0.88, 1.05][layer] + (i % 2) * 0.08);
+      const foot: Point = [0, -0.35 * radius, 0], [l, r] = [p(-wide, reach * 0.95, lift * 0.35), p(wide, reach * 0.95, lift * 0.35)];
+      const [tl, tr, tip] = [p(-wide * 0.6, reach * 0.88, lift * 0.92), p(wide * 0.6, reach * 0.88, lift * 0.92), p(0, reach * 1.04, lift)];
+      petals.tri(foot, r, l, tone.clone().multiplyScalar(0.8), out).tri(l, r, tr, tone, out).tri(l, tr, tl, tone, out);
+      petals.tri(tl, tr, tip, tone.clone().multiplyScalar(1.1), out);
+    }
+  });
+  return petals.build();
+}
+
 /** Rose bushes: one call for leaves, one for blooms. Kept on the detail layer. */
 export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Material, places: Place[]) {
   const rnd = random(15), leaves = new Facets(), blooms: Place[] = [];
@@ -195,13 +212,15 @@ export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Mate
   const pinks = [0xff94b8, 0xffa8c6, 0xfa7ea8, 0xffbccf];
   for (const { x, y = 0, z, scale = 1 } of places) {
     const k = scale as number;
-    for (let i = 0; i < 6; i++) {
-      const a = i * 2.4 + rnd(), r = (i ? 0.15 + rnd() * 0.17 : 0.03) * k;
-      blooms.push({ x: x + Math.cos(a) * r, y: y + (0.44 - (r / k) * 0.42 + rnd() * 0.08) * k, z: z + Math.sin(a) * r,
+    for (let i = 0; i < 4; i++) {
+      const a = i * 2.1 + rnd(), r = (i ? 0.17 + rnd() * 0.14 : 0.04) * k;
+      blooms.push({ x: x + Math.cos(a) * r, y: y + (0.62 - (r / k) * 0.75 + rnd() * 0.12) * k, z: z + Math.sin(a) * r,
         turn: rnd() * 6, scale: (0.8 + rnd() * 0.45) * k, color: pinks[Math.floor(rnd() * 4)] });
     }
   }
-  instances(parent, bloom(0.13).rotateX(0.78), petals, blooms, { cast: false, detail: true });
+  const stem = blooms.map(({ color: _, ...p }) => p);
+  instances(parent, limb([0, -0.3, -0.03], [0, -0.02, 0], 0.011, 0.008, 0x4c7a2a, 4), leafy, stem, { cast: false, detail: true });
+  instances(parent, rose(0.105).rotateX(0.35), petals, blooms, { cast: false, detail: true });
 }
 
 /** Trailing bougainvillea: each place is a cluster about 60 cm across. */
@@ -211,10 +230,10 @@ export function plantBougainvillea(parent: T.Object3D, leafy: T.Material, petals
     const out = direction(rnd), along = direction(rnd).addScaledVector(out, 0.6).normalize().multiplyScalar(0.17 + rnd() * 0.08);
     leaves.leaf(out.clone().multiplyScalar(0.24), along, new T.Vector3().crossVectors(along, out).normalize().multiplyScalar(0.06), out, new T.Color(fresh[i % 5]));
   }
-  for (let i = 0; i < 11; i++) {
+  for (let i = 0; i < 17; i++) {
     const out = direction(rnd);
     if (out.y < -0.5) out.y *= -1;
-    const head = bloom(0.095 + rnd() * 0.035, [[0.55, 0.9, 3], [1.05, 0.5, 5]]).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), out));
+    const head = bloom(0.075 + rnd() * 0.03, [[0.55, 0.9, 3], [1.05, 0.5, 5]]).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), out));
     flowers.push(at(head, out.x * 0.3, out.y * 0.26, out.z * 0.3));
   }
   instances(parent, leaves.build(), leafy, places.map(({ color: _, ...p }) => p), { cast: false, detail: true });

@@ -136,6 +136,25 @@ try {
   check(pos.z === shiraz.bounds.maxZ, "south bound");
   key("ShiftLeft", false);
 
+  // Walk up to the parked car, drive off, stop, get out and reset
+  const car = scene.getObjectByName(shiraz.car), help = document.querySelector("footer"), home = car.position.clone();
+  key("KeyR"); key("KeyW"); tick(6); key("KeyW", false); key("KeyA"); tick(20); key("KeyA", false); tick(10);
+  check(help.textContent === "E · Drive" && pos.distanceTo(car.position) > 1.1, "car blocks the walker and offers a drive");
+  key("KeyE"); tick();
+  check(!player.visible && help.textContent.includes("km/h"), "get in");
+  key("KeyW"); tick(30);
+  check(car.position.distanceTo(home) > 3 && pos.distanceTo(car.position) < 0.1, "drive");
+  key("KeyE"); tick();
+  check(!player.visible, "no exit at speed");
+  key("KeyW", false); key("Space"); tick(40); key("Space", false);
+  const rest = car.position.clone();
+  tick(10);
+  check(rest.distanceTo(car.position) < 0.001, "handbrake");
+  key("KeyE"); tick();
+  check(player.visible && pos.distanceTo(car.position) > 1.1 && pos.distanceTo(car.position) < 3, "get out");
+  key("KeyR"); tick();
+  check(car.position.distanceTo(home) < 0.001 && pos.z === 10 && player.visible, "car reset");
+
   const { createCollider } = await import("./src/collision");
   const collide = createCollider([{x: 0, z: 0, width: 10, depth: 0.4}, {x: 20, z: 0, radius: 1}, {x: 40, z: 0, width: 4, depth: 0.4, turn: Math.PI / 2}]);
   function move(x0, z0, x1, z1) {

@@ -2,14 +2,15 @@ import * as T from "three";
 import type { Block, City } from "../city";
 import type { Assets } from "../assets";
 import { block, buildPavilion } from "./architecture";
-import { parkCars } from "./car";
+import { parkCars, parkSimpleCars } from "./car";
 import { contactMaterial, contactPlane } from "./contact";
 import { at, instances, merge, random, solid, tint, worldUV, type Clock, type Place } from "./kit";
 import { plantBougainvillea, plantCanopy, plantFruitTrees, plantRoses, plantSpires } from "./lowpoly";
 import { foliage } from "./materials";
 import { buildHills } from "./mountains";
 import { buildSky } from "./sky";
-import { bend, buildStreet, followBend, groundShape, pier, starScreen, STREET } from "./street";
+import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction } from "./district";
+import { bend, buildStreet, followBend, groundShape, ORIGIN, pier, starScreen, STREET, streetTrees, strip, TURN, world, type XZ } from "./street";
 import * as tex from "./textures";
 import { placeVisitors } from "./visitors";
 import { buildWater } from "./water";
@@ -44,16 +45,6 @@ function createMaterials(clock: Clock) {
 }
 export type StreetMaterials = ReturnType<typeof createMaterials>;
 
-type XZ = [x: number, z: number];
-
-// The street passes the spawn point and bears left, so the garden wall stays in view beside it
-const TURN = 0.28, ORIGIN: XZ = [0, 10];
-/** Street coordinates (across, along) to world, following the bend. */
-const world = (across: number, z: number): XZ => {
-  const x = across + bend(z).x;
-  return [ORIGIN[0] + x * Math.cos(TURN) + z * Math.sin(TURN), ORIGIN[1] - x * Math.sin(TURN) + z * Math.cos(TURN)];
-};
-
 const WALL_X = 0.95, WALL_FROM = -7.15, BAYS = 9, BAY = 4.2;
 const GATE: XZ = [3.58, 5.28], GATE_TURN = -0.35, GATE_LENGTH = 12.5;
 const gate = (x: number, z: number): XZ => [
@@ -62,20 +53,21 @@ const gate = (x: number, z: number): XZ => [
 const PAVILION = { x: 7.9, z: -16, scale: 0.96 };
 const POOL = { x: 4.95, z: -3.7, width: 3.6, length: 8.6 };
 const CAR = { x: -1.8, z: -3.18 };
+/** Simple cars parked along the main street, in street coordinates. */
+const STREET_CARS = [
+  { x: -6.65, z: -17, turn: 0, color: 0xf4f2ea }, { x: -6.65, z: -34, turn: 0, color: 0x7d2f2c }, { x: -6.65, z: 12, turn: 0, color: 0x4d6a86 },
+];
 const TREE: XZ = [-3.0, -0.6];
 // Close enough to the gateway to read as people, clear of the straight walk through it
 const WOMAN: XZ = [1.6, 2.9], MAN: XZ = [3.65, 2.9];
 const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];
 const FRUIT: XZ[] = [[1.5, -11.2], [-2.6, -7.5], [-4.2, -12.5], [-1.4, -16.5], [11.6, -7.6], [12.6, -2.6], [13.4, -12.8], [12.4, 3.2], [-0.4, -21], [-2.9, -4.6], [-6.4, -15.6]];
 // The wall swings out from the gate pier towards the kerb, turning its pierced screens to the visitor
-const wallX = (i: number) => WALL_X - 0.95 * Math.min(1, i / 2);
+const wallX = (i: number) => WALL_X - 0.65 * Math.min(1, i);
 const wallLine = Array.from({ length: BAYS + 1 }, (_, i) => world(wallX(i), WALL_FROM - i * BAY));
 const wallEnd = wallLine[BAYS], gateEnd = gate(GATE_LENGTH, 0);
 const EAST = 18.5, NORTH = wallEnd[1];
 
-const strip = ([x0, z0]: XZ, [x1, z1]: XZ, depth: number): Block => ({
-  x: (x0 + x1) / 2, z: (z0 + z1) / 2, width: Math.hypot(x1 - x0, z1 - z0), depth, turn: -Math.atan2(z1 - z0, x1 - x0),
-});
 const onStreet = (x: number, z: number, width: number, depth: number): Block => {
   const [wx, wz] = world(x, z);
   return { x: wx, z: wz, width, depth, turn: TURN + Math.atan(bend(z).slope) };
@@ -86,8 +78,9 @@ const round = ([x, z]: XZ, radius: number): Block => ({ x, z, radius });
 export const blocks: Block[] = [
   ...wallLine.slice(1).map((end, i) => strip(wallLine[i], end, 0.6)), strip(gate(0, 0), gateEnd, 0.85), strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3),
   strip(gateEnd, [EAST, NORTH], 0.6), strip(wallEnd, [EAST, NORTH], 0.6), onStreet(WALL_X, WALL_FROM, 1, 1),
-  onStreet(CAR.x, CAR.z, 1.7, 3.9), onStreet(TREE[0], TREE[1], 0.9, 0.9),
-  ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(16, 32, 6.5, 30),
+  onStreet(TREE[0], TREE[1], 0.9, 0.9),
+  ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(17.4, 33.2, 9.4, 27.4),
+  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...STREET_CARS.map(({ x, z }) => onStreet(x, z, 1.7, 3.8)), ...districtBlocks,
   { x: POOL.x, z: POOL.z, width: POOL.width + 0.7, depth: POOL.length + 0.7, turn: 0 },
   round([PAVILION.x, PAVILION.z], 5.8 * PAVILION.scale), round(WOMAN, 0.25), round(MAN, 0.25),
   ...TUBS.map((p) => round(p, 0.5)), ...FRUIT.map((p) => round(p, 0.2)),
@@ -95,12 +88,17 @@ export const blocks: Block[] = [
 
 const lawns: XZ[][] = [
   [[-2.3, -2.4], [-1.3, -2.6], [1.1, -9.2], [1.1, -27], [-11.4, -27], [-5.6, -11.5]],
-  [[11, 6.2], [17.6, 7], [17.6, -27], [12.4, -27], [12.4, -17], [11, -9]],
+  [[11, 6.2], [15.1, 6.8], [17.5, -27], [12.4, -27], [12.4, -17], [11, -9]],
 ];
 
 export const map: City["map"] = [
-  { color: "#6f7175", points: [...[60, -9, -14, -19, -24, -29, -100].map((z) => world(STREET.westKerb, z)), ...[-100, -29, -24, -19, -14, -9, 60].map((z) => world(STREET.eastKerb, z))] },
-  ...[-14, -48, 30].map((z) => ({ color: "#6f7175", points: ([[-60, z], [STREET.westKerb, z], [STREET.westKerb, z - 5], [-60, z - 5]] as XZ[]).map(([x, q]) => world(x, q)) })),
+  { color: "#8a8c90", points: [...[60, -9, -14, -19, -24, -29, -100].map((z) => world(STREET.westKerb, z)), ...[-100, -29, -24, -19, -14, -9, 60].map((z) => world(STREET.eastKerb, z))] },
+  // Neighbouring streets beyond the houses
+  ...[-27, -52].map((x) => ({ color: "#686b70", points: [world(x, 70), world(x + 4, 70), world(x + 4, -140), world(x, -140)] })),
+  ...[56, 18, -20, -58].map((z) => ({ color: "#686b70", points: [world(-90, z), world(-23, z), world(-23, z - 4), world(-90, z - 4)] })),
+  ...[42, 66].map((x) => ({ color: "#686b70", points: [[x, 90], [x + 4, 90], [x + 4, -150], [x, -150]] as XZ[] })),
+  ...[58, -4, -52, -100].map((z) => ({ color: "#686b70", points: [[42, z], [110, z], [110, z - 4], [42, z - 4]] as XZ[] })),
+  ...districtMap,
   { color: "#5a5d61", points: [GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()] },
   ...lawns.map((points) => ({ color: "#4f6b4a", points })),
   { color: "#4f9fae", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]): XZ => [POOL.x + (x * POOL.width) / 2, POOL.z + (z * POOL.length) / 2]) },
@@ -112,6 +110,7 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   const m = createMaterials(clock), rnd = random(1998);
   // Plain Object3Ds: the characters stay the only groups at the top of the scene
   const garden = new T.Object3D(), street = new T.Object3D(), gateway = new T.Object3D();
+  street.name = "Street ";
   street.position.set(ORIGIN[0], 0, ORIGIN[1]);
   street.rotation.y = TURN;
   gateway.position.set(GATE[0], 0, GATE[1]);
@@ -119,7 +118,9 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   scene.add(garden, street, gateway);
   buildSky(scene, clock);
   buildHills(garden);
-  buildStreet(street, m);
+  buildStreet(street, m, isJunction);
+  buildDistrict(garden, m);
+  parkSimpleCars(garden, m.painted, districtCars);
 
   // Ground
   solid(garden, at(new T.CircleGeometry(140, 40).rotateX(-Math.PI / 2), 0, -0.6, 0), m.earth, false);
@@ -133,12 +134,12 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
 
   // Street wall: ashlar base, pierced screens between piers, and a tall gate pier
   const stoneWall: T.BufferGeometry[] = [
-    block(0.5, 0.95, BAY, 0, 0, -BAY / 2), block(0.62, 0.1, BAY, 0, 0.95, -BAY / 2),
-    block(0.46, 0.3, BAY, 0, 2.1, -BAY / 2), block(0.66, 0.14, BAY, 0, 2.4, -BAY / 2), block(0.46, 1.1, 0.4, 0, 1.02, -BAY / 2 - 0.2), ...pier(0.62, 2.85, 0, -BAY),
+    block(0.5, 0.68, BAY, 0, 0, -BAY / 2), block(0.62, 0.1, BAY, 0, 0.68, -BAY / 2),
+    block(0.46, 0.3, BAY, 0, 2.1, -BAY / 2), block(0.66, 0.14, BAY, 0, 2.4, -BAY / 2), block(0.46, 1.36, 0.4, 0, 0.76, -BAY / 2 - 0.2), ...pier(0.62, 2.85, 0, -BAY),
   ];
   const run: Place[] = Array.from({ length: BAYS }, (_, i) => ({ x: wallX(i), z: WALL_FROM - i * BAY, turn: Math.atan((wallX(i) - wallX(i + 1)) / BAY) }));
   instances(street, worldUV(merge(stoneWall), 3), m.ashlar, run);
-  instances(street, worldUV(merge([-1.12, -2.98].map((z) => at(starScreen(1.62, 1.08, 0.07), 0, 1.04, z, Math.PI / 2))), 2), m.stone, run);
+  instances(street, worldUV(merge([-1.12, -2.98].map((z) => at(starScreen(1.62, 1.34, 0.07), 0, 0.78, z, Math.PI / 2))), 2), m.stone, run);
   solid(street, worldUV(merge(pier(0.98, 3.45, WALL_X, WALL_FROM)), 3), m.ashlar);
 
   // Name wall facing the street, with its raised rose bed
@@ -222,13 +223,12 @@ export function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets) {
   plantBougainvillea(street, m.leafy, m.petals, sprays);
   followBend(street);
   const cars = parkCars(street, m.painted, [
-    { x: CAR.x, y: -0.02, z: CAR.z, turn: Math.PI, color: 0xe9e8ec },
-    { x: -6.65, y: -0.02, z: -17, turn: 0, color: 0xf4f2ea }, { x: -6.65, y: -0.02, z: -34, turn: 0, color: 0x7d2f2c }, { x: -6.65, y: -0.02, z: 12, turn: 0, color: 0x4d6a86 },
-  ].map((p) => ({ ...p, x: p.x + bend(p.z).x, turn: p.turn + Math.atan(bend(p.z).slope) })), loadGLB);
+    { x: CAR.x, z: CAR.z, turn: Math.PI, color: 0xe9e8ec },
+    ...STREET_CARS,
+  ].map((p) => ({ ...p, y: -0.02, x: p.x + bend(p.z).x, turn: p.turn + Math.atan(bend(p.z).slope) })), loadGLB);
   placeVisitors(garden, m.painted, WOMAN, MAN);
 
   const contacts: Place[] = [WOMAN, MAN].map(([x, z]) => ({ x, y: 0.004, z, scale: 0.8 }));
   instances(garden, contactPlane, contactMaterial(), contacts, { cast: false, receive: false, detail: true });
-  instances(street, contactPlane, contactMaterial(), [{ x: CAR.x, y: -0.015, z: CAR.z, scale: [2.65, 1, 5.45] }], { cast: false, receive: false, detail: true });
   return cars;
 }

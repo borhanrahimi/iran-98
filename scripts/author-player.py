@@ -1,6 +1,7 @@
 ﻿"""Run in Blender 4.5 from the repository root. Dimensions are in metres, +Z forward in game."""
 from math import sin, cos, pi, copysign
 from pathlib import Path
+from random import Random
 import bpy
 from mathutils import Vector, Color
 
@@ -12,6 +13,7 @@ bpy.ops.import_scene.gltf(filepath=str(models / "shiraz-player-lowpoly.glb"), bo
 body = bpy.data.objects["Shiraz_player"]
 material = body.data.materials[0]
 vertices, faces, colors, weights = [], [], [], []
+chance = Random(71)
 
 
 def mix(lower, upper, start, end):
@@ -21,7 +23,7 @@ def mix(lower, upper, start, end):
     return skin
 
 
-def rings(rows, paint, bone, smooth=False):
+def rings(rows, paint, bone, smooth=False, tone=0):
     n, base = len(rows[0]), len(vertices)
     col = Color([v / 255 for v in bytes.fromhex(paint)]).from_srgb_to_scene_linear()
     for row in rows:
@@ -38,11 +40,23 @@ def rings(rows, paint, bone, smooth=False):
         for i in range(n):
             a = base + n*j + i
             b = base + n*j + (i+1) % n
+            if tone:
+                # Broad cloth facets: split along alternating diagonals, each with its own shade
+                split = [(a,a+n,b+n),(a,b+n,b)] if (i+j) % 2 else [(a,a+n,b),(b,a+n,b+n)]
+                for tri in split:
+                    k = 1 + tone*(chance.random()*2-1)
+                    start = len(vertices)
+                    for v in tri:
+                        vertices.append(vertices[v])
+                        colors.append((*[c*k for c in colors[v][:3]], 1))
+                        weights.append(weights[v])
+                    faces.append(((start,start+1,start+2), False))
+                continue
             faces.append(((a, a+n, b+n, b), smooth))
-    faces.append((tuple(reversed(range(len(vertices)-n, len(vertices)))), False))
+    faces.append((tuple(reversed(range(base+n*(len(rows)-1), base+n*len(rows)))), False))
 
 
-def loft(profile, paint, bone, n=12, power=1, fold=None, smooth=False):
+def loft(profile, paint, bone, n=12, power=1, fold=None, smooth=False, tone=0):
     def bend(t):
         return copysign(abs(t)**power, t)
     rows = []
@@ -55,7 +69,7 @@ def loft(profile, paint, bone, n=12, power=1, fold=None, smooth=False):
                 fold(p, a, y)
             row.append(p)
         rows.append(row)
-    rings(rows, paint, bone, smooth)
+    rings(rows, paint, bone, smooth, tone)
 
 
 def tube(path, paint, bone, n=7, smooth=False):
@@ -83,16 +97,19 @@ chest, head = "Chest", "Head"
 
 def drape(p, a, y):
     loose = max(0, (1.36-y)/.51)
-    p.z += loose*(.024*cos(3*a+4*y)+.009*sin(4*a))
+    p.z += loose*.02*cos(3*a+4*y)
+    if .9 < y < 1.4:
+        p.x += (chance.random()-.5)*.02
+        p.y += (chance.random()-.5)*.05
     if p.z < -.08:
         p.z -= .024 * max(0, 1-abs(y-1.03-1.22*p.x)/.085)
     p.y += loose*(.013*sin(3*a+1)+.012*sin(a))
 
 
-loft([(.842,.22,.182,0,0),(.866,.223,.182,0,0),(.973,.208,.158,0,0),
-      (1.13,.2,.14,0,0),(1.27,.21,.14,0,0),(1.375,.211,.123,0,0),
-      (1.43,.16,.10,0,-.005),(1.47,.083,.078,0,0)],tee,chest,16,.84,drape)
-loft([(.84,.222,.184,0,0),(.86,.224,.185,0,0)],"1c1b1e",chest,16,.84,drape)
+loft([(.842,.22,.182,0,0),(.866,.223,.182,0,0),(1.0,.207,.156,0,0),
+      (1.19,.205,.142,0,0),(1.375,.211,.123,0,0),
+      (1.43,.16,.10,0,-.005),(1.47,.083,.078,0,0)],tee,chest,11,.86,drape,tone=.3)
+loft([(.84,.222,.184,0,0),(.86,.224,.185,0,0)],"1c1b1e",chest,11,.86,drape)
 loft([(1.455,.104,.087,0,0),(1.48,.083,.076,0,0)],"18171a",chest,16)
 loft([(1.44,.067,.066,0,0),(1.58,.058,.062,0,.006)],skin,mix(chest,head,1.49,1.56))
 loft([(.783,.151,.107,0,0),(.84,.186,.132,0,0),(.953,.174,.126,0,0)],denim,chest)
@@ -129,8 +146,8 @@ for s, side in [(-1,"R"),(1,"L")]:
     upper, hand = "Arm"+side, "Forearm"+side
     loft([(1.088,.089,.104,s*.234,0),(1.108,.091,.105,s*.232,0),
           (1.268,.085,.099,s*.211,0),(1.382,.076,.088,s*.187,0),
-          (1.433,.039,.056,s*.153,0)],tee,mix(upper,chest,1.38,1.44),12,.88)
-    loft([(1.086,.09,.105,s*.234,0),(1.103,.092,.106,s*.233,0)],"1c1b1e",upper)
+          (1.433,.039,.056,s*.153,0)],tee,mix(upper,chest,1.38,1.44),8,.92,tone=.3)
+    loft([(1.086,.09,.105,s*.234,0),(1.103,.092,.106,s*.233,0)],"1c1b1e",upper,8,.92)
     loft([(.855,.033,.038,s*.232,.003),(.944,.045,.05,s*.235,0),
           (1.024,.055,.055,s*.236,0),(1.085,.048,.051,s*.235,0),
           (1.16,.056,.055,s*.23,0)],skin,mix(hand,upper,1.038,1.118),10)
@@ -146,26 +163,26 @@ for s, side in [(-1,"R"),(1,"L")]:
     knee, hip = mix(shin,thigh,.405,.537), mix(thigh,chest,.705,.89)
     def leg(y):
         return hip(y) if y > .6 else knee(y)
-    x = s*.106
+    x = s*.112
 
     def creases(p, a, y):
         if y < .28 or .39 < y < .53:
-            p.y += .018*sin(a+s*16*y)
-            p.z += .008*cos(2*a+21*y)
-        p.z += .009*sin(3*a+y*9)
+            p.y += .016*sin(a+s*16*y)
+        if .14 < y < .8:
+            p.y += (chance.random()-.5)*.045
+            p.x += (chance.random()-.5)*.012
+            p.z += (chance.random()-.5)*.02
 
-    loft([(.101,.087,.1,x,0),(.136,.1,.122,x,.002),(.178,.091,.112,x,-.004),
-          (.236,.099,.119,x,-.01),(.344,.096,.111,x,-.005),(.42,.098,.114,x,-.002),
-          (.46,.091,.103,x,0),(.51,.101,.119,x,0),(.625,.098,.122,x,0),
-          (.75,.099,.127,x,0),(.846,.093,.122,s*.099,0),(.938,.072,.103,s*.088,0)],
-         denim,leg,12,.84,creases)
-    loft([(.098,.088,.101,x,0),(.119,.096,.114,x,.001)],"425777",shin,12,.84,creases)
+    # Loose straight leg that breaks over the shoe
+    loft([(.09,.103,.122,x,0),(.17,.108,.13,x,.002),(.29,.103,.122,x,-.008),
+          (.41,.106,.122,x,-.002),(.52,.108,.126,x,0),(.67,.108,.13,x,0),
+          (.79,.104,.13,x,0),(.86,.093,.122,s*.099,0),(.938,.072,.103,s*.088,0)],
+         denim,leg,9,.88,creases,tone=.17)
+    loft([(.087,.104,.123,x,0),(.102,.105,.124,x,.001)],"425777",shin,9,.88,creases)
     # Patch pockets with a stitched V and outseam
-    loft([(.654,.009,.006,x,-.123),(.682,.06,.009,x,-.118),
-          (.791,.062,.009,x,-.119)],"465f82",leg,10,.58)
-    tube([(x-.055,.766,-.127,.0025),(x,.742,-.13,.0025),(x+.055,.766,-.127,.0025)],"8291a5",leg,5)
-    tube([(x+s*w,y,0,.003) for y,w in [(.135,.1),(.18,.091),(.24,.099),(.42,.098),
-          (.46,.091),(.51,.101),(.75,.099)]],"3d5373",leg,5)
+    loft([(.654,.009,.006,x,-.128),(.682,.058,.009,x,-.127),
+          (.785,.06,.009,x,-.127)],"465f82",leg,10,.58)
+    tube([(x-.055,.762,-.136,.0025),(x,.738,-.138,.0025),(x+.055,.762,-.136,.0025)],"8291a5",leg,5)
 
     loft([(.001,.067,.151,x,.042),(.014,.071,.155,x,.042)],"998678",foot,12,.68)
     loft([(.014,.071,.155,x,.042),(.041,.07,.154,x,.042)],"f1e8d9",foot,12,.68)

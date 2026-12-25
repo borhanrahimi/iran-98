@@ -2,7 +2,10 @@ import * as T from "three";
 import { block } from "./architecture";
 import { at, instances, merge, random, solid, tint, worldUV, type Place } from "./kit";
 import { plantBushes, plantStreetTrees } from "./lowpoly";
+import type { Block } from "../city";
 import type { StreetMaterials } from "./neighborhood";
+
+export type XZ = [x: number, z: number];
 
 /** Across-street layout in meters. The street runs along local -Z; +X is the garden side. */
 export const STREET = { west: -9.9, westKerb: -7.7, eastKerb: -0.88, from: 46, to: -100 };
@@ -14,6 +17,29 @@ export function bend(z: number) {
   const t = Math.max(0, BEND.from - z), { length, slope } = BEND;
   return t < length ? { x: (-slope * t * t) / (2 * length), slope: (slope * t) / length } : { x: -slope * (t - length / 2), slope };
 }
+
+// The street passes the spawn point and bears left, so the garden wall stays in view beside it
+export const TURN = 0.28, ORIGIN: XZ = [0, 10];
+/** Street coordinates (across, along) to world, following the bend. */
+export const world = (across: number, z: number): XZ => {
+  const x = across + bend(z).x;
+  return [ORIGIN[0] + x * Math.cos(TURN) + z * Math.sin(TURN), ORIGIN[1] - x * Math.sin(TURN) + z * Math.cos(TURN)];
+};
+/** Position along the street at which a line parallel to it reaches world `z`. */
+export function alongAt(across: number, z: number) {
+  let low = -130, high = 70;
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (world(across, middle)[1] < z) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+/** Straight footprint between two world points. */
+export const strip = ([x0, z0]: XZ, [x1, z1]: XZ, depth: number): Block => ({
+  x: (x0 + x1) / 2, z: (z0 + z1) / 2, width: Math.hypot(x1 - x0, z1 - z0), depth, turn: -Math.atan2(z1 - z0, x1 - x0),
+});
 
 /** Shifts everything laid out along a straight street onto the bend. */
 export function followBend(street: T.Object3D) {
@@ -46,7 +72,7 @@ type House = { width: number; depth: number; floors: number; bays: number; balco
 const renders = [0xffffff, 0xf4e6d0, 0xfffaf0, 0xeadfce, 0xfff1dc], doors = [0x3a4658, 0x6a4a35, 0x2f5a58];
 
 /** Flat-roofed Shirazi town house. The facade lies on z = 0 facing +Z, centred on x = 0. */
-function house({ width, depth, floors, bays, balcony, style }: House) {
+export function house({ width, depth, floors, bays, balcony, style }: House) {
   const height = floors * 3.15 + 0.55, wall = [block(width, height, depth, 0, 0, -depth / 2)];
   // Stair head on the flat roof; some houses add a projecting upper room
   const side = style % 2 ? 1 : -1, tall = style % 3 === 1;
@@ -88,8 +114,15 @@ function house({ width, depth, floors, bays, balcony, style }: House) {
   return { wall: wall.map((geo) => tint(geo, renders[style % 5])), detail };
 }
 
+/** Tree positions in street coordinates, shared with the collision footprints. */
+export const streetTrees: XZ[] = [
+  ...Array.from({ length: 14 }, (_, i): XZ => [STREET.westKerb - 0.7, 34.8 - i * 9.8]),
+  // The first two stand behind the garden wall and lean over it
+  [1.5, -27], [1.5, -38], [STREET.eastKerb + 0.5, -66], [STREET.eastKerb + 0.5, -80],
+];
+
 /** Road, kerbs, pavements, houses and street trees around the garden corner. */
-export function buildStreet(street: T.Object3D, m: StreetMaterials) {
+export function buildStreet(street: T.Object3D, m: StreetMaterials, isJunction: (z: number) => boolean) {
   const rnd = random(710), { west, westKerb, eastKerb, from, to } = STREET;
   const length = from - to, middle = (from + to) / 2;
   const ground = (x0: number, x1: number, z0: number, z1: number, y: number, size: number) =>
@@ -101,9 +134,11 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials) {
 
   // Painted kerbs alternate green and white, as on most Iranian streets
   const kerb = (z: number, x: number, paint: number) => tint(block(0.26, 0.13, 1.19, x, 0, z), paint);
-  const kerbs: Place[] = [];
-  for (let z = to; z < from; z += 2.4) kerbs.push({ x: 0, z });
-  instances(street, merge([westKerb, eastKerb].flatMap((x) => [kerb(0.6, x, 0x2f8f3f), kerb(1.8, x, 0xf3efe4)])), m.painted, kerbs);
+  for (const x of [westKerb, eastKerb]) {
+    const kerbs: Place[] = [];
+    for (let z = to; z < from; z += 2.4) if (x === westKerb || !isJunction(world(x, z + 1.2)[1])) kerbs.push({ x: 0, z });
+    instances(street, merge([kerb(0.6, x, 0x2f8f3f), kerb(1.8, x, 0xf3efe4)]), m.painted, kerbs);
+  }
   const dashes: T.BufferGeometry[] = [];
   for (let z = to; z < from; z += 6) dashes.push(at(new T.PlaneGeometry(0.15, 2.8).rotateX(-Math.PI / 2), (westKerb + eastKerb) / 2, -0.008, z));
   solid(street, tint(merge(dashes), 0xf4f1ea), m.painted, false);
@@ -127,14 +162,19 @@ export function buildStreet(street: T.Object3D, m: StreetMaterials) {
     }
   };
   row(west, Math.PI / 2, 40, to + 4);
-  row(13, -Math.PI / 2, 46, 18);
+  row(13, -Math.PI / 2, 46, 20);
+  // A last pair of houses closes the view at the far end of the road
+  for (const [i, cx] of [-9, 0].entries()) {
+    const { wall, detail } = house({ width: 8.9, depth: 8, floors: 2, bays: 3, balcony: i === 0, style: i + 2 });
+    walls.push(...wall.map((geo) => at(geo, cx, 0, to + 1)));
+    details.push(...detail.map((geo) => at(geo, cx, 0, to + 1)));
+  }
   solid(street, worldUV(merge(walls), 3), m.facade);
   solid(street, merge(details), m.painted);
   solid(street, worldUV(merge(tubs), 2), m.stone);
   plantBushes(street, m.leafy, m.painted, bushes);
 
-  for (let z = 34.4; z > to + 6; z -= 9.8) trees.push({ x: westKerb - 0.7, z: z + rnd() * 0.8, turn: rnd() * 6, scale: 0.68 + rnd() * 0.16 });
-  for (let z = -27; z > to; z -= 13) trees.push({ x: eastKerb + 0.8, z, turn: rnd() * 6, scale: 0.9 + rnd() * 0.3 });
+  for (const [x, z] of streetTrees) trees.push({ x, z, turn: rnd() * 6, scale: 0.68 + rnd() * 0.24 });
   plantStreetTrees(street, m.leafy, m.painted, trees);
 }
 

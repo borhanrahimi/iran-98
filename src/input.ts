@@ -24,6 +24,7 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, reset
   }, { passive: false });
   window.addEventListener("keydown", (event) => {
     if (event.code === "Escape" && document.pointerLockElement === canvas) document.exitPointerLock();
+    if (event.code === "Space") event.preventDefault();
     keys.add(event.code);
     if (event.repeat) return;
     if (event.code === "KeyR") reset();
@@ -35,6 +36,7 @@ export function bindInput(canvas: HTMLCanvasElement, view: CameraControls, reset
   return {
     get dx() { return Number(keys.has("KeyD")) - Number(keys.has("KeyA")); },
     get dz() { return Number(keys.has("KeyS")) - Number(keys.has("KeyW")); },
+    get braking() { return keys.has("Space"); },
     get running() { return keys.has("ShiftLeft") || keys.has("ShiftRight"); },
   };
 }

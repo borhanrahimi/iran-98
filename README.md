@@ -44,7 +44,11 @@ Open the local URL printed by Vite. Run `npm run build` to type-check in strict 
 
 The default view uses a multisampled HDR buffer on supported WebGL 2 devices, with screen-space ambient occlusion and color grading. It caps the drawing buffer at 3.7 million pixels. Open `/?quality=balanced` for direct rendering at up to 2.1 million pixels. This is also the fallback when 4× multisampling on half-float color targets is unavailable. Both paths retain the garden reflection and real-time shadows.
 
-Click the game to capture the mouse. Move the mouse to orbit, scroll to zoom and press Escape to release it. Walk relative to the camera with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The marker disappears and the objective changes. Press E again to close, or walk away. Return to reopen the conversation. R restores the spawn, camera, marker and objective.
+Click the game to capture the mouse. Move the mouse to orbit, scroll to zoom and press Escape to release it. Walk relative to the camera with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The marker disappears and the objective changes. Press E again to close, or walk away. Return to reopen the conversation. R restores the spawn, camera, marker, objective and car.
+
+Press E beside the white 206 to drive. W accelerates, S brakes and then reverses, A and D steer, and Space is the handbrake. The camera swings in behind the car unless you move the mouse. Slow down and press E to get out.
+
+`node scripts/check-district.mjs` walks every street loop in both directions. `node scripts/check-driving.mjs` tests steering, braking, crashes, getting out and full laps. Neither needs a browser.
 
 For a repeatable smoke test open `/smoke.html` on the development server. The page renders the first frame in WebGL, then advances the actual game loop in 50 ms steps with synthetic keyboard events. It reports PASS or the failing assertion. This checks game state and DOM behavior. Inspect visual smoothness separately on the main page.
 
@@ -56,6 +60,7 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 - `world.ts` creates the scene, installs `lighting.ts`, and awaits the city's scenery builder. `assets.ts` supplies basic meshes, characters and the shared animation clock. Its optional `loadGLB(url)` imports the Three.js loader on demand and returns the parsed model and clips. A builder can add the returned model's scene to the world.
 - `loop.ts` caps elapsed time at 250 ms. `input.ts` handles pointer lock, mouse look, zoom and held keys, filters repeated actions and clears movement on blur.
 - `player.ts` smooths camera-relative velocity in the XZ plane, clamps movement to city bounds, slides around the city's `blocks` through `collision.ts` and drives `animation.ts` from actual distance traveled. Units are meters and seconds. `camera.ts` orbits a shoulder-height target and checks static scenery for obstructions before placing the camera.
+- `vehicle.ts` drives the scenery object named by the city's `car`. It uses a kinematic bicycle model about the rear axle and tests three circles along the body against the city's `blocks`. `game.ts` switches between walking and driving.
 - `npc.ts` owns the guide, interaction radius and marker. `dialogue.ts` controls conversation visibility independently of completion in `mission.ts`. Leaving range closes the panel while completion persists until reset. `ui.ts` updates the DOM when displayed values change. `minimap.ts` draws the city's `map` outlines around the player.
 
 ## Environment art
@@ -63,6 +68,7 @@ All modules below live in `src/`. One game instance owns the page for its lifeti
 `shiraz.ts` calls `environment/neighborhood.ts`, which lays out the street corner, gateway and garden from reusable parts in `src/environment/`. It also exports the player's obstacles and the minimap outlines, so all three share one set of positions. The earlier enclosed garden remains in `hafezieh.ts` and `entrance.ts` but is not loaded.
 
 - `lowpoly.ts` builds faceted trees, cypresses, roses and bougainvillea. Leaves do not cast shadows except on the tree beside the spawn point; the opaque hearts of the crowns do.
+- `district.ts` adds the cross streets, east street, residential block, shops and their obstacles and map outlines.
 - `street.ts` builds the road, kerbs, houses and pierced screens. Lay street scenery out along a straight road; `followBend()` then shifts it onto the curve. Use `bend()` for anything added afterwards. `car.ts` builds the parked hatchback. `visitors.ts` places two standing visitors.
 
 - `kit.ts` has the shared tools: seeded random, noise, geometry merging, arches, turned profiles and `instances()`, which draws any number of copies in one call.

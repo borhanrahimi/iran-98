@@ -11,16 +11,19 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   const animate = createShirazAnimation(assets, rig);
   const position = body.position;
   const collide = createCollider(blocks);
+  /** The parked car moves between visits, so it has its own footprint. */
+  let car: ReturnType<typeof createCollider> | undefined;
   const velocity = new Vector3(), desired = new Vector3(), previous = new Vector3();
 
   function reset() {
     position.set(spawn[0], 0, spawn[1]);
     velocity.set(0, 0, 0);
+    body.visible = true;
     body.rotation.y = Math.PI;
     animate(0, 0, true);
   }
 
-  function update(dt: number, { dx, dz, running }: Movement, yaw: number) {
+  function update(dt: number, { dx, dz, running }: Pick<Movement, "dx" | "dz" | "running">, yaw: number) {
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     desired.set(dx * cos + dz * sin, 0, dz * cos - dx * sin).setLength(running ? 6.3 : 3.5);
     const previousYaw = body.rotation.y;
@@ -43,9 +46,27 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     if (z !== position.z) velocity.z = 0;
     position.set(x, 0, z);
     collide(previous, position, velocity);
+    car?.(previous, position, velocity);
     animate(position.distanceTo(previous), dt, false, dt ? (body.rotation.y - previousYaw) / dt : 0);
   }
 
+  /** Rides along unseen while driving. */
+  function ride(pos: Vector3, heading: number) {
+    position.set(pos.x, 0, pos.z);
+    body.rotation.y = heading;
+    body.visible = false;
+  }
+
+  function stepOut(pos: Vector3) {
+    position.set(pos.x, 0, pos.z);
+    velocity.setScalar(0);
+    body.visible = true;
+    animate(0, 0, true);
+  }
+
   reset();
-  return { position, rotation: body.rotation, reset, update };
+  return {
+    position, rotation: body.rotation, reset, update, ride, stepOut,
+    avoid(footprint: ReturnType<typeof createCollider>) { car = footprint; },
+  };
 }

@@ -24,9 +24,13 @@ try {
   const car = scene.getObjectByName("Parked 206");
   const model = car.getObjectByName("Shiraz206");
   if (status !== (blocked ? 404 : 200) || !!model === blocked) throw Error("vehicle load");
-  const simple = scene.getObjectByName("Street hatchbacks");
+  const simple = scene.getObjectByName("Street hatchbacks") ?? { count: 0 };
   if (simple.count !== (blocked ? 4 : 3)) throw Error("parked car count");
   if (model) {
+    for (const name of ["WheelFL","WheelFR","WheelRL","WheelRR"]) {
+      const wheel = car.getObjectByName(name);
+      if (!wheel || Math.abs(wheel.position.y - .302) > .01) throw Error("separate " + name);
+    }
     const materials = new Set();
     model.traverse(node => { if (node.isMesh) materials.add(node.material.name); });
     for (const name of ["Pearl","Smoke","Tail","Lens","Upholstery","Alloy"])

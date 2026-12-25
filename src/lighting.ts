@@ -15,4 +15,14 @@ export function addLighting(scene: T.Scene) {
   sun.shadow.bias = -0.00032;
   sun.shadow.radius = 1.5;
   scene.add(sun, sun.target);
+
+  // Shadows cover the area around the visitor. Whole-texel steps stop their edges from crawling.
+  const right = new T.Vector3().crossVectors(new T.Vector3(0, 1, 0), SUN).normalize(), up = new T.Vector3().crossVectors(SUN, right);
+  const texel = 60 / 2048, centre = new T.Vector3();
+  return ({ x, z }: T.Vector3) => {
+    centre.set(x, 0, z - 15);
+    const a = Math.round(centre.dot(right) / texel) * texel, b = Math.round(centre.dot(up) / texel) * texel;
+    sun.target.position.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(SUN, centre.dot(SUN));
+    sun.position.copy(SUN).multiplyScalar(60).add(sun.target.position);
+  };
 }

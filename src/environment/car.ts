@@ -1,5 +1,6 @@
 import * as T from "three";
 import type { Assets } from "../assets";
+import { contactMaterial, contactPlane } from "./contact";
 import { at, instances, merge, solid, tint, type Place } from "./kit";
 import { Facets, faceted, type Point } from "./lowpoly";
 
@@ -95,11 +96,12 @@ export async function parkCars(parent: T.Object3D, painted: T.Material, places: 
   root.rotation.y = near.turn ?? 0;
   parent.add(root);
   if (detailed) root.add(detailed);
+  instances(root, contactPlane, contactMaterial(), [{ x: 0, y: 0.012, z: 0, scale: [2.65, 1, 5.2] }], { cast: false, receive: false, detail: true });
   const plate = plateMaterial();
   const back = (w: number, h: number, px: number, py: number, pz: number) =>
     at(new T.PlaneGeometry(w, h).rotateY(Math.PI), px, py, pz);
-  solid(root, back(0.54, 0.118, 0, detailed ? 0.348 : 0.37, detailed ? -1.923 : -1.958), plate, false);
-  solid(root, at(new T.PlaneGeometry(0.54, 0.118), 0, 0.455, detailed ? 1.924 : 1.972), plate, false);
+  solid(root, back(0.54, 0.118, 0, detailed ? 0.348 : 0.37, detailed ? -1.813 : -1.958), plate, false);
+  solid(root, at(new T.PlaneGeometry(0.54, 0.118), 0, 0.455, detailed ? 1.814 : 1.972), plate, false);
   const badge = decal(256, 96, c => {
     c.fillStyle = "#39373b";
     c.font = "italic bold 84px Arial, sans-serif";
@@ -107,10 +109,10 @@ export async function parkCars(parent: T.Object3D, painted: T.Material, places: 
     c.textBaseline = "middle";
     c.fillText("206", 128, 50);
   });
-  solid(root, back(0.18, 0.068, -0.33, 0.673, detailed ? -1.883 : -1.942), badge, false);
+  solid(root, back(0.18, 0.068, -0.33, 0.673, detailed ? -1.773 : -1.942), badge, false);
 }
 
-function parkSimpleCars(parent: T.Object3D, painted: T.Material, places: Place[]) {
+export function parkSimpleCars(parent: T.Object3D, painted: T.Material, places: Place[]) {
   const shell = new Facets(), dark = new Facets(), white = 0xffffff;
   const stations = [-1.9, -1.76];
   for (const axle of axles) for (let i = 0; i <= 8; i++) stations.push(axle - Math.cos((i / 8) * Math.PI) * arch);
@@ -212,6 +214,6 @@ function parkSimpleCars(parent: T.Object3D, painted: T.Material, places: Place[]
     }
   }
   const paint = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.12, envMapIntensity: 0.9 });
-  instances(parent, shell.build(), paint, places).name = "Street hatchbacks";
+  instances(parent, shell.build(), paint, places).name = parent.name + "hatchbacks";
   instances(parent, merge(fittings), painted, places.map(({ color: _, ...p }) => p));
 }

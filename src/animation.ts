@@ -22,7 +22,8 @@ export function createWalkAnimation({ torso, head, legs, knees, feet, arms, elbo
     const breath = Math.sin(time * 1.7);
     // One smooth compression per step. Let the airborne foot absorb any
     // remaining reach limit instead of pulling the pelvis down twice.
-    const drop = 0.001 + weight * (0.018 + 0.025 * run + 0.052 * Math.sin(angle) ** 2);
+    const rest = 1 - weight;
+    const drop = 0.001 + rest * 0.009 + weight * (0.018 + 0.025 * run + 0.052 * Math.sin(angle) ** 2);
     for (let i = 0; i < 2; i++) {
       // During stance subtract exactly the ground distance traveled. The cubic
       // return matches that velocity at both ends of the swing.
@@ -46,14 +47,16 @@ export function createWalkAnimation({ torso, head, legs, knees, feet, arms, elbo
       legs[i].rotation.x = -Math.atan2(forward[i], down)
         - Math.atan2(shin * Math.sin(knee), thigh + shin * Math.cos(knee));
       knees[i].rotation.x = knee;
-      feet[i].rotation.x = pitch[i] - legs[i].rotation.x - knee;
-      arms[i].rotation.x = side * Math.sin(angle) * weight * (0.43 + run * 0.36);
+      // Standing: soft knees, feet a little apart and turned out
+      legs[i].rotation.z = side * rest * 0.035;
+      feet[i].rotation.set(pitch[i] - legs[i].rotation.x - knee, side * rest * 0.16, -side * rest * 0.035);
+      arms[i].rotation.x = side * Math.sin(angle) * weight * (0.43 + run * 0.36) + rest * (i ? 0.05 : -0.06);
       arms[i].rotation.z = side * (0.13 + breath * 0.008 + weight * 0.035);
-      elbows[i].rotation.x = -0.16 - weight * (0.2 + run * 0.92);
+      elbows[i].rotation.x = -0.16 - weight * (0.2 + run * 0.92) - rest * (i ? 0.1 : 0.24);
     }
     torso.rotation.x = weight * (0.04 + run * 0.12) + breath * 0.003;
-    torso.rotation.y = Math.sin(angle) * weight * 0.11 + lean * 0.12;
-    torso.rotation.z = Math.cos(angle) * weight * 0.025 - lean * 0.12;
+    torso.rotation.y = Math.sin(angle) * weight * 0.11 + lean * 0.12 - rest * 0.05;
+    torso.rotation.z = Math.cos(angle) * weight * 0.025 - lean * 0.12 + rest * (0.022 + 0.008 * Math.sin(time * 0.6));
     torso.position.set(0, -hipHeight, 0).applyQuaternion(torso.quaternion);
     torso.position.y += hipHeight - drop;
     head.rotation.x = -torso.rotation.x * 0.7;

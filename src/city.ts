@@ -23,7 +23,9 @@ export interface City {
     greeting: string;
     translation: string;
   };
-  /** Obstacles inside the bounds. */
+  /** Name of the scenery object the player can drive. */
+  car?: string;
+  /** Obstacles inside the bounds, except the drivable car. */
   blocks?: Block[];
   /** Ground outlines for the minimap, drawn in order. */
   map: { color: string; points: [x: number, z: number][] }[];

@@ -6,7 +6,7 @@ import { addLighting } from "./lighting";
 export async function createWorld(city: City) {
   const scene = new Scene();
   const assets = createAssets(scene);
-  addLighting(scene);
+  const followSun = addLighting(scene);
   await city.build(scene, assets);
-  return { scene, assets };
+  return { scene, assets, followSun };
 }

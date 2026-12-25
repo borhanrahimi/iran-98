@@ -546,6 +546,13 @@ export function patinaTexture() {
     ctx.fillStyle = "#84ad9d";
     ctx.fillRect(0, 0, 256, 256);
     weather(ctx, 0.16, 8, 0.25);
+    // Raised seams between the copper sheets: a lit edge beside a shadow
+    for (const x of [0, 128, 256]) {
+      ctx.fillStyle = "rgba(58,98,88,.75)";
+      ctx.fillRect(x - 5, 0, 10, 256);
+      ctx.fillStyle = "rgba(190,222,208,.9)";
+      ctx.fillRect(x - 2, 0, 4, 256);
+    }
     weather(ctx, 0.08, 16);
   }));
 }

@@ -1,0 +1,97 @@
+import assert from "node:assert/strict";
+import { Object3D, Scene, Vector3 } from "three";
+import { createServer } from "vite";
+
+/** Drives the car on the real street layout without rendering. */
+const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
+try {
+  const { createVehicle } = await server.ssrLoadModule("/src/vehicle.ts");
+  const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
+  const { alongAt, TURN, world } = await server.ssrLoadModule("/src/environment/street.ts");
+  const scene = new Scene(), root = new Object3D();
+  root.name = shiraz.car;
+  const [x0, z0] = world(-1.8, -3.18);
+  root.position.set(x0, 0, z0);
+  root.rotation.y = Math.PI + TURN;
+  scene.add(root);
+  const car = createVehicle(scene, shiraz);
+  const idle = { dx: 0, dz: 0, braking: false }, gas = { ...idle, dz: -1 };
+  const run = (seconds, input, dt = 1 / 60) => { for (let t = 0; t < seconds - 1e-9; t += dt) car.update(dt, input); };
+
+  // Parked cars stay put; W moves towards the nose; A turns left
+  run(1, idle);
+  assert(Math.hypot(car.position.x - x0, car.position.z - z0) < 0.02, "parked car clear of its surroundings");
+  run(1.5, gas);
+  assert(car.speed > 4 && car.position.z < z0 - 2.5, "accelerates forwards");
+  const heading = car.heading;
+  run(0.4, { ...gas, dx: -1 });
+  assert(car.heading > heading + 0.05, "A turns left");
+
+  // Same result at different frame rates
+  const ends = [30, 60, 120].map(fps => { car.reset(); run(2, gas, 1 / fps); return car.position.clone(); });
+  assert(ends.every(p => p.distanceTo(ends[1]) < 0.12), "frame rate independence");
+
+  // Braking, reversing
+  car.reset(); run(2.5, gas);
+  const speed = car.speed, from = car.position.clone();
+  run(speed / 9.5 + 0.1, { ...idle, dz: 1 });
+  const stop = car.position.distanceTo(from);
+  assert(stop < speed * speed / (2 * 9.5) + 0.6, "braking distance " + stop.toFixed(1));
+  run(1, { ...idle, dz: 1 });
+  assert(car.speed < -1, "reverses after stopping");
+  run(3, { ...idle, braking: true });
+  assert.equal(car.speed, 0, "handbrake holds");
+  console.log("braking from", (speed * 3.6).toFixed(0), "km/h:", stop.toFixed(1), "m");
+
+  // Full speed into the houses at a slow frame rate must not pass through
+  for (const [x, z, turn] of [[0, -36, 0], [24, -30, Math.PI / 2], [-6, -70, Math.PI], [8, 17, -0.3]]) {
+    car.reset();
+    car.place(x, z, turn);
+    run(5, gas, 1 / 12);
+    const { minX, maxX, minZ, maxZ } = shiraz.bounds;
+    assert(car.position.x > minX && car.position.x < maxX && car.position.z > minZ && car.position.z < maxZ, "stays inside the district");
+    const probe = car.position.clone();
+    car.update(1 / 60, idle);
+    assert(probe.distanceTo(car.position) < 0.3, "rests outside walls");
+    assert(Math.hypot(car.position.x - x, car.position.z - z) < 45 && Math.abs(car.speed) < 16, "stopped by the wall");
+    assert(car.exit(), "room to get out after a crash");
+  }
+
+  // One lap of the outer loop each way
+  const main = z => world(-3, alongAt(-3, z));
+  // Pass the shade tree beside the parking space on its road side
+  const wide = z => world(-5.3, alongAt(-5.3, z));
+  const lap = [main(-8), main(-20), main(-32), main(-44), main(-56), [main(-68)[0] + 1, -67.5], [main(-70)[0] + 9, -69.4], [0, -69.4], [18, -69.4], [23.2, -66], [23.2, -40], [23.2, 0], [23.2, 12], [18.5, 17.4], [6, 17.4], [0.5, 17], wide(12), wide(5), wide(1)];
+  for (const path of [lap, [...lap].reverse()]) {
+    const [a, b] = path;
+    car.reset();
+    car.place(a[0], a[1], Math.atan2(b[0] - a[0], b[1] - a[1]));
+    let time = 0, last = 0;
+    const hits = [];
+    for (const [x, z] of [...path.slice(1), a]) {
+      let t = 0;
+      while (Math.hypot(x - car.position.x, z - car.position.z) > 2.2) {
+        assert((t += 1 / 60) < 30, `stuck near ${car.position.x.toFixed(1)}, ${car.position.z.toFixed(1)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}`);
+        const want = Math.atan2(x - car.position.x, z - car.position.z) - car.heading;
+        const error = Math.atan2(Math.sin(want), Math.cos(want));
+        // Slow down for corners like a careful driver
+        const goal = Math.abs(error) > 0.4 || Math.hypot(x - car.position.x, z - car.position.z) < 7 ? 3 : 7;
+        car.update(1 / 60, { dx: Math.max(-1, Math.min(1, -error * 3)), dz: car.speed < goal ? -1 : car.speed > goal + 0.5 ? 1 : 0, braking: false });
+        if (car.speed < last - 0.3) hits.push(car.position.toArray().map(v => v.toFixed(1)).join(" "));
+        last = car.speed;
+      }
+      time += t;
+    }
+    assert.deepEqual(hits, [], "lap without hitting anything");
+    console.log("lap", path === lap ? "forward" : "reverse", time.toFixed(0) + " s");
+  }
+
+  car.reset();
+  assert(Math.hypot(car.position.x - x0, car.position.z - z0) < 1e-6 && car.speed === 0, "reset");
+  const door = car.exit().clone(), blocked = new Vector3().copy(door);
+  car.footprint()(door, blocked, new Vector3());
+  assert(blocked.distanceTo(door) < 0.01, "driver steps out clear of the car");
+  console.log("PASS");
+} finally {
+  await server.close();
+}

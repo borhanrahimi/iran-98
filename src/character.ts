@@ -1,4 +1,5 @@
 import * as T from "three";
+import { faceted } from "./environment/lowpoly";
 import { at, merge, noise, surface, tint } from "./environment/kit";
 
 export interface Look {
@@ -31,14 +32,16 @@ type Ring = [y: number, rx: number, rz: number, cz?: number, cx?: number];
 /** Smooth limb or garment through elliptical rings, listed bottom to top. */
 function loft(rings: Ring[], color: T.ColorRepresentation | ((angle: number, y: number) => T.Color), square = 2, folds = 0, girth?: (angle: number, y: number) => number) {
   const flat = typeof color === "function" ? undefined : new T.Color(color);
-  const around = girth ? 64 : 20, along = (rings.length - 1) * (girth ? 7 : 4);
+  // Cloth has folds: build it from broad flat facets like the player's clothes
+  const broad = folds > 0;
+  const around = girth ? 36 : broad ? 10 : 20, along = (rings.length - 1) * (girth ? 3 : broad ? 1 : 4);
   const value = (v: number, k: number) => {
     const s = v * (rings.length - 1), i = Math.min(Math.floor(s), rings.length - 2), t = s - i;
     const [a, b, c, d] = [i - 1, i, i + 1, i + 2].map((n) => rings[T.MathUtils.clamp(n, 0, rings.length - 1)][k] ?? 0);
     const m0 = (c - a) / 2, m1 = (d - b) / 2, t2 = t * t, t3 = t2 * t;
     return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * c + (t3 - t2) * m1;
   };
-  return surface(around, along, (u, v, out) => {
+  const shape = surface(around, along, (u, v, out) => {
     const a = u * Math.PI * 2, cos = Math.cos(a), sin = Math.sin(a);
     const y = value(v, 0), crease = (1 + folds * (noise(u * 6, y * 16, 6) - 0.5)) * (girth?.(a, y) ?? 1);
     const round = (n: number) => Math.sign(n) * Math.pow(Math.abs(n), 2 / square);
@@ -47,6 +50,13 @@ function loft(rings: Ring[], color: T.ColorRepresentation | ((angle: number, y: 
       value(v, 3) + round(sin) * Math.max(0.0005, value(v, 2)) * crease,
     );
   }, (u, _v, p) => flat ?? (color as (angle: number, y: number) => T.Color)(u * Math.PI * 2, p.y));
+  if (!broad) return shape;
+  const cut = faceted(shape), shades = cut.getAttribute("color");
+  for (let i = 0; i < shades.count; i++) {
+    const k = 0.9 + 0.2 * noise(Math.floor(i / 3) * 0.71, rings.length * 3.3);
+    shades.setXYZ(i, shades.getX(i) * k, shades.getY(i) * k, shades.getZ(i) * k);
+  }
+  return cut;
 }
 
 const ball = (r: number, x: number, y: number, z: number, color: T.ColorRepresentation, sx = 1, sy = 1, sz = 1) =>
@@ -122,7 +132,7 @@ export function createCharacter(look: Look): Rig {
   }
 
   const trunk: Ring[] = [
-    [0.885, 0.164, 0.118], [0.9, 0.168, 0.122], [1.0, 0.16, 0.114], [1.1, 0.157, 0.109, 0.004], [1.22, 0.172, 0.118, 0.008],
+    [0.875, 0.182, 0.138], [0.9, 0.182, 0.138], [1.0, 0.168, 0.122], [1.1, 0.157, 0.109, 0.004], [1.22, 0.172, 0.118, 0.008],
     [1.32, 0.186, 0.119, 0.004], [1.385, 0.194, 0.102, -0.004], [1.435, 0.165, 0.084, -0.01], [1.475, 0.098, 0.07, -0.008], [1.505, 0.064, 0.062, -0.002],
   ];
   const seam = shirt.clone().multiplyScalar(0.62), light = shirt.clone().lerp(new T.Color(0xffffff), 0.35);
@@ -131,7 +141,7 @@ export function createCharacter(look: Look): Rig {
       if (y < 0.905) return seam;
       return Math.abs(a - Math.PI / 2) < 0.04 ? seam : shirt;
     }, 2.35, 0.02),
-    loft([[0.79, 0.03, 0.04], [0.815, 0.09, 0.05], [0.86, 0.148, 0.084], [0.93, 0.153, 0.106], [0.99, 0.14, 0.095]], trousers, 2.2),
+    loft([[0.79, 0.03, 0.04], [0.815, 0.09, 0.05], [0.86, 0.148, 0.084], [0.93, 0.153, 0.106], [0.99, 0.14, 0.095]], trousers, 2.2, 0.02),
     // Collar stands proud of the neck
     loft([[1.475, 0.079, 0.074, 0.002], [1.505, 0.075, 0.073, 0.004], [1.53, 0.069, 0.068, 0.002], [1.532, 0.056, 0.056, 0.002]], light.clone().lerp(shirt, 0.8)),
   ];
@@ -146,6 +156,9 @@ export function createCharacter(look: Look): Rig {
   const body = new T.Group();
   const torso = joint(new T.Object3D(), body, 0, 0, 0, clothes);
   const head = joint(new T.Object3D(), torso, 0, 1.495, 0, [headGeometry(skin, hair, look.moustache ?? false)]);
+
+  // Slightly large heads match the proportions of the player model
+  head.scale.setScalar(1.1);
 
   const feet: T.Object3D[] = [];
   const arms: T.Object3D[] = [], elbows: T.Object3D[] = [], legs: T.Group[] = [], knees: T.Object3D[] = [];
@@ -167,11 +180,11 @@ export function createCharacter(look: Look): Rig {
       loft([...(look.longSleeves ? [[-0.245, 0.027, 0.032], [-0.235, 0.032, 0.036]] : [[-0.25, 0.023, 0.028], [-0.22, 0.027, 0.032]]) as Ring[], [-0.12, 0.039, 0.043], [-0.03, 0.041, 0.045], [0.02, 0.036, 0.04], [0.035, 0.004, 0.004]], sleeve, 2, look.longSleeves ? 0.07 : 0), ...hand,
     ]);
     const leg = joint(new T.Group(), body, s * 0.088, 0.9, 0, [
-      loft([[-0.44, 0.054, 0.06, 0.004], [-0.3, 0.065, 0.071, 0.004], [-0.12, 0.078, 0.09], [0, 0.076, 0.096], [0.04, 0.05, 0.07]], trousers, 2.1, 0.05),
+      loft([[-0.44, 0.069, 0.079, 0.004], [-0.3, 0.075, 0.084, 0.004], [-0.12, 0.083, 0.098], [0, 0.079, 0.1], [0.04, 0.05, 0.07]], trousers, 2.1, 0.05),
     ]);
     const stripe = shoes.clone().multiplyScalar(0.72);
     const knee = joint(new T.Object3D(), leg, 0, -0.43, 0, [
-      loft([[-0.405, 0.052, 0.062, -0.004], [-0.395, 0.058, 0.07, -0.004], [-0.3, 0.054, 0.062, -0.008], [-0.12, 0.058, 0.066, -0.01], [0, 0.056, 0.061], [0.03, 0.045, 0.05], [0.045, 0.004, 0.004]], trousers, 2.1, 0.08),
+      loft([[-0.4, 0.068, 0.084, -0.002], [-0.3, 0.066, 0.078, -0.006], [-0.12, 0.068, 0.079, -0.008], [0, 0.069, 0.078], [0.03, 0.055, 0.062], [0.045, 0.004, 0.004]], trousers, 2.1, 0.08),
     ]);
     const foot = joint(new T.Object3D(), knee, 0, -0.38, 0, [
       loft([[-0.448, 0.044, 0.125, 0.048], [-0.425, 0.047, 0.128, 0.048], [-0.405, 0.044, 0.112, 0.036], [-0.38, 0.041, 0.075, 0.004], [-0.35, 0.04, 0.05, -0.014]], shoes, 2.4),

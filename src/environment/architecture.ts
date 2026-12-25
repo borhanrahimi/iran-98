@@ -60,7 +60,7 @@ export function buildPavilion(parent: T.Object3D, m: Pick<Materials, "stone" | "
   const places: Place[] = [];
   for (let i = 0; i < 8; i++) {
     const a = ((i + 0.5) * Math.PI) / 4;
-    places.push({ x: 3.75 * Math.cos(a), y: floor, z: 3.75 * Math.sin(a), turn: -a, scale: [1, tall, 1] });
+    places.push({ x: 3.75 * Math.cos(a), y: floor, z: 3.75 * Math.sin(a), turn: -a, scale: [0.86, tall, 0.86] });
   }
   instances(root, columnGeometry(), m.stone, places);
 
@@ -83,15 +83,15 @@ export function buildPavilion(parent: T.Object3D, m: Pick<Materials, "stone" | "
 
   // Dome in the shape of a dervish's hat, with sixteen raised seams
   const curve = new T.CatmullRomCurve3(
-    [[4.3, 1.34], [4.24, 2.14], [4.08, 2.45], [3.1, 2.87], [2.1, 3.5], [1.1, 4.03], [0.05, 4.47]].map(([r, y]) => new T.Vector3(r, top + y, 0)),
+    [[4.42, 1.34], [4.4, 1.95], [4.22, 2.3], [3.2, 2.78], [2.15, 3.32], [1.1, 3.76], [0.05, 4.02]].map(([r, y]) => new T.Vector3(r, top + y, 0)),
   );
   const rows = 28, points = curve.getSpacedPoints(rows);
   const dome = turned(points.map((p) => [Math.max(p.x, 0.02), p.y] as [number, number]), 160, (angle, row) => {
     const seam = Math.pow(Math.abs(Math.cos(angle * 8)), 10);
-    return 1 + (0.045 * seam - 0.02) * Math.min(1, (rows - row) / 8);
+    return 1 + (0.055 * seam - 0.02) * Math.min(1, (rows - row) / 8);
   });
   solid(root, scaleUV(toCreasedNormals(dome, 0.16), 8, 2), m.copper);
-  solid(root, turned([[0.16, 4.08], [0.2, 4.14], [0.07, 4.22], [0.17, 4.33], [0.17, 4.42], [0.05, 4.52], [0.1, 4.6], [0.1, 4.66], [0.025, 4.76], [0.005, 5.1]].map(([r, y]) => [r, top + y + 0.32] as [number, number]), 16), m.gold);
+  solid(root, turned([[0.16, 4.08], [0.2, 4.14], [0.07, 4.22], [0.17, 4.33], [0.17, 4.42], [0.05, 4.52], [0.1, 4.6], [0.1, 4.66], [0.025, 4.76], [0.005, 5.1]].map(([r, y]) => [r, top + y - 0.12] as [number, number]), 16), m.gold);
 
   // Alabaster tomb
   solid(root, merge([

@@ -9,9 +9,11 @@ export function createUI(city: City) {
   document.querySelector("#fa")!.textContent = city.guide.greeting;
   document.querySelector("#en")!.textContent = city.guide.translation;
 
-  return (near: boolean, open: boolean, label: string) => {
-    const hint = near ? (open ? "E · Close" : "E · Talk to guide") : controls;
-    if (help.textContent !== hint) help.textContent = hint;
+  /** `hint` replaces the control list and stays on screen while it applies. */
+  return (open: boolean, label: string, hint?: string) => {
+    const text = hint ?? controls;
+    if (help.textContent !== text) help.textContent = text;
+    help.classList.toggle("hint", hint !== undefined);
     if (task.textContent !== label) task.textContent = label;
     if (panel.hidden === open) panel.hidden = !open;
   };

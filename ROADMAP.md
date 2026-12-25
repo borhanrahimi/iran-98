@@ -55,18 +55,18 @@ Rendering pass for milestone 5. Compare the [original lighting](screenshots/hafe
 
 6. **First entrance pass complete.** The gateway, lattice screens, flowering canopy and raised beds frame the existing walk. Compare [before](screenshots/gardenBefore.png), [after](screenshots/gardenAfter.png) and [side view](screenshots/angleGate.png). At 1280 × 720 in headless Chrome, spawn draw calls rose from 133 to 155 and submitted triangles from 880,006 to 880,098. Profile on target hardware before expanding the approach.
    **Street corner pass (2026-12-25).** `neighborhood.ts` replaces the enclosed garden with a street, houses, parked hatchbacks, an angled gateway, the garden and two standing visitors. See the [street corner](screenshots/streetCorner.png). It includes first versions of items 4, 7, 8, 9 (206 only) and 11. Forced-sync frame time at 1280 × 720 on Intel UHD 770 was 25 ms for the enclosed garden and 21.5 ms for this scene. Still open: walking up the pavilion steps, camera checks near every new obstacle and a longer walkable street.
-   **Reference match pass (2026-12-25).** Moves the spawn view closer to the garden gate illustration. See the [current view](screenshots/referenceMatch.png). The road bends beyond the car, the garden wall turns its pierced screens to the visitor, the houses are pale and varied, and the light, paving, flowers, hills and dome follow the illustration's colours. In headless Chrome at 1280 × 720 the median frame interval stayed near 6.3 ms, with 284 draw calls and 889,580 submitted triangles against 908,202 before. Profile on target hardware. Still to match:
-   - [ ] Hatchback: shorter, rounder body, flush headlight surrounds and clean lower edges below the bumpers.
-   - [ ] Player: larger flat facets on the shirt and jeans, looser denim and a more natural standing pose.
-   - [ ] Guide and visitors: bring them up to the detail of the player model.
-   - [ ] Flowers: distinct cupped roses on visible stems and fuller bougainvillea.
-   - [ ] Pavilion: a flatter dome with clearer seams, and more slender columns.
-   - [ ] Garden wall: show more of the pierced screens from the spawn point.
-   - [ ] Minimap: a denser grid of surrounding streets.
-7. Expand the surrounding Shiraz neighborhood and define walkable routes.
-8. Add Iranian streets, sidewalks and residential buildings.
-9. **Phase 3, parked Peugeot 206.** The [foreground hatchback](screenshots/shiraz206.png) uses a Blender model with 13,956 triangles and eight material groups. The [street view](screenshots/phase3Street.png) retains the existing parking footprint. Profile camera probes and rendering on target hardware before expanding the fleet. The Pride remains open. Separate wheels and steering pivots from the static mesh before driving work.
-10. Implement driving physics, steering, braking and vehicle collisions.
+   **Reference match pass (2026-12-25).** Moves the spawn view closer to the garden gate illustration. See the [current view](screenshots/referenceMatch.png). The road bends beyond the car, the garden wall turns its pierced screens to the visitor, the houses are pale and varied, and the light, paving, flowers, hills and dome follow the illustration's colours. Status against the illustration:
+   - [x] Hatchback: shorter, rounder body, flush headlights, clean lower edges and separate wheels.
+   - [x] Player: large flat facets, looser denim and a relaxed standing pose.
+   - [x] Guide and visitors: faceted clothes, looser trousers and matching proportions. Their faces and hands are still simpler than the player's.
+   - [x] Flowers: cupped roses on stems and fuller bougainvillea.
+   - [x] Pavilion: a flatter ribbed dome and more slender columns.
+   - [ ] Garden wall: the pierced screens are larger, but still seen at a shallow angle from the spawn point.
+   - [x] Minimap: real streets, houses and the surrounding grid.
+7. **First pass complete.** `district.ts` joins the garden and a residential block with four streets, crossings, shops and street trees. `node scripts/check-district.mjs` walks the garden loop (151 m), the residential loop (155 m) and the outer loop (294 m) in both directions. Frame time with forced GPU sync in headless Chrome at 1280 × 720 averaged 36 ms against 34–36 ms before the reference work. Still open: walkable steps, interiors and a frame-time pass on target hardware.
+8. **First pass complete.** Streets, painted kerbs, sidewalks and varied town houses line both loops.
+9. **Phase 3, parked Peugeot 206.** The [foreground hatchback](screenshots/shiraz206.png) uses a Blender model with 13,956 triangles and eight material groups. The [street view](screenshots/phase3Street.png) retains the existing parking footprint. Profile camera probes and rendering on target hardware before expanding the fleet. The Pride remains open. The wheels are separate nodes that spin and steer about their hubs.
+10. **First pass complete.** Press E beside the 206 to drive it. See the [driving view](screenshots/driving.png). `node scripts/check-driving.mjs` covers steering, braking, crashes, getting out and a lap of the outer loop in both directions. Still open: a visible driver, engine and tyre sound, damage, kerb height and driving the other parked cars.
 11. Add a functional minimap aligned with player position, heading and objectives.
 12. Add Persian NPC voice acting with synchronized dialogue and subtitles.
 13. Introduce traffic and pedestrians with measured browser performance.

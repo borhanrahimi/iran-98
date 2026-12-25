@@ -20,8 +20,8 @@ Paths below are relative to `src/` unless stated otherwise.
 | --- | --- |
 | Startup | `main.ts` selects the city. `game.ts` connects the renderer, resize handling, controls, simulation, UI and rendering. `loop.ts` limits elapsed time after stalls. |
 | World | `city.ts` defines the city contract. `shiraz.ts` supplies spawn, bounds, guide, mission and scenery. `world.ts` creates the scene with `lighting.ts` and `assets.ts`. |
-| Art | `environment/neighborhood.ts` lays out the street corner and garden, its obstacles and its minimap outlines. `environment/hafezieh.ts` is the earlier garden and is not loaded. The other environment modules own architecture, geometry tools, procedural textures, materials, plants, sky, mountains and water. Keep detail layers and the shared water reflection pass intact. |
-| Movement | `input.ts` handles keys, mouse capture and wheel input. `camera.ts` supplies yaw and probes static scenery collected before actors spawn. `player.ts` owns position, rotation, velocity and bounds. |
+| Art | `environment/neighborhood.ts` lays out the street corner and garden, its obstacles and its minimap outlines. `environment/district.ts` does the same for the surrounding streets. `environment/hafezieh.ts` is the earlier garden and is not loaded. The other environment modules own architecture, geometry tools, procedural textures, materials, plants, sky, mountains and water. Keep detail layers and the shared water reflection pass intact. |
+| Movement | `input.ts` handles keys, mouse capture and wheel input. `camera.ts` supplies yaw and probes static scenery collected before actors spawn. `player.ts` owns position, rotation, velocity and bounds. `vehicle.ts` owns the drivable car. |
 | Characters | `character.ts` builds the procedural rig. `animation.ts` produces its gait. `shirazModel.ts` loads the custom player through `assets.loadGLB` and copies poses. The guide retains the procedural rig. |
 | Interaction | `npc.ts` owns guide proximity and the marker. `dialogue.ts` and `mission.ts` keep conversation visibility and completion separate. `ui.ts` updates the HTML overlay. |
 

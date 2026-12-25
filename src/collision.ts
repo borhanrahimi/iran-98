@@ -5,9 +5,9 @@ import type { Block } from "./city";
 const BODY = 0.3;
 
 /** Pushes the player out of solid footprints, so movement slides along walls and corners. */
-export function createCollider(blocks: Block[] = []) {
+export function createCollider(blocks: Block[] = [], body = BODY) {
   const solids = blocks.map(({ x, z, radius = 0, width = 0, depth = 0, turn = 0 }) => ({
-    x, z, reach: radius && radius + BODY, w: width / 2 + BODY, d: depth / 2 + BODY, cos: Math.cos(turn), sin: Math.sin(turn),
+    x, z, reach: radius && radius + body, w: width / 2 + body, d: depth / 2 + body, cos: Math.cos(turn), sin: Math.sin(turn),
   }));
 
   /** Moves `pos` clear of every block and removes the velocity heading into it. */
