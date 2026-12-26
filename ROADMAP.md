@@ -126,18 +126,97 @@ Rendering pass for milestone 5. Compare both quality settings at 1280 × 720. Pr
 
 ![Hafezieh before and after the graphics pass](docs/images/graphics/entrance.jpg)
 
-Rebuilding on real geography, after phase 25: roads, river, heights and landmarks now follow surveyed data at 1 : 7, with new houses, pavements, traffic circuits, night lighting, Vakil Mosque and Afif Abad Garden. What is done, what is open and the speed on two graphics chips are in [docs/RECONSTRUCTION.md](docs/RECONSTRUCTION.md). Open: brighter bridges at night, the bare ground around the bazaar, more people outside Hafezieh, and retiring the classic street grid.
+Rebuilding on real geography, after phase 25: roads, river, heights and landmarks now follow surveyed data at 1 : 7, with new houses, pavements, traffic circuits, night lighting, Vakil Mosque and Afif Abad Garden. What is done, what is open and the speed on two graphics chips are in [docs/RECONSTRUCTION.md](docs/RECONSTRUCTION.md). What is still open is in phases 26 to 29 below.
 
 ![The whole city on the map](docs/images/rebuild/map.jpg)
 
-26. **Progress and economy.** Save and restore a multi-stop mission, player position and vehicle state across a reload. Add paid taxi jobs, bazaar deliveries, a toman balance, shops for food and clothes, car upgrades and ownership of apartments and garages. Check that reloading cannot duplicate payments.
+## Next steps
 
-27. **Interiors.** Start with a tea house and a supermarket, then homes and traditional restaurants. Verify entry, exit, camera clearance and return positions on foot and near a parked car.
+Each step is small enough for one session. For whoever works on them, person or AI:
 
-28. **Interface and performance.** Add full Persian and English interface localization, individual key rebinding and persistent preferences. Check narrow windows, keyboard navigation and right-to-left layouts. Investigate the 644 map samples over walls, driving route accuracy and the large startup bundle. Compare the same benchmark views before and after asset or rendering changes.
+1. Take the first step that is not ticked, and only that one. Read [AGENTS.md](AGENTS.md) and, for the city, [docs/RECONSTRUCTION.md](docs/RECONSTRUCTION.md) first.
+2. Stay with the files named. Paths are relative to `src/` unless they start with `scripts/` or `docs/`. If a step turns out larger than it looks, split it here before starting.
+3. Finish with **every step's check**: `npx tsc --noEmit`, `npm run build`, every `scripts/check-*.mjs`, `node scripts/check-society.mjs valley`, and PASS on `/smoke.html`. The "Done when" line comes on top of that.
+4. For a change that can be seen, compare a picture before and after. For anything drawn, compare `/performance.html` before and after on the same machine.
+5. Tick the step, write one line under it on what was found or left out, and stop. Never commit or push without being asked.
 
-29. **Travel.** Expand Shiraz first. After save and resume work, connect one Tehran district and verify return travel, objectives and unloading before adding more cities.
+### Phase 26: Faster Eram Garden
 
-Ideas for more of Shiraz: Nasir al-Mulk Mosque, Eram Garden, the Quran Gate and a tea house.
+Eram takes 686 draw calls and 44 ms on Intel UHD 770, against 104 and 28 ms before it moved. The rest of the city must not get slower.
 
-Use the checks in [AGENTS.md](AGENTS.md) at each milestone. Keep expansion work separate from the current player verification phase.
+- [ ] **26.1 Find the cost.** Count draw calls in the "Eram Garden" view of `/performance.html`, grouped by the name of the mesh and its parent, and separately for the shadow pass. Change nothing. *Done when* the ten largest groups are listed here with their numbers.
+- [ ] **26.2 Join what stands still in the garden.** In `cities/shiraz/eram.ts`, merge or instance meshes that share a material. Merged geometry on brick or facade materials needs `tint`, or it turns black. *Done when* the garden looks the same by day and at night with fewer draw calls.
+- [ ] **26.3 Hide what cannot be seen.** Give small things that cast no shadow a `userData.near`, and shorten the reach of parts in `environment/facade.ts` where the change is invisible. *Done when* nothing pops up noticeably while walking up to it.
+- [ ] **26.4 Measure.** Run all views on both graphics chips. *Done when* Eram is at 35 ms or less on the UHD 770, no other view is slower beyond the usual few milliseconds, and the table in `docs/RECONSTRUCTION.md` is updated.
+
+### Phase 27: A livelier city
+
+Most districts show fewer than ten people at a time and nine drivers follow the player. Start after phase 26, because this costs speed.
+
+- [ ] **27.1 Measure the crowd.** Extend `scripts/check-society.mjs valley` to print the people within sight at 09:00, 13:00, 18:00 and 22:00 in Maali Abad, Zand, Ghasrodasht, Afif Abad, Molla Sadra and at the bazaar. *Done when* the numbers are listed here.
+- [ ] **27.2 More reasons to be outside.** Add errands, shop visits and walks for residents near the player in `characters/society.ts`, and places for them in `cities/shiraz/valley.ts`. *Done when* the busy districts show at least 12 people at 18:00, streets are quiet at 02:00 and everyone still reaches their place.
+- [ ] **27.3 People who stand around.** Pairs talking, waiting at bus stops, sitting on benches, shopkeepers at their doors. Reuse the poses in `characters/npc.ts`. *Done when* every busy district has some, and nobody stands inside another person or in a doorway.
+- [ ] **27.4 More drivers.** Raise the number in `cities/shiraz/traffic.ts` step by step from nine to about sixteen, each a vehicle of its own. *Done when* no car gets stuck in ten minutes on any circuit and frame time stays within 3 ms.
+- [ ] **27.5 Parked cars in the districts.** Bays along side streets with `vehicles/parked.ts`, hidden with distance, with collision and map outline from the same constants. *Done when* they block neither pavement, crossing nor traffic.
+- [ ] **27.6 Fit the crowd to the graphics setting.** Fewer people and cars on Low in `graphics.ts`. *Done when* Low is at least as fast as before this phase.
+
+### Phase 28: Visible gaps
+
+- [ ] **28.1 Bridge lamps.** Lamps on the parapets of every bridge in `cities/shiraz/arteries.ts`, lit through `environment/night.ts` with `lightPool`. No point lights. *Done when* each bridge is easy to see at 21:00 and unchanged by day.
+- [ ] **28.2 Ground around the bazaar.** Paving, trees, benches and stalls on the bare earth beside the bazaar, Vakil Mosque and the Arg. *Done when* no large brown area is left between them and all three can still be reached on foot.
+- [ ] **28.3 Shared walls.** Blank side walls of tall houses are large flat areas. Add windows, stains, painted adverts or pipes in `cities/shiraz/frontages.ts`. *Done when* a view along Shariati Boulevard shows no empty wall taller than three floors.
+- [ ] **28.4 Mountain roads.** Barriers on the outer side of bends, warning signs and scattered shrubs on Derak Mountain Road and Baba Kuhi Road. *Done when* a car can still drive both from end to end.
+- [ ] **28.5 One real interchange.** Pick the busiest crossing of Sardaran Highway and give it ramps and a flyover in `cities/shiraz/geography.ts` and `arteries.ts`. *Done when* cars, directions and the map all use it. Only then decide on others.
+- [ ] **28.6 Drive and look.** Drive every main road by day and at night. *Done when* each fault is listed here as a step of its own.
+
+### Phase 29: Retire the classic city
+
+`/?city=shiraz-classic` is the older grid. `valley.ts` still takes parts from its files, so nothing may be deleted before 29.5.
+
+- [ ] **29.1 List what is shared.** For `index.ts`, `plan.ts`, `around.ts`, `suburbs.ts` and `buildings.ts` in `cities/shiraz/`, write down which exports the new city uses, directly or through other files. Change nothing. *Done when* the list is here.
+- [ ] **29.2 Move the shared parts** out of those files into files of the new city, one file at a time. *Done when* `valley.ts` no longer reaches any of the five.
+- [ ] **29.3 Move `check-movement`, `check-driving` and `check-people`** to the new city. *Done when* they pass there and still fail if a wall is moved on purpose.
+- [ ] **29.4 Move `check-map`, `check-district`, `check-cities` and `check-society`** in the same way.
+- [ ] **29.5 Delete the classic city.** Show the list of files first and wait for a yes. *Done when* the address, its files and its mentions in the docs are gone.
+
+### Phase 30: Progress and economy
+
+- [ ] **30.1 Save and load.** Store a version number, player position, time of day, car position and damage, and mission progress in the browser. Damaged or older data starts a fresh game without an error. *Done when* a reload continues in the same place.
+- [ ] **30.2 New game and autosave.** Save after each mission step and when the game is paused; add a new-game button that asks first.
+- [ ] **30.3 A longer mission.** One story with at least four stops across the new city, each a step in the city data. *Done when* it survives a reload at every step.
+- [ ] **30.4 Toman balance.** One module owns the balance and a list of payments, each with its own id. *Done when* a check proves that reloading cannot pay twice.
+- [ ] **30.5 Taxi job.** Pick up a waiting person, follow the directions, drop them off and be paid by distance. *Done when* cancelling, leaving the car and reloading all end cleanly.
+- [ ] **30.6 Bazaar deliveries.** Fetch goods from a stall and bring them to a shop within a time limit.
+- [ ] **30.7 Something to spend it on.** Buy food at one shop and clothes at another.
+- [ ] **30.8 Car upgrades.** Engine, brakes and paint at one garage, kept in the save.
+- [ ] **30.9 Property.** Buy one apartment with a parking bay, where the game can be saved and the car kept.
+
+### Phase 31: Interiors
+
+- [ ] **31.1 One tea house** on an existing street: door, room, camera clearance, two people to talk to. *Done when* entering and leaving works on foot and with a car parked at the door.
+- [ ] **31.2 Reuse it.** Turn what 31.1 needed into one shared way to make a room.
+- [ ] **31.3 Supermarket,** using 30.7 for buying if it exists.
+- [ ] **31.4 Home,** the apartment of 30.9.
+- [ ] **31.5 Traditional restaurant** with a court.
+
+### Phase 32: Interface and performance
+
+- [ ] **32.1 Text in one place.** Move every visible sentence into one table with Persian and English. *Done when* the game looks the same as before.
+- [ ] **32.2 Language switch** in the pause menu, remembered, with right-to-left layout for Persian.
+- [ ] **32.3 Remember settings:** sound and mouse speed, the way `graphics.ts` already keeps the graphics setting.
+- [ ] **32.4 Change keys** one by one, with a warning when a key is used twice.
+- [ ] **32.5 Narrow windows and keyboard only.** Every menu can be used at 800 pixels width and without a mouse.
+- [ ] **32.6 Smaller start.** Split the startup bundle so that the city loads after the first screen. *Done when* the size before and after is noted here.
+- [ ] **32.7 Map leftovers.** Look into the 644 map samples over walls and how closely driving directions follow the road. Skip what phase 29 removed.
+
+### Phase 33: Travel
+
+Start only when phase 30 is finished.
+
+- [ ] **33.1 Leave and return.** Load and unload a city without reloading the page, tried out with a small test city. *Done when* going back and forth ten times does not use more and more memory.
+- [ ] **33.2 One Tehran district** with real coordinates, made as in [docs/CITIES.md](docs/CITIES.md): land and roads only.
+- [ ] **33.3 Fill it** with houses, people, traffic and one landmark.
+- [ ] **33.4 Travel there** by a bus or a flight, with the save, money and car handled.
+- [ ] **33.5 A mission across both cities.** Only then plan the next city.
+
+Use the checks in [AGENTS.md](AGENTS.md) at each milestone.

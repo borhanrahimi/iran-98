@@ -53,12 +53,7 @@ Approximations that are not surveyed:
 
 ## Next steps
 
-1. Drive through the city by day and by night and look at the traffic.
-2. Light on the bridges.
-3. The empty ground around the bazaar.
-4. Move the remaining checks to the new city, then remove the classic one.
-5. Make Eram Garden cheaper to draw: it has six times the draw calls it had.
-6. More people outside Hafezieh. Most quarters show fewer than ten at a time.
+Phases 26 to 29 of [ROADMAP.md](../ROADMAP.md), in small steps.
 
 ## Relocation table
 
