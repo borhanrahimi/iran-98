@@ -46,7 +46,16 @@ export function createMaps(city: City) {
   const side = document.createElement("section"), title = document.createElement("h1"), help = document.createElement("p");
   title.textContent = `${city.name.toUpperCase()} · ${city.persian}`;
   help.textContent = "Click · Set waypoint\nClick it again · Remove\nDrag · Move    Wheel · Zoom\nM or Esc · Close";
-  side.append(title, list, help);
+  const toggle = document.createElement("button");
+  toggle.textContent = "Hide destinations";
+  toggle.setAttribute("aria-expanded", "true");
+  toggle.onclick = () => {
+    title.hidden = list.hidden = help.hidden = !list.hidden;
+    side.classList.toggle("collapsed", list.hidden);
+    toggle.textContent = list.hidden ? "Destinations" : "Hide destinations";
+    toggle.setAttribute("aria-expanded", String(!list.hidden));
+  };
+  side.append(toggle, title, list, help);
   screen.append(sheet, side);
   document.body.append(radar, screen);
   const small = radar.getContext("2d")!, big = sheet.getContext("2d")!;
@@ -225,41 +234,43 @@ export function createMaps(city: City) {
     ground(c, centre[0], centre[1], sheet.width / 2 / zoom, sheet.height / 2 / zoom, zoom > 1.6);
     trace(c, (5 * unit) / zoom);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    // The neighbourhoods, in large faint letters under everything else
+    // Reserve badges first, then fit both scripts into the remaining screen space.
+    const occupied: [number, number, number, number][] = [];
+    const reserve = (x: number, y: number, w: number, h: number) => {
+      if (occupied.some(([a, b, u, v]) => Math.abs(a - x) < w + u && Math.abs(b - y) < h + v)) return false;
+      occupied.push([x, y, w, h]);
+      return true;
+    };
+    const visible = city.places.filter(place => {
+      const [x, y] = toScreen([place.x, place.z]);
+      if (!reserve(x, y, 16 * unit, 16 * unit)) return false;
+      badge(c, x, y, 15 * unit, place.icon);
+      return true;
+    });
     c.textAlign = "center";
     c.textBaseline = "middle";
     c.lineJoin = "round";
-    const large = Math.min(34 * unit, Math.max(12 * unit, 30 * zoom));
-    for (const { x, z, name, persian } of city.quarters ?? []) {
-      const [px, py] = toScreen([x, z]);
-      for (const [text, size, down] of [[persian, large, 0], [name.toUpperCase(), large * 0.46, large * 0.85]] as const) {
-        c.font = `700 ${size}px system-ui, Tahoma`;
-        c.lineWidth = size / 5;
-        c.strokeStyle = "#16181cb0";
-        c.fillStyle = "#ffe9b8d0";
-        c.strokeText(text, px, py + down);
-        c.fillText(text, px, py + down);
-      }
+    c.lineWidth = 4 * unit;
+    c.strokeStyle = "#16181ccc";
+    function label(x: number, y: number, fa: string, en: string, size: number, paint: string) {
+      const font = (n: number) => (c.font = `600 ${n * unit}px system-ui, Tahoma`);
+      font(size);
+      const width = c.measureText(fa).width;
+      font(size * 0.72);
+      if (!reserve(x, y, Math.max(width, c.measureText(en).width) / 2 + 5 * unit, (size + 3) * unit)) return;
+      c.fillStyle = paint;
+      c.strokeText(en, x, y + size * unit * 0.56);
+      c.fillText(en, x, y + size * unit * 0.56);
+      font(size);
+      c.strokeText(fa, x, y - size * unit * 0.46);
+      c.fillText(fa, x, y - size * unit * 0.46);
     }
-    // From far away places close together share one badge; coming nearer shows them all
-    const shown: XZ[] = [], named: XZ[] = [];
-    for (const { x, z, icon, name, persian } of city.places) {
-      const [px, py] = toScreen([x, z]);
-      if (shown.some(([ox, oy]) => Math.hypot(ox - px, oy - py) < 24 * unit)) continue;
-      shown.push([px, py]);
-      badge(c, px, py, 15 * unit, icon);
-      if (named.some(([ox, oy]) => Math.abs(ox - px) < 120 * unit && Math.abs(oy - py) < 48 * unit)) continue;
-      named.push([px, py]);
-      c.textAlign = "center";
-      c.textBaseline = "alphabetic";
-      c.lineWidth = 4 * unit;
-      c.strokeStyle = "#1b1d1fcc";
-      c.fillStyle = "#fff";
-      for (const [text, size, down] of [[persian, 17, 35], [name, 12, 50]] as const) {
-        c.font = `600 ${size * unit}px system-ui, Tahoma`;
-        c.strokeText(text, px, py + down * unit);
-        c.fillText(text, px, py + down * unit);
-      }
+    for (const place of visible) {
+      const [x, y] = toScreen([place.x, place.z]);
+      label(x, y + 37 * unit, place.persian, place.name, zoom < unit ? 14 : 17, "#fff");
+    }
+    if (zoom > 0.45 * unit && zoom < 4 * unit) for (const q of city.quarters ?? []) {
+      label(...toScreen([q.x, q.z]), q.persian, q.name.toUpperCase(), 19, "#ffe9b8d0");
     }
     if (state.objective) diamond(c, ...toScreen([state.objective.position.x, state.objective.position.z]), 12 * unit, GOAL);
     if (waypoint) diamond(c, ...toScreen(waypoint), 12 * unit, GOAL);
@@ -308,13 +319,21 @@ export function createMaps(city: City) {
     }
     held = undefined;
   });
-  sheet.addEventListener("wheel", (event) => {
-    event.preventDefault();
-    const spot = scaled(event), before = toWorld(...spot);
-    zoom = Math.min(26, Math.max(fit() * 0.8, zoom * Math.exp(-event.deltaY * 0.0012)));
-    const after = toWorld(...spot);
+  let target = zoom, focus: XZ = [0, 0], frame = 0;
+  function easeZoom() {
+    const before = toWorld(...focus);
+    zoom += (target - zoom) * 0.32;
+    if (Math.abs(target - zoom) < zoom * 0.002) zoom = target;
+    const after = toWorld(...focus);
     centre = [centre[0] + before[0] - after[0], centre[1] + before[1] - after[1]];
     drawSheet();
+    frame = zoom === target ? 0 : requestAnimationFrame(easeZoom);
+  }
+  sheet.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    focus = scaled(event);
+    target = Math.min(26, Math.max(fit() * 0.8, target * Math.exp(-event.deltaY * 0.0012)));
+    if (!frame) frame = requestAnimationFrame(easeZoom);
   }, { passive: false });
   window.addEventListener("resize", () => { if (!screen.hidden) drawSheet(); });
 
@@ -326,11 +345,13 @@ export function createMaps(city: City) {
     get route() { return route; },
     clear() { waypoint = undefined; },
     toggle(on = screen.hidden) {
-      screen.hidden = !on;
-      if (!on || !state) return;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      screen.hidden = !on || !state;
+      if (screen.hidden) return;
       document.exitPointerLock?.();
       // Open on the whole city, a little to the right of the list
-      zoom = fit();
+      target = zoom = fit();
       centre = [(minX + maxX) / 2 - (innerWidth * sharpness() * 0.1) / zoom, (minZ + maxZ) / 2];
       refresh();
     },

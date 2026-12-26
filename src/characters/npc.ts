@@ -630,7 +630,11 @@ export function createPeople(assets: Assets, city: City) {
         target.wave();
       }
       direct(dt, player, hour);
-      for (const person of crowd) person.update(dt, player, crowd, movers, driving, person === partner, hour, clock);
+      for (const person of crowd) {
+        person.update(dt, player, crowd, movers, driving, person === partner, hour, clock);
+        const p = person.position;
+        if (city.land) p.y = city.land.height(p.x, p.z);
+      }
       marker(target?.position, player, now);
     },
   };

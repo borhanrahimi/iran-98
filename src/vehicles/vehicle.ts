@@ -80,7 +80,8 @@ export function createVehicle(scene: T.Scene, city: City, spec: CarSpec) {
   const mass = spec.mass ?? weigh(body.width, body.depth), SWING = ((body.depth ** 2 + body.width ** 2) / 12) * (spec.bike ? 2.2 : 0.95), [byRear, byFront] = spec.drive ?? [0, 1];
   const damage = createDamage(root, scars);
 
-  const solids = createCollider(city.blocks, PROBE_RADIUS, undefined, city.land);
+  const barriers = city.pedestrian ? [...city.blocks ?? [], ...city.pedestrian] : city.blocks;
+  const solids = createCollider(barriers, PROBE_RADIUS, undefined, city.land);
   /** The car stops at people instead of running them over. */
   let crowd: ReturnType<typeof createCrowd> | undefined;
   /** The other cars, wherever they were left, for people looking for room. */

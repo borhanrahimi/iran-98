@@ -33,6 +33,7 @@ export function createSurface({ map }: Pick<City, "map">) {
 
 /** Recordings of real steps: a soft thump, a hard tap, dry grass and loose grit. See `public/sounds/CREDITS.txt`. */
 const TAKES = { thump: ["carpet-0", "carpet-1", "carpet-3"], tap: 5, grass: 5, grit: 5 } as const;
+const TAKE_COUNT = Object.keys(TAKES).length;
 const FILES = { tap: "concrete", grass: "grass", grit: "snow" } as const;
 type Take = keyof typeof TAKES;
 
@@ -122,7 +123,7 @@ export function createFootsteps(context: BaseAudioContext, output: AudioNode, lo
 
       // The sole follows the heel; a runner lands almost flat
       const sole = at + (0.115 - 0.085 * Math.min(1, force)) * vary(0.2), hard = 0.7 + 0.5 * force, { thump, tap, grass, grit, bright } = MIX[surface];
-      if (takes.size) {
+      if (takes.size === TAKE_COUNT) {
         layer(pick("thump"), at, thump, 0.82 * vary(0.07), "lowpass", 900 * hard, step, 0.004);
         if (tap) layer(pick("tap"), at, tap, 0.86 * vary(0.08), "lowpass", bright * hard * (1 + 0.4 * indoors), step, 0.0015);
         if (grass) layer(pick("grass"), at, grass, 0.95 * vary(0.1), "lowpass", 3800, step, 0.006, 0.3);

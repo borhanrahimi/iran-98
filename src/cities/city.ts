@@ -115,6 +115,10 @@ export interface City {
   cars?: CarSpec[];
   /** Obstacles inside the bounds, except the drivable cars. */
   blocks?: Block[];
+  /** Bays normally occupied by drivable vehicles. */
+  parking?: Block[];
+  /** Pedestrian rights of way closed to vehicles. */
+  pedestrian?: Block[];
   /** Without it the ground is flat, at a height of 0. */
   land?: Land;
   /** Kerbs, humps and hollows that cars feel. Without it the ground is flat. */

@@ -12,7 +12,8 @@
 // Times real frames at fixed places. Reading one pixel back forces the GPU to finish, so each
 // figure covers all the work of a frame. Compare runs only on the same machine and window size.
 import { createRenderer, startGame } from "./src/game";
-import { shiraz } from "./src/cities/shiraz/index";
+import { valley as shiraz } from "./src/cities/shiraz/valley";
+import { carry, SITES } from "./src/cities/shiraz/geography";
 
 const report = document.querySelector("pre");
 const check = (ok, message) => { if (!ok) throw Error(message); };
@@ -34,9 +35,13 @@ try {
   document.body.append(...page.querySelectorAll("header, aside, footer"));
   const { inBazaar } = await import("./src/cities/shiraz/bazaar");
   const { TURN } = await import("./src/cities/shiraz/street");
+  for (const spot of spots) {
+    if (spot[0] === "Eram Garden") [spot[1], spot[2]] = [SITES.eram.x, SITES.eram.z];
+    if (spot[0].startsWith("Airport")) [spot[1], spot[2]] = carry(SITES.airport).point([spot[1] + 250, spot[2] + 520]);
+  }
   for (const spot of spots) if (spot.length === 3) {
     const [name, along, back] = spot;
-    spot.splice(0, 3, name, ...inBazaar(0, along), back ? TURN : TURN + Math.PI);
+    spot.splice(0, 3, name, ...carry(SITES.bazaar).point(inBazaar(0, along)), back ? TURN : TURN + Math.PI);
   }
   const renderer = createRenderer();
   renderer.info.autoReset = false;

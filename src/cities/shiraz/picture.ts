@@ -1,3 +1,4 @@
+import { streets, fields, outline, courts } from "./growth";
 import * as T from "three";
 import type { City } from "../city";
 import { stations } from "./arteries";
@@ -53,8 +54,11 @@ function paint() {
     ground.set([c[0] * tone, c[1] * tone, c[2] * tone, 255], o * 4);
     const grey = (c[0] + c[1] + c[2]) / 3, green = place && (place.area.kind === "garden" || place.area.kind === "village" || place.area.kind === "leafy") ? 1 : 0;
     const wash = (v: number, cool: number) => (grey * 0.55 + v * 0.45) * night * (up > 0 ? 1 + (sun - 1) * up : 1) * cool;
-    if (river < RIVER.half + 1) dark.set([58, 72, 78, 255], o * 4);
+    if (river < RIVER.half + 1) dark.set([101, 89, 75, 255], o * 4);
     else dark.set([wash(c[0], 0.93 - 0.12 * green), wash(c[1], 0.98 + 0.05 * green), wash(c[2], 1.08 - 0.1 * green), 255], o * 4);
+    // The shaded relief ends along the outer ridges beyond the playable streets.
+    const margin = Math.min(i, GW - 1 - i, k, GH - 1 - k) * CELL;
+    dark[o * 4 + 3] = 255 * smooth(margin, 0, 100 + 80 * grain);
   }
   const canvas = (data: Uint8ClampedArray) => { const out = document.createElement("canvas"); out.width = GW; out.height = GH; out.getContext("2d")!.putImageData(new ImageData(data as Uint8ClampedArray<ArrayBuffer>, GW, GH), 0, 0); return out; };
   return { ground: canvas(ground), dark: canvas(dark) };
@@ -78,6 +82,19 @@ export function groundPicture() {
   c.lineJoin = "round";
   const line = (points: XZ[], width: number, paint: string) => { c.beginPath(); for (const [x, z] of points) c.lineTo(x, z); c.lineWidth = width; c.strokeStyle = paint; c.stroke(); };
   const dot = (x: number, z: number, r: number, paint: string) => { c.beginPath(); c.arc(x, z, r, 0, Math.PI * 2); c.fillStyle = paint; c.fill(); };
+  c.fillStyle = "#869462";
+  for (const court of courts) {
+    c.beginPath();
+    for (const point of court) c.lineTo(...point);
+    c.fill();
+  }
+  for (const field of fields) {
+    c.beginPath();
+    for (const point of outline(field)) c.lineTo(...point);
+    c.fillStyle = { wheat: "#beaa67", fallow: "#aa8664", greens: "#849354", orchard: "#788953" }[field.kind];
+    c.fill();
+  }
+  for (const road of streets) line(road.line, road.half * 2, road.half < 2 ? "#bba98e" : "#77736d");
   c.lineCap = "butt";
   line(runway.line, runway.half * 2, "#6b6964");
   line(runway.line, 1.4, "#d8d4c8");
@@ -100,7 +117,7 @@ export function drawnHeights() {
     for (let k = Math.max(0, Math.ceil((z - room - EXTENT.z0) / CELL)); k <= Math.min(GH - 1, (z + room - EXTENT.z0) / CELL); k++) for (let i = Math.max(0, Math.ceil((x - room - EXTENT.x0) / CELL)); i <= Math.min(GW - 1, (x + room - EXTENT.x0) / CELL); i++)
       if (Math.hypot(EXTENT.x0 + i * CELL - x, EXTENT.z0 + k * CELL - z) < room) { const o = k * GW + i; heights[o] = Math.min(heights[o], grid[o] - by); }
   };
-  for (const { line, half, kind } of mains) for (const [x, z] of line) lower(x, z, half + (half === HALF.avenue || kind === "boulevard" ? 6 : 3.4), 0.07);
+  for (const { line, half, kind } of [...mains, ...streets]) for (const [x, z] of line) lower(x, z, half + (half === HALF.avenue || kind === "boulevard" ? 6 : 3.4), 0.07);
   for (const { x, z, r } of rounds) lower(x, z, r + 6, 0.07);
   for (const { x, z } of stations(runway.line, 4)) lower(x, z, runway.half + 4, 0.07);
   for (let k = 0; k < GH; k++) for (let i = 0; i < GW; i++) if (siteAt(EXTENT.x0 + i * CELL, EXTENT.z0 + k * CELL)) heights[k * GW + i] = grid[k * GW + i] - 0.2;

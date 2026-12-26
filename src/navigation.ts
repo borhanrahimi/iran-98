@@ -5,24 +5,39 @@ type XZ = [x: number, z: number];
 const TILE = 8;
 
 /** Walking and driving directions over the same footprints the player and the car collide with. */
+// A fixed city can serve the HUD, destination queries and mission tests from one survey.
+const surveys = new WeakMap<City, ReturnType<typeof surveyCity>>();
 export function createNavigator(city: City) {
+  let route = surveys.get(city);
+  if (!route) surveys.set(city, route = surveyCity(city));
+  return route;
+}
+
+function surveyCity(city: City) {
   const { minX, maxX, minZ, maxZ } = city.bounds, { land } = city;
   /** Grid step in meters: coarser in a very large city. */
-  const CELL = (maxX - minX) * (maxZ - minZ) > 3e6 ? 2 : 1;
+  const CELL = (maxX - minX) * (maxZ - minZ) > 8e6 ? 2 : 1;
   const columns = Math.floor((maxX - minX) / CELL) + 1, rows = Math.floor((maxZ - minZ) / CELL) + 1, size = columns * rows;
   const roads = city.map.filter(({ kind }) => kind === "road").map(({ points }) => points);
+  const paths = city.map.filter(({ kind }) => kind === "paved" || kind === "bazaar").map(({ points }) => points);
   const x = (i: number) => minX + (i % columns) * CELL, z = (i: number) => minZ + Math.floor(i / columns) * CELL;
 
   /** Cost of each cell: 0 is blocked, 1 is best. */
   function survey(room: number, driving: boolean) {
-    const cost = new Uint8Array(size).fill(driving ? 5 : 1);
-    if (driving) for (const road of roads) {
+    const cost = new Uint8Array(size).fill(driving ? 8 : land ? 2 : 1);
+    if (driving || land) for (const road of driving ? roads : paths) {
       const xs = road.map(([px]) => px), zs = road.map(([, pz]) => pz), left = Math.max(0, Math.ceil((Math.min(...xs) - minX) / CELL)), right = Math.min(columns - 1, (Math.max(...xs) - minX) / CELL);
       for (let row = Math.max(0, Math.ceil((Math.min(...zs) - minZ) / CELL)); row <= Math.min(rows - 1, (Math.max(...zs) - minZ) / CELL); row++) for (let c = left; c <= right; c++) if (cost[row * columns + c] !== 1 && inside(road, minX + c * CELL, minZ + row * CELL)) cost[row * columns + c] = 1;
     }
-    // Posts thin enough to step around do not close a doorway to someone on foot
-    // and low kerbs can be stepped onto
-    for (const block of city.blocks ?? []) if (!block.span || block.span[1] > (land?.height(block.x, block.z) ?? 0)) if (driving || (block.top ?? 1) > 0.2 || block.basin) if (driving || !block.radius || block.radius >= 0.2) stamp(cost, block, room);
+    if (driving) for (const lane of city.pedestrian ?? []) stamp(cost, lane, room);
+    if (!driving) for (const bay of city.parking ?? []) stamp(cost, bay, 0.95);
+    // Thin bollards can stop a walker at the mouth of a narrow lane.
+    for (const block of city.blocks ?? []) {
+      if (block.span && block.span[1] <= (land?.height(block.x, block.z) ?? 0)) continue;
+      if (!driving && (block.top ?? 1) <= 0.2 && !block.basin) continue;
+      const post = !driving && block.radius && block.radius < 0.2;
+      if (!post || land) stamp(cost, block, post ? 0.41 : room);
+    }
     if (land) for (let i = 0; i < size; i++) if (cost[i] && land.barrier(x(i), z(i))) cost[i] = 0;
     return cost;
   }
@@ -115,7 +130,7 @@ export function createNavigator(city: City) {
   }
 
   const grids = new Map<boolean, { cost: Uint8Array; whole: ReturnType<typeof overview> }>();
-  for (const driving of [false, true]) { const cost = survey(driving ? 0.95 : 0.35, driving); grids.set(driving, { cost, whole: overview(cost) }); }
+
   const best = new Float32Array(size), cameFrom = new Int32Array(size);
 
   /** Nearest open cell to a point. */
@@ -147,7 +162,12 @@ export function createNavigator(city: City) {
 
   /** Shortest way as world points, ending as near the goal as it can be reached. */
   return function route(from: XZ, to: XZ, driving = false): XZ[] {
-    const { cost, whole } = grids.get(driving)!;
+    let graph = grids.get(driving);
+    if (!graph) {
+      const cost = survey(driving ? 0.95 : land ? 0.55 : 0.35, driving);
+      grids.set(driving, graph = { cost, whole: overview(cost) });
+    }
+    const { cost, whole } = graph;
     const start = snap(cost, ...from), goal = snap(cost, ...to);
     if (start < 0 || goal < 0) return [from, to];
     const reachable = (cell: number) => cell >= 0 && whole.patch[cell] >= 0 && whole.region[whole.patch[cell]] === whole.region[whole.patch[start]];

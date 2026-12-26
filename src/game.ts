@@ -392,7 +392,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
     const overheard = dialogue.open || driving ? undefined : people.overheard(player.position);
     if (overheard) {
       const { person: { position }, line } = overheard;
-      mouth.set(position.x, line.height, position.z).project(camera);
+      mouth.set(position.x, position.y + line.height, position.z).project(camera);
       const shown = mouth.z < 1 && Math.abs(mouth.x) < 0.95 && Math.abs(mouth.y) < 0.95;
       renderUI.overhear(shown ? line : undefined, (mouth.x + 1) / 2 * innerWidth, (1 - mouth.y) / 2 * innerHeight - 6);
       audio.speak({ ...hear(position.x, position.z), high: line.high }, dt);

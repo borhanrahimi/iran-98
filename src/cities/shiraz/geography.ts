@@ -93,6 +93,8 @@ export const mains: Way[] = [
   way("Afif Abad Street", "خیابان عفیف‌آباد", "avenue", [[510, 437], [532, 476], [524, 500], [490, 522]]),
   way("Karim Khan Street", "خیابان کریم‌خان", "boulevard", [[692, 379], [688, 408], [680, 436], [683, 470], [694, 500], [677, 532]]),
   way("Lotf Ali Khan Street", "خیابان لطفعلی‌خان", "avenue", [[874.8, 340.5], [874, 352], [866, 370], [860, 400], [854, 430], [846, 458], [850, 492], [862, 530], [866, 572], [880, 625], [905, 658], [930, 685]]),
+  way("Zand slip east", "زند", "rural", [[1230, 570], [1262, 581], [1287, 585], [1319, 568]]),
+  way("Zand slip south", "زند", "rural", [[1230, 570], [1260, 588], [1280, 613], [1284, 655]]),
   way("Zand Boulevard", "بلوار زند", "boulevard", [[680, 436], [740, 442], [800, 436], [854, 430], [915, 438], [972, 464], [1037, 484], [1080, 496], [1120, 520], [1164, 550], [1230, 570], [1308, 594]]),
   way("Riverside Boulevard", "بلوار ساحلی", "avenue", [[1308, 594], [1338, 636], [1384, 684], [1440, 702], [1500, 706], [1560, 722], [1602, 742], [1652, 776], [1700, 800]]),
   way("Kazerun Gate Street", "خیابان دروازه کازرون", "avenue", [[694, 500], [756, 482], [810, 468], [846, 458]]),
@@ -256,7 +258,10 @@ export const bed: number[] = [];
   const floor = new Float32Array(GW * GH), reach = RIVER.half + RIVER.bank;
   RIVER.line.forEach(([x, z], s) => {
     for (let k = Math.max(0, Math.ceil((z - 34 - EXTENT.z0) / CELL)); k <= Math.min(GH - 1, (z + 34 - EXTENT.z0) / CELL); k++) for (let i = Math.max(0, Math.ceil((x - 34 - EXTENT.x0) / CELL)); i <= Math.min(GW - 1, (x + 34 - EXTENT.x0) / CELL); i++) {
-      const o = k * GW + i, d = Math.hypot(EXTENT.x0 + i * CELL - x, EXTENT.z0 + k * CELL - z);
+      const o = k * GW + i;
+      // Compress the gravel flats between bends without moving the bank crest.
+      const distance = Math.hypot(EXTENT.x0 + i * CELL - x, EXTENT.z0 + k * CELL - z);
+      const d = distance + 4 * noise(x, z, 110, 93) * Math.max(0, 1 - Math.abs(distance - RIVER.half) / RIVER.bank);
       if (d < stream[o]) { stream[o] = d; floor[o] = bed[s]; }
     }
   });
@@ -374,7 +379,9 @@ const parts = new Int16Array(PW * PH).fill(-1);
 /** The district of a place and how deep in the city it lies: 0 at the foot of the mountains, 1 far from them. */
 export function areaAt(x: number, z: number) {
   const i = Math.floor((x - EXTENT.x0) / PATCH), k = Math.floor((z - EXTENT.z0) / PATCH), part = i < 0 || k < 0 || i >= PW || k >= PH ? -1 : parts[k * PW + i];
-  return part < 0 ? undefined : { area: areas[part], deep: clamp(-beyond(x, z) / 170, 0, 1) };
+  // The built-up valley ends in foothill villages before either countryside exit.
+  const end = Math.min(x - REACH.minX, REACH.maxX - x) - 145 + 74 * noise(x, z, 130, 103);
+  return part < 0 || end <= 0 ? undefined : { area: areas[part], deep: clamp(Math.min(end, -beyond(x, z)) / 170, 0, 1) };
 }
 /** Middle and reach of each district, for its name on the map and on the way in. */
 export const quarters: NonNullable<City["quarters"]> = areas.map(({ name, persian }, a) => {

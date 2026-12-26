@@ -1,3 +1,4 @@
+import { streets } from "./growth";
 import * as T from "three";
 import type { Block, City } from "../city";
 import { at, tint, type Clock } from "../../environment/kit";
@@ -6,7 +7,7 @@ import type { Bump } from "../../vehicles/road";
 import { bed, bridgeAt, bridges, mains, noise, rounds, runway, siteAt, SITES, soil, trickle, type Bridge, type RoadKind } from "./geography";
 import type { StreetMaterials } from "./neighborhood";
 import { kerbLine } from "./road";
-import { strip, type XZ } from "./street";
+import { STREET, strip, world, type XZ } from "./street";
 
 // The main roads, roundabouts, bridges and the river, laid over the land of `geography.ts`. What is drawn, what is solid,
 // what wheels feel and what the map shows all come from the same stations along each road.
@@ -45,7 +46,7 @@ export function carriage(x: number, z: number) {
 // Junctions: what of a kerb, a median or a painted line lies on the asphalt of another road
 const BLOCK = 24, WIDEST = 16;
 const beside = new Map<number, { road: number; ax: number; az: number; dx: number; dz: number; half: number }[]>(), key = (i: number, k: number) => i * 4096 + k;
-ways.forEach(({ line, half }, road) => {
+[...ways, ...streets].forEach(({ line, half }, road) => {
   for (let s = 0; s < line.length - 1; s++) {
     const [ax, az] = line[s], [bx, bz] = line[s + 1], room = half + WIDEST;
     for (let i = Math.floor((Math.min(ax, bx) - room) / BLOCK); i <= Math.floor((Math.max(ax, bx) + room) / BLOCK); i++) for (let k = Math.floor((Math.min(az, bz) - room) / BLOCK); k <= Math.floor((Math.max(az, bz) + room) / BLOCK); k++) {
@@ -119,14 +120,33 @@ export const arteryKerbs: Bump[] = [
 const ribbon = (list: Station[], half: number): XZ[] => [...list.map((p) => shift(p, half)), ...[...list].reverse().map((p) => shift(p, -half))];
 const pieces = (list: Station[], n: number) => Array.from({ length: Math.ceil((list.length - 1) / n) }, (_, i) => list.slice(i * n, i * n + n + 1));
 const circle = (x: number, z: number, r: number, n = 28): XZ[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * Math.PI * 2), z + r * Math.sin((i / n) * Math.PI * 2)]);
-const course = stations(trickle, 8), WATER = 4.2;
+const course = stations(trickle, 8), WATER = 1.35;
 const wideness = (run: number) => WATER * (1 + 0.35 * noise(run, 0, 60, 71));
 const strait = stations(runway.line, 20);
+const lanes = streets.map(({ line, half, kind }) => ({ half, foot: kind === "alley" && half < 2, at: stations(line, 3) }));
+// Overlap both ends of the short join between the hand-built kerbs and the
+// first curved segment. Use the same asphalt ribbon for the map and terrain.
+const lotf = mains.find(w => w.name === "Lotf Ali Khan Street")!;
+const approach = world((STREET.eastKerb + STREET.westKerb) / 2, STREET.from - 3);
+lanes.push({ foot: false, half: lotf.half, at: stations([approach, ...lotf.line.slice(0, 2)]) });
+// Leave vehicle crossings open at intersections, including where an alley
+// branches directly from an arterial. Both driving GPS and tyres use these strips.
+export const pedestrian: Block[] = lanes.flatMap(({ foot, at, half }, index) => {
+  if (!foot) return [];
+  const blocks: Block[] = [];
+  for (let i = 1; i < at.length; i++) {
+    const a = at[i - 1], b = at[i];
+    const segment = strip([a.x, a.z], [b.x, b.z], half * 2);
+    if (!crossed(segment.x, segment.z, ways.length + index, half + 1.6)) blocks.push(segment);
+  }
+  return blocks;
+});
 export const arteryMap: City["map"] = [
-  ...pieces(course, 5).map((list) => ({ kind: "water" as const, points: ribbon(list, WATER + 1) })),
+  ...pieces(course, 5).map((list) => ({ kind: "water" as const, points: [...list.map(p => shift(p, wideness(p.run))), ...list.slice().reverse().map(p => shift(p, -wideness(p.run)))] })),
   ...ways.filter((way) => way.paved).flatMap(({ at: all, half }) => pieces(all, 14).map((list) => ({ kind: "paved" as const, points: ribbon(list, half + PAVEMENT) }))),
   ...rounds.map(({ x, z, r }) => ({ kind: "paved" as const, points: circle(x, z, r + PAVEMENT) })),
   { kind: "paved", points: ribbon(strait, runway.half) },
+  ...lanes.flatMap(({ at, half, foot }) => pieces(at, 6).map(list => ({ kind: foot ? "paved" as const : "road" as const, points: ribbon(list, half) }))),
   ...ways.flatMap(({ at: all, half }) => pieces(all, 14).map((list) => ({ kind: "road" as const, points: ribbon(list, half) }))),
   ...rounds.map(({ x, z, r }) => ({ kind: "road" as const, points: circle(x, z, r) })),
   ...rounds.map(({ x, z, island }) => ({ kind: "park" as const, points: circle(x, z, island, 20) })),
@@ -196,6 +216,9 @@ export function buildArteries(parent: T.Object3D, m: StreetMaterials, clock: Clo
     out.quad(bl, al, up(al), up(bl), 2, paint);
   };
 
+  for (const { at, half, foot } of lanes) {
+    for (let i = 1; i < at.length; i++) lay(at[i - 1], at[i], -half, half, foot ? "pavement" : "asphalt", 4, -0.01);
+  }
   ways.forEach((way, r) => {
     const { at: all, half, middle, kind } = way;
     for (let i = 0; i < all.length - 1; i++) {

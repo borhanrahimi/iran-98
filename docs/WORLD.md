@@ -31,7 +31,7 @@ Every shop front and bazaar stall has its own name and colours. They sell spices
 
 ## The map
 
-![The full map with a route to Vakil Bazaar](images/map.jpg)
+![Shiraz in the valley](images/shiraz-after.png)
 
 - The corner map turns with the camera. Press M for the full map, which keeps north at the top and pauses the game.
 - Drag to move the full map and use the wheel to zoom. Click anywhere, or choose a place from the list, to set a waypoint. Click the waypoint again to remove it.
@@ -71,9 +71,10 @@ This is about Shiraz. For a new city see [CITIES.md](CITIES.md).
 
 **A bazaar stall.** Add an entry to `stalls` in `src/cities/shiraz/bazaar.ts` with its own name and colour. Nothing in the game appears twice: shops in `src/cities/shiraz/signs.ts`, houses, figures and vehicles are each used once, so add a new one instead of repeating an old one.
 
-If the walkable area grows, extend `bounds` in `src/cities/shiraz/index.ts` too. Then run:
+If the walkable area grows, extend `bounds` in `src/cities/shiraz/geography.ts` too. Then run:
 
 ```sh
+node scripts/check-valley.mjs
 node scripts/check-map.mjs
 node scripts/check-people.mjs
 node scripts/check-cities.mjs
@@ -84,8 +85,18 @@ npm run build
 
 ## Street furniture
 
-[furniture.ts](../src/cities/shiraz/furniture.ts) places street-name plates, traffic signs, the newspaper kiosk, bollards and planters. Every crossing of the wider city gets its two street names on one corner and a traffic sign on another, where there is room. Bus shelters are an `Extra` in `plan.ts` and `buildings.ts`. A new street needs its Persian name in `NAMES`. Run `check-society.mjs` and `check-people.mjs` after moving anything: they fail when it stands in somebody's way.
+[furniture.ts](../src/cities/shiraz/furniture.ts) places street-name plates, traffic signs, the newspaper kiosk, bollards and planters. In the classic layout, every crossing of the wider city gets its two street names on one corner and a traffic sign on another, where there is room. Bus shelters are an `Extra` in `plan.ts` and `buildings.ts`. A new street needs its Persian name in `NAMES`. Run `check-society.mjs` and `check-people.mjs` after moving anything: they fail when it stands in somebody's way.
 
-## Draft of an organic Shiraz
 
-`/?city=shiraz-new` opens a draft with a valley, a dry river, curved main roads and bridges, and no buildings yet. It lives in `valley.ts`, `arteries.ts`, `geography.ts`, `picture.ts` and `growth.ts`, on uneven ground from `src/environment/terrain.ts`. It has not been reviewed on screen, and the game as it is played does not use it. The main roads, rivers and neighbourhoods were drawn by hand after OpenStreetMap (© OpenStreetMap contributors, ODbL), simplified and shortened to about a seventh. [city-plan.png](images/city-plan.png) shows an earlier version.
+## The valley layout
+
+Open `/` or `/?city=shiraz` for the valley. The earlier `shiraz-new` address also works. See [the spawn](images/shiraz-spawn.png) and [the zoomed map](images/shiraz-centre.png). Use `/?city=shiraz-classic` for the [previous street grid](images/shiraz-before.png). The main roads, rivers and neighbourhoods were drawn by hand after OpenStreetMap (? OpenStreetMap contributors, ODbL), simplified and shortened to about a seventh.
+
+- `geography.ts` defines the terrain, Khoshk, sites, roundabouts and chord-length Catmull-Rom arterials. The district survey separates land along roads and riverbanks.
+- `growth.ts` branches streets from existing road samples using the slope and district type. It reserves sites and roads before fitting rotated footprints along frontages. A separate seed fills the remaining ground with fields.
+- `arteries.ts` uses the same sections for the street meshes and map polygons. `picture.ts` paints distant roads, gravel, orchards and yards. `frontages.ts` batches buildings and orchard trees by location.
+- `valley.ts` places the hand-built sites, map outlines, residents and destinations. For example, transform a bazaar point with `carry(SITES.bazaar).point(inBazaar(x, z))` before using it in the valley.
+- `navigation.ts` surveys the outlines, collision blocks, terrain barriers and bridge decks at one metre spacing. It builds a separate graph for each travel mode on first use. Road travel costs less for drivers. Paved paths cost less for walkers.
+- Click **Hide destinations** for more room. Wheel zoom follows the cursor. The map fits Persian and English place names around the visible badges.
+
+Run `node scripts/preview-valley.mjs` to regenerate the [road-only plan](images/shiraz-roads.svg). Run `node scripts/check-valley.mjs` for generated building clearance, bridges, traffic, landmark walks and driving approaches. `check-map.mjs` still exercises the classic layout.

@@ -3,14 +3,14 @@ import type { Block, City, Person } from "../city";
 import { buildFrame, createTerrain, type Relief } from "../../environment/terrain";
 import { HAZE } from "../../environment/sky";
 import { AIRPORT, airportBlocks, airportMap, buildAirport } from "./airport";
-import { arteryBlocks, arteryKerbs, arteryMap, buildArteries } from "./arteries";
+import { arteryBlocks, arteryKerbs, arteryMap, buildArteries, pedestrian, ways } from "./arteries";
 import { BAZAAR, bazaarBlocks, bazaarMap, buildBazaar, inBazaar } from "./bazaar";
 import { buildEast, eastBlocks, eastMap, eastRoadMap } from "./east";
 import { buildEram, eramBlocks, eramMap } from "./eram";
 import { carry, CELL, EXTENT, GH, GW, land, levelOf, quarters, REACH, rounds, SITES, type Site } from "./geography";
 import { shiraz } from "./index";
 import { buildMosque, mosqueBlocks, mosqueMap } from "./mosque";
-import { blocks as coreBlocks, buildNeighborhood, gardenMap, streetMap, type Surroundings } from "./neighborhood";
+import { blocks as coreBlocks, buildNeighborhood, gardenMap, parking, streetMap, type Surroundings } from "./neighborhood";
 import { buildPark, parkBlocks, parkMap } from "./park";
 import { chart, drawnHeights, groundPicture } from "./picture";
 import { ROUND } from "./plan";
@@ -22,9 +22,11 @@ import { buildOldQuarter } from "./skyline";
 import { TURN, type XZ } from "./street";
 import { buildWest, westBlocks, westMap } from "./west";
 
-// The new Shiraz: hills, a river and curved main roads from `geography.ts`, with everything built by hand moved to where
-// it belongs. FIRST STAGE: the side streets, houses, trees, residents and other drivers are still missing, so this is
-// opened as a draft at /?city=shiraz-new while `index.ts` stays the city that is played.
+import { houses, fields, outline, courts, delgosha, streets } from "./growth";
+import { buildFrontages } from "./frontages";
+import { traffic } from "./traffic";
+import { society } from "./society";
+import { loop } from "../../vehicles/routes";
 
 const gaz = rounds.find(({ name }) => name === "Falakeh Gaz")!;
 const FLAME: Site = { name: "Falakeh Gaz", from: [ROUND.x, ROUND.z], x: gaz.x, z: gaz.z, width: 2 * gaz.r, depth: 2 * gaz.r, turn: 0, level: land.height(gaz.x, gaz.z) };
@@ -62,6 +64,7 @@ const buildAround: Surroundings = (parent, m, clock, scene) => {
   let show: ReturnType<typeof buildArteries> | undefined;
   const terrain = createTerrain(parent, relief, groundPicture(), (tile, close) => show?.(tile, close));
   show = buildArteries(parent, m, clock, terrain.tileAt);
+  buildFrontages(parent);
   // The far side of the valley stays in sight
   scene.fog = new T.Fog(HAZE, 110, 3000);
 
@@ -101,22 +104,58 @@ const buildAround: Surroundings = (parent, m, clock, scene) => {
   };
 };
 
+// A return run on the undivided avenue, using the same normals as the asphalt.
+const run = ways.find(w => w.name === "Abunasr Road")!.at.slice(12, 145);
+const lane = (side: number) => run.map(({ x, z, rx, rz }): XZ => [x + side * rx, z + side * rz]);
+const ring = loop([lane(2.65), lane(-2.65).reverse()]);
+// Keep paths inside the hand-authored sites. In residential districts connect
+// front doors and shops to the lane that supplied the plot.
+const footways = society.ways.flatMap(chain => {
+  const site = homeOf(chain[0]);
+  return site && chain.every(p => homeOf(p) === site) ? [chain.map(carry(site).point)] : [];
+});
+const neighbourhoods = streets.filter((w, i) => w.half < 2 || i % 6 === 0);
+const doors = houses.filter(h => neighbourhoods.includes(h.street)).map(h => {
+  const out = h.front * (h.depth / 2 + 0.9);
+  return { x: h.x + out * Math.sin(h.turn), z: h.z + out * Math.cos(h.turn), turn: h.turn + (h.front < 0 ? Math.PI : 0) };
+});
+
 const moved = move(BAZAAR.gate)!;
 export const valley: City = {
   ...shiraz,
-  label: "SHIRAZ / 071 · NEW",
   bounds: REACH,
   land,
   chart,
-  blocks: [...coreBlocks, ...arteryBlocks, ...solids.flatMap(([site, list]) => carry(site).blocks(list))],
+  parking,
+  pedestrian,
+  blocks: [...coreBlocks, ...houses, ...arteryBlocks, ...solids.flatMap(([site, list]) => carry(site).blocks(list))],
   road: { ...road, bumps: [...road.bumps, ...arteryKerbs] },
-  map: [...streetMap, ...arteryMap, ...outlines.flatMap(([site, list]) => carry(site).map(list)), ...gardenMap],
+  map: [
+    ...courts.map(points => ({ kind: "garden" as const, points })),
+    ...fields.map(f => ({ kind: "garden" as const, points: outline(f) })),
+    ...houses.map(h => ({ kind: "house" as const, points: outline(h) })),
+    ...streetMap, ...arteryMap, ...outlines.flatMap(([site, list]) => carry(site).map(list)), ...gardenMap],
   airport: { desk: move(AIRPORT.desk)!, arrival: move(AIRPORT.arrival)! },
   people,
-  places: shiraz.places.map((place) => { const at = place.name === "Bazaar Gate" ? moved : move([place.x, place.z]); return at ? { ...place, x: at[0], z: at[1] } : place; }),
+  places: [{ name: "Delgosha Garden", persian: "باغ دلگشا", x: delgosha.x, z: delgosha.z, radius: 26, icon: "eram" }, ...shiraz.places.map((place) => { const at = place.name === "Bazaar Gate" ? moved : move([place.x, place.z]); return at ? { ...place, x: at[0], z: at[1] } : place; })],
   quarters,
-  // Both need the streets and houses of the next stage
-  traffic: undefined,
-  society: undefined,
+  traffic: { ...traffic, routes: { avenue: traffic.routes.avenue, garden: traffic.routes.garden, town: traffic.routes.town, ring } },
+  society: {
+    ...society,
+    ways: [...footways, ...neighbourhoods.map(w => w.line)],
+    homes: [
+      ...society.homes.filter(h => homeOf([h.x, h.z]) === SITES.core),
+      ...doors.filter((_, i) => i % 2 === 0).map(door => ({ ...door, people: 2 })),
+    ],
+    places: [
+      ...society.places.flatMap(p => {
+        const site = homeOf([p.x, p.z]);
+        if (!site) return [];
+        const [x, z] = carry(site).point([p.x, p.z]);
+        return [{ ...p, x, z, turn: p.turn + site.turn }];
+      }),
+      ...doors.filter((_, i) => i % 2 === 1).map(door => ({ ...door, doing: "shop" as const })),
+    ],
+  },
   build: (scene, assets) => buildNeighborhood(scene, assets, buildAround),
 };

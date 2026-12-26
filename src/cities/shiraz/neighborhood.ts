@@ -108,6 +108,16 @@ const STREET_CARS = ([
 export function parkedCars() { return [...STREET_CARS, ...districtCars, ...hotelCars]; }
 /** Every parked car that can be driven, next to those made in parts. */
 export const garage = [GARAGE.hatchback, GARAGE.paykan, ...PATROLS.map(({ spec }) => spec), ...JAVANANS.map(({ spec }) => spec), ...parkedCars().map(({ kind }) => specFor(kind))];
+/** Parking bays to avoid when planning a walk, including the curved kerb. */
+export const parking = [
+  ...carBlocks(GARAGE.hatchback, ...world(CAR.x, CAR.z), CAR.turn + TURN),
+  ...carBlocks(GARAGE.paykan, ...world(PAYKAN.x, PAYKAN.z), PAYKAN.turn + TURN),
+  ...[...PATROLS.filter(p => !p.east), ...JAVANANS]
+    .flatMap(({ at, spec }) => carBlocks(spec, ...world(at.x, at.z), at.turn + TURN)),
+  ...STREET_CARS.flatMap(({ x, z, turn, kind }) => carBlocks(specFor(kind), ...world(x, z), turn + TURN + Math.atan(bend(z).slope))),
+  ...[...districtCars, ...hotelCars].flatMap(({ x, z, turn, kind }) => carBlocks(specFor(kind), x, z, turn)),
+  ...PATROLS.filter(p => p.east).flatMap(({ at }) => carBlocks(GARAGE.patrol, at.x, at.z, at.turn)),
+];
 /** The big shade tree, in world coordinates. It stands on the wide pavement, clear of the road and the way to the gate. */
 const TREE: XZ = [6.2, 10.4];
 const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];

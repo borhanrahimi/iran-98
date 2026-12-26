@@ -39,7 +39,7 @@ const courtTrees: XZ[] = [[-7.6, 4], [7.6, 4], [-7.6, 14], [7.6, 14]].map(([x, z
 const benches: XZ[] = [[-5, 9], [5, 9]].map(([x, z]) => [x, COURT_FROM + z]);
 /** Orange trees that shade the square in front of the portal. */
 const squareTrees: XZ[] = [[-5, -11], [-5, -18], [-5, -25], [5.2, -11], [5.2, -18]];
-const bollards: XZ[] = [-1.05, 0, 1.05].map((x) => [x, -1.2]);
+const bollards: XZ[] = [-0.87, 0.87].map((x) => [x, -1.2]);
 
 /** The court's flat roof, reached by a stair along its west wall. */
 const ROOF = 5.2, STAIR = { from: COURT_FROM + 5.5, inner: -9.5, steps: 26, run: 0.3 };

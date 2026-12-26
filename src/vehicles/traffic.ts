@@ -30,7 +30,7 @@ export interface Traffic {
   /** Number of the first driver's plate. The parked cars must not use it or those after it. */
   firstPlate: number;
 }
-type Streets = Pick<City, "blocks" | "map" | "plates" | "road">;
+type Streets = Pick<City, "blocks" | "map" | "plates" | "road" | "land">;
 /** Share of the drivers on the road by the hour: a morning and an evening rush, and quiet nights. */
 const BUSY: [hour: number, share: number][] = [[0, 0.34], [5, 0.34], [7.5, 1], [9.5, 0.8], [15, 0.8], [17, 1], [20.5, 0.9], [23, 0.45], [24, 0.34]];
 export function busyness(hour: number) {
@@ -126,7 +126,7 @@ export function createTraffic(scene: T.Scene, city: Streets, traffic: Traffic) {
       car.rise = damp(car.rise, (front + back) / 2, 16, dt);
       car.tip = damp(car.tip, -Math.atan((front - back) / 2 / axle), 16, dt);
     }
-    car.position.y += car.rise;
+    car.position.y += car.rise + (city.land?.height(car.position.x, car.position.z) ?? 0);
     car.lean = damp(car.lean, spec.lean * clamp((bend * car.speed * car.speed) / 9.8, -0.5, 0.5), 5, dt || 1);
     root.rotation.set(car.dive + car.tip, car.heading, -car.lean, "YXZ");
     state.steer.value = clamp(Math.atan(bend * spec.length * 0.62) + slew, -0.6, 0.6);

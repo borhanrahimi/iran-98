@@ -27,7 +27,7 @@ try {
     }
   };
   const { startGame } = await import("./src/game");
-  const { shiraz } = await import("./src/cities/shiraz/index");
+  const shiraz = await (await import("./src/cities/index")).loadCity("shiraz");
   const { effects } = await startGame(shiraz, renderer);
   let now = performance.now() + 100;
   let steady = false;
@@ -225,6 +225,10 @@ try {
   check(far.textContent.endsWith(" m"), "distance to the objective");
   key("KeyM"); key("KeyW"); tick(10);
   check(!atlas.hidden && pos.z === 10, "city waits while the map is open");
+  const collapse = atlas.querySelector("[aria-expanded]");
+  collapse.click();
+  check(atlas.querySelector("ul").hidden, "map destinations collapse");
+  collapse.click();
   [...atlas.querySelectorAll("button")].find(b => b.textContent.includes("Vakil Bazaar")).click();
   key("KeyW", false); key("Escape"); tick();
   check(atlas.hidden && far.textContent.startsWith("Waypoint · ") && parseInt(far.textContent.slice(11)) > 70, "waypoint to the bazaar: " + far.textContent);
@@ -241,7 +245,13 @@ try {
     }
   };
   function follow(goal, near) {
-    for (const [x, z] of navigate([pos.x, pos.z], goal).slice(1)) for (let i = 0; Math.hypot(x - pos.x, z - pos.z) > 0.7 && Math.hypot(goal[0] - pos.x, goal[1] - pos.z) > near; i++) {
+    // Follow long diagonal legs in short stages, keeping keyboard input on the GPS line.
+    const path = navigate([pos.x, pos.z], goal);
+    const steps = path.slice(1).flatMap(([x, z], i) => {
+      const [a, b] = path[i], n = Math.ceil(Math.hypot(x - a, z - b) / 1.5);
+      return Array.from({ length: n }, (_, k) => [a + (x - a) * (k + 1) / n, b + (z - b) * (k + 1) / n]);
+    });
+    for (const [x, z] of steps) for (let i = 0; Math.hypot(x - pos.x, z - pos.z) > 0.7 && Math.hypot(goal[0] - pos.x, goal[1] - pos.z) > near; i++) {
       check(i < 900, `stuck at ${pos.x.toFixed(1)}, ${pos.z.toFixed(1)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}`);
       const dx = x - pos.x, dz = z - pos.z;
       steer([dx > 0.25 ? "KeyD" : dx < -0.25 ? "KeyA" : "", dz > 0.25 ? "KeyS" : dz < -0.25 ? "KeyW" : ""]);
