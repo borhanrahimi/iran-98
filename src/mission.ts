@@ -1,4 +1,4 @@
-import type { City } from "./city";
+import type { City } from "./cities/city";
 
 /** A list of people to visit in order. Talking to the right one moves it on. */
 export function createMission({ steps, completed }: City["mission"]) {

@@ -18,9 +18,9 @@ The look follows photographs of the real city. The main street borrows from Zand
 | Arg of Karim Khan | ارگ کریم‌خان | Fortress wall, patterned towers and the tiled picture of Rostam, at the north end of the boulevard |
 | Vakil Bazaar | بازار وکیل | Vaulted lane of shops and a domed crossroads with a fountain, carpets and Haj Rahim |
 | Caravanserai | کاروانسرا | Open court behind the bazaar with a pool, orange trees and day beds. A stair on its west wall leads to the roof |
-| Chamran Grand Hotel | هتل بزرگ چمران | A 25-floor tower east of the garden, reached from the crossing on the east street. Forecourt with a pool, and a lobby with reception, cafe and sofas that can be walked into. The upper floors are scenery |
+| Chamran Grand Hotel | هتل بزرگ چمران | A white twin tower of 21 floors with sloping peaks, east of the garden, reached from the crossing on the east street. Forecourt with a pool, and a lobby with reception, cafe and sofas that can be walked into. The upper floors are scenery |
 
-The hotel is named after the real one on Chamran Boulevard, but its façade, forecourt and position are inventions.
+The hotel is named after the real one on Chamran Boulevard. Its tower, glass lift, orange stone base and red sign follow photographs of it. The forecourt, lobby, number of floors and position are inventions.
 
 Every shop front and bazaar stall has its own name and colours. They sell spices, carpets, fabric, copper, ceramics, and nuts and sweets. They are scenery; nothing can be bought yet.
 
@@ -49,30 +49,33 @@ R starts again from the beginning. Progress is not saved.
 
 Units are meters. In world coordinates +X is east and +Z is south, so north is -Z. The spawn point is near the origin.
 
-- Main street: lay things out as `(across, along)` on a straight road and convert with `world()` from `src/environment/street.ts`.
-- Bazaar: use `inBazaar(x, z)` from `src/environment/bazaar.ts`. The lane runs along x = 0, and z grows from the gate towards the caravanserai.
+- Main street: lay things out as `(across, along)` on a straight road and convert with `world()` from `src/cities/shiraz/street.ts`.
+- Bazaar: use `inBazaar(x, z)` from `src/cities/shiraz/bazaar.ts`. The lane runs along x = 0, and z grows from the gate towards the caravanserai.
 
 ## Adding to the world
 
-**A building or obstacle.** Build it in one of the `src/environment/` layout modules. Add its footprint to that module's `blocks` and its outline to that module's `map` from the same constants. Movement, directions and the map then agree. Parent scenery to a plain `Object3D`. Give the block a `top` height if people can stand on it; they step up 42 cm at most and climb up to about 3 m with Space, while cars always stop at it. Leave `top` out for house walls and anything nobody should get onto. A `basin` makes it a pool that can be waded. Keep trees and posts off the road: `check-map.mjs` fails otherwise.
+This is about Shiraz. For a new city see [CITIES.md](CITIES.md).
 
-**A place.** Add an entry to `places` in `src/shiraz.ts` with both names, position, icon and radius. Icons are drawn in `src/icons.ts`; add a shape there for a new one. It appears on the map, in the list and as a message when the player walks in. Use a position that can be walked to.
+**A building or obstacle.** Build it in one of the layout modules in `src/cities/shiraz/`. Add its footprint to that module's `blocks` and its outline to that module's `map` from the same constants. Movement, directions and the map then agree. Parent scenery to a plain `Object3D`. Give the block a `top` height if people can stand on it; they step up 42 cm at most and climb up to about 3 m with Space, while cars always stop at it. Leave `top` out for house walls and anything nobody should get onto. A `basin` makes it a pool that can be waded. Keep trees and posts off the road: `check-map.mjs` fails otherwise.
 
-**A person.** Add an entry to `src/shirazPeople.ts` with a `model`, position, greeting and translation. Give a `route` to make them walk. For a new appearance, add it to `LOOKS` in `scripts/author-player.py` and build only that figure:
+**A place.** Add an entry to `places` in `src/cities/shiraz/index.ts` with both names, position, icon and radius. Icons are drawn in `src/icons.ts`; add a shape there for a new one. It appears on the map, in the list and as a message when the player walks in. Use a position that can be walked to.
+
+**A person.** Add an entry to `src/cities/shiraz/people.ts` with a `model`, position, greeting and translation. Give a `route` to make them walk. For a new appearance, add it to `LOOKS` in `scripts/author-player.py` as `"shiraz/name"` and build only that figure:
 
 ```powershell
-& 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe' --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/author-player.py -- merchant
+& 'C:/Program Files/Blender Foundation/Blender 4.5/blender.exe' --background --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/author-player.py -- shiraz/merchant
 ```
 
-**A mission step.** Give the person an `id`, then add `{ objective, who }` to `mission.steps` in `src/shiraz.ts`. Steps run in order.
+**A mission step.** Give the person an `id`, then add `{ objective, who }` to `mission.steps` in `src/cities/shiraz/index.ts`. Steps run in order.
 
-**A bazaar stall.** Add an entry to `stalls` in `src/environment/bazaar.ts` with its own name and colour. Nothing in the game appears twice: shops in `src/environment/signs.ts`, houses, figures and vehicles are each used once, so add a new one instead of repeating an old one.
+**A bazaar stall.** Add an entry to `stalls` in `src/cities/shiraz/bazaar.ts` with its own name and colour. Nothing in the game appears twice: shops in `src/cities/shiraz/signs.ts`, houses, figures and vehicles are each used once, so add a new one instead of repeating an old one.
 
-If the walkable area grows, extend `bounds` in `src/shiraz.ts` too. Then run:
+If the walkable area grows, extend `bounds` in `src/cities/shiraz/index.ts` too. Then run:
 
 ```sh
 node scripts/check-map.mjs
 node scripts/check-people.mjs
+node scripts/check-cities.mjs
 npm run build
 ```
 

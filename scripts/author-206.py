@@ -23,16 +23,16 @@ def finish(name, rgb, rough=.55, metal=0, opacity=1):
     return m
 
 
-# Matte, softly shaded surfaces in the colours of the reference illustration
+# Matte, softly shaded surfaces in the colours of docs/references. The same values are in src/vehicles/look.ts
 paint = finish("Pearl", "d3ccd3", .68)
-trim = finish("Graphite", "343136", .8)
+trim = finish("Graphite", "34343a", .8)
 black = finish("Rubber", "1c1b20", .9)
-silver = finish("Alloy", "a8a2a6", .6)
+silver = finish("Alloy", "97939a", .6)
 seam = finish("Seam", "8d868d", .9)
-red = finish("Tail", "d8322b", .45)
-glow = finish("TailLight", "ec5a4c", .45)
+red = finish("Tail", "c4221f", .45)
+glow = finish("TailLight", "d4332c", .45)
 lens = finish("Lens", "e6edf2", .3)
-glass = finish("Smoke", "42536d", .6, 0, .8)
+glass = finish("Smoke", "46597a", .6, 0, .82)
 cloth = finish("Upholstery", "5a6478", .95)
 parts = []
 group = "Shiraz206"
@@ -303,8 +303,8 @@ def roof(z):
 
 def house(t):
     lean = t+.05*sin(pi*t)
-    low = outline(.765,1.685,.93,(.17,.17),(.2,.2),(.05,.12))
-    high = outline(.575,1.3,.1,(.13,.13),(.14,.14),(.045,.09))
+    low = outline(.77,1.685,.93,(.17,.17),(.2,.2),(.05,.12))
+    high = outline(.6,1.3,.1,(.13,.13),(.14,.14),(.045,.09))
     rows = []
     for (x0,z0),(x1,z1) in zip(low,high):
         z = lerp(z0,z1,t)
@@ -338,7 +338,7 @@ def window(i):
     return glass
 
 
-heights = [0,.012,.045,.18,.35,.5,.65,.78,.875,.915,.96,1]
+heights = [0,.012,.07,.18,.35,.5,.65,.78,.875,.915,.96,1]
 mats = [paint,trim,glass]
 
 
@@ -346,7 +346,7 @@ def pick(j,i):
     m = window(i)
     if m is paint or j in (0,len(heights)-2,len(heights)-3) and j != len(heights)-3:
         return 0
-    if j in (1,len(heights)-3) or i in (10,53):
+    if j in (1,len(heights)-3) or i in (9,10,53):
         return 1
     return mats.index(m)
 
@@ -394,7 +394,7 @@ for s in (-1,1):
 
 # Plate recess and the shadowed floor
 for s in (-1,1):
-    patch([(0,.258,.41),(.316,.258,.41)],seam,.006,side=s)
+    patch([(0,.255,.413),(.335,.255,.413)],seam,.006,side=s)
 box((0,.31,0),(1.2,.14,2.9),black,.05)
 
 
@@ -407,11 +407,11 @@ def hatch(x,t,off):
 
 
 # Rear wiper from its hub, high brake lamp and aerial
-line([hatch(.09,.09,.02),hatch(-.05,.15,.026),hatch(-.2,.175,.024),hatch(-.4,.185,.018)],.014,black)
+line([hatch(.09,.09,.02),hatch(-.05,.15,.026),hatch(-.2,.175,.024),hatch(-.4,.185,.018)],.018,black)
 rod(hatch(.09,.09,0),hatch(.09,.09,.035),.026,black,12)
 strip([[hatch(x,t,.02) for t in (.915,.955)] for x in (-.13,-.065,0,.065,.13)],red)
 rod((.07,1.45,-1.06),(.07,1.485,-1.075),.02,black,8)
-rod((.07,1.48,-1.07),(.095,1.72,-1.17),.007,black)
+rod((.07,1.48,-1.07),(.08,1.72,-1.11),.008,black)
 
 for s in (-1,1):
     for axle in axles:
@@ -420,11 +420,8 @@ for s in (-1,1):
         def disc(inner,outer,r,m,b=0):
             rod((s*inner,WHEEL,axle),(s*outer,WHEEL,axle),r,m,28 if r > .1 else 12,b)
         disc(.6,.8,WHEEL,black,.03)
-        disc(.79,.806,.205,silver,.008)
+        disc(.79,.806,.215,silver,.008)
         disc(.8,.812,.055,seam,.006)
-        for k in range(8):
-            a = (k+.5)*pi/4
-            box((s*.806,WHEEL+.135*cos(a),axle+.135*sin(a)),(.006,.06,.032),trim,0,a)
         group = "Shiraz206"
 
 # Cabin shapes seen through the glass
@@ -460,6 +457,6 @@ for name,wheel in nodes.items():
     wheel.data.transform(Matrix.Translation(-hub))
     wheel.location = hub
     wheel.parent = car
-bpy.ops.wm.save_as_mainfile(filepath=str(root / "art/vehicles/shiraz-206.blend"),compress=True)
-bpy.ops.export_scene.gltf(filepath=str(root / "public/models/vehicles/shiraz-206.glb"),
+bpy.ops.wm.save_as_mainfile(filepath=str(root / "art/vehicles/peugeot-206.blend"),compress=True)
+bpy.ops.export_scene.gltf(filepath=str(root / "public/models/vehicles/peugeot-206.glb"),
                           export_format="GLB",export_animations=False)

@@ -1,11 +1,11 @@
-import { createIdle } from "./idle";
-import { createShirazAnimation } from "./shirazModel";
+import { createIdle } from "./characters/idle";
+import { createFigure } from "./characters/figure";
 import { MathUtils, Vector3 } from "three";
 import type { Assets } from "./assets";
-import type { Motion } from "./animation";
-import type { Mood } from "./face";
+import type { Motion } from "./characters/animation";
+import type { Mood } from "./characters/face";
 import { createCollider, createGround, createLedges, STEP, type Footprint, type Ledge } from "./collision";
-import type { Block, City } from "./city";
+import type { Block, City } from "./cities/city";
 import type { Movement } from "./input";
 
 const { clamp, lerp, smoothstep } = MathUtils;
@@ -58,7 +58,7 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   const mood: Mood = { talk: 0, lids: 0 }, idle = createIdle(rig, mood);
   /** Standing about with no key pressed. */
   let resting = false;
-  const animate = createShirazAnimation(assets, rig, { motion, mood, pose: (dt) => idle.pose(dt, resting), dress: idle.dress });
+  const animate = createFigure(assets, rig, { motion, mood, pose: (dt) => idle.pose(dt, resting), dress: idle.dress });
   let crowd: Footprint | undefined;
   /** The climb under way: its key positions, the way in, and seconds per stage. */
   let climb: { ledge: Ledge; spots: Vector3[]; from: number; pace: number[]; heading: number; leave: number; over: boolean } | undefined;

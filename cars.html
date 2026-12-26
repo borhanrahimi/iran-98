@@ -1,0 +1,66 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Car showroom</title>
+<style>body{margin:0;background:#20252b;color:white;font:15px system-ui}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:4px}figure{margin:0;position:relative}canvas{width:100%;display:block}figcaption{position:absolute;left:8px;top:6px;color:#222}pre{margin:10px}</style>
+<pre>Loading…</pre>
+<main></main>
+<script type="module">
+// Every car from the angle of the pictures in docs/references, on empty ground. See docs/CARS.md.
+// /cars.html?front shows the noses, /cars.html?side the flanks and /cars.html?car=pride only one.
+import * as T from "three";
+import { createWorld } from "./src/world";
+import { shiraz } from "./src/cities/shiraz/index";
+import { DETAIL_LAYER } from "./src/environment/kit";
+
+const report = document.querySelector("pre"), query = new URLSearchParams(location.search);
+try {
+  const { scene } = await createWorld(shiraz), cars = [];
+  scene.traverse(node => { if (/^Parked (?!.*hatchbacks)/.test(node.name)) cars.push(node); });
+  const stage = new T.Scene(), sun = new T.DirectionalLight(0xfff3e2, 4.1), lamp = new T.HemisphereLight(0xe4ebff, 0xffe8d2, 1.36);
+  stage.background = new T.Color(0xbcd3ea);
+  stage.environment = scene.environment;
+  stage.environmentIntensity = 0.36;
+  sun.position.set(-5, 8, -6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.normalBias = 0.03;
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+  const ground = new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x8f8d93, roughness: 1 }));
+  ground.receiveShadow = true;
+  stage.add(sun, lamp, ground);
+  const renderer = new T.WebGLRenderer({ antialias: true }), camera = new T.PerspectiveCamera(36, 1.5, 0.05, 100);
+  renderer.setSize(840, 560, false);
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.04;
+  camera.layers.enable(DETAIL_LAYER);
+  const eye = query.has("front") ? [2.4, 1.6, 4.6] : query.has("side") ? [-5.6, 1.3, 0] : [-1.7, 1.75, -4.7], only = query.get("car");
+  let shown = 0;
+  for (const car of cars.sort((a, b) => a.name < b.name ? -1 : 1)) {
+    if (only && !car.name.toLowerCase().includes(only)) continue;
+    stage.add(car);
+    car.position.set(0, 0, 0);
+    car.rotation.set(0, 0, 0);
+    let high = 0;
+    car.updateMatrixWorld(true);
+    car.traverse(node => { if (node.isMesh && node.castShadow) high = Math.max(high, new T.Box3().setFromObject(node).max.y); });
+    if (!high) throw Error(car.name + " is empty");
+    camera.position.set(...eye).multiplyScalar(Math.max(1, high / 1.95));
+    camera.lookAt(0, 0.68, 0);
+    renderer.render(stage, camera);
+    const figure = document.createElement("figure"), tile = document.createElement("canvas"), name = document.createElement("figcaption");
+    tile.width = 840;
+    tile.height = 560;
+    tile.getContext("2d").drawImage(renderer.domElement, 0, 0);
+    name.textContent = car.name.replace("Parked ", "");
+    figure.append(tile, name);
+    document.querySelector("main").append(figure);
+    stage.remove(car);
+    shown++;
+  }
+  if (!shown) throw Error("no car");
+  report.textContent = `PASS · ${shown} cars`;
+} catch (error) {
+  report.textContent = String(error);
+}
+</script>

@@ -1,4 +1,4 @@
-import { createEngine, explosions } from "./engine";
+import { createEngine, explosions } from "./vehicles/engine";
 import { createFootsteps, type Surface } from "./footsteps";
 
 /** Everything but the footsteps is synthesized. Sound starts with the first key or click. */
@@ -72,13 +72,15 @@ export function createAudio() {
      * `tread` is how firmly a shoe came down this frame, or 0, and `skid` how much the tyres slide, 0 to 1.
      * `indoors` runs from 0 in the street to 1 inside the bazaar.
      */
-    update(dt: number, { tread, surface, speed, engine: on, throttle, growl: pitch, skid, horn, indoors, night, impact, wet }: { tread: number; surface(): Surface; speed: number; engine: boolean; throttle: number; growl: number; skid: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean }) {
+    update(dt: number, { tread, surface, speed, engine: on, throttle, growl: pitch, skid, horn, indoors, night, impact, wet, wind }: { tread: number; surface(): Surface; speed: number; engine: boolean; throttle: number; growl: number; skid: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean; wind: number }) {
       if (!live) return;
-      const { context, engine, beep, crowd, steps, squeal, rubber, bird, cricket } = live, now = context.currentTime;
+      const { context, engine, beep, crowd, steps, squeal, rubber, bird, cricket, breeze, whistle } = live, now = context.currentTime;
       const v = Math.abs(speed);
       engine.update(dt, on, speed, throttle, pitch);
       beep.gain.setTargetAtTime(on && horn ? 0.12 : 0, now, 0.01);
       crowd.gain.setTargetAtTime(indoors * 0.16, now, 0.5);
+      breeze.gain.setTargetAtTime(0.045 * wind * wind * (1 - 0.85 * indoors), now, 0.4);
+      whistle.frequency.setTargetAtTime(260 + 380 * wind, now, 0.5);
       squeal.gain.setTargetAtTime(skid * 0.2, now, skid ? 0.05 : 0.09);
       rubber.frequency.setTargetAtTime(760 + v * 22, now, 0.1);
       // Both feet come down after a jump, one just behind the other
@@ -184,6 +186,13 @@ function build() {
     source.start();
   }
 
+  // Gusts of wind rise in pitch as they rise in strength
+  const breeze = gain(0), whistle = filter("bandpass", 400, 0.7, breeze), air = context.createBufferSource();
+  air.buffer = noise;
+  air.loop = true;
+  air.connect(whistle);
+  air.start();
+
   // Tyres sing on a narrow, slightly wavering band
   const squeal = gain(0), rubber = filter("bandpass", 800, 9, squeal), tyres = context.createBufferSource();
   tyres.buffer = noise;
@@ -234,5 +243,5 @@ function build() {
     voice.stop(now + 1.1);
     voice.onended = () => level.disconnect();
   }
-  return { context, master, passing, hoot, speech, engine, beep, crowd, steps, squeal, rubber, thud, bird, cricket };
+  return { context, master, passing, hoot, speech, engine, beep, crowd, steps, squeal, rubber, thud, bird, cricket, breeze, whistle };
 }

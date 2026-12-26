@@ -5,9 +5,9 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
-  const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
-  const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
-  const { inBazaar } = await server.ssrLoadModule("/src/environment/bazaar.ts");
+  const { createCharacter } = await server.ssrLoadModule("/src/characters/character.ts");
+  const { shiraz } = await server.ssrLoadModule("/src/cities/shiraz/index.ts");
+  const { inBazaar } = await server.ssrLoadModule("/src/cities/shiraz/bazaar.ts");
   const warn = console.warn;
   console.warn = () => {};
   const assets = { person: () => createCharacter({}), loadGLB: () => Promise.reject(new Error("not needed")) };
@@ -93,7 +93,7 @@ try {
   assert(impact > 10 && pos.y === 0, "drops into the court");
 
   // Over the garden wall: jump for the edge, pull up, stand on it, and jump down on the other side. The same at any frame rate.
-  const { world } = await server.ssrLoadModule("/src/environment/street.ts");
+  const { world } = await server.ssrLoadModule("/src/cities/shiraz/street.ts");
   const beside = shift => world(0.35 + shift, -13), into = Math.cos(0.28), tops = [];
   const hop = { dx: into, dz: -Math.sin(0.28), running: false };
   for (const fps of [20, 60, 144]) {
@@ -135,7 +135,7 @@ try {
   assert(pos.y === 0 && highest < 3.2 && pos.x < wallX + 0.3, "no climbing houses");
 
   // Parked cars can be climbed, from bonnet or boot to roof
-  const { carBlocks, GARAGE } = await server.ssrLoadModule("/src/garage.ts");
+  const { carBlocks, GARAGE } = await server.ssrLoadModule("/src/vehicles/garage.ts");
   for (const spec of Object.values(GARAGE)) {
     player.avoid(carBlocks(spec, 8, 17, 0));
     put(8, 17 + spec.boxes[0].z + spec.boxes[0].depth / 2 + 0.8);

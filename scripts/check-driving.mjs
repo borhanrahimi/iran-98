@@ -5,12 +5,12 @@ import { createServer } from "vite";
 /** Drives the car on the real street layout without rendering. */
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
-  const { createVehicle } = await server.ssrLoadModule("/src/vehicle.ts");
-  const { GARAGE } = await server.ssrLoadModule("/src/garage.ts");
-  const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
+  const { createVehicle } = await server.ssrLoadModule("/src/vehicles/vehicle.ts");
+  const { GARAGE } = await server.ssrLoadModule("/src/vehicles/garage.ts");
+  const { shiraz } = await server.ssrLoadModule("/src/cities/shiraz/index.ts");
   const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
-  const { CAR } = await server.ssrLoadModule("/src/environment/neighborhood.ts");
-  const { alongAt, TURN, world } = await server.ssrLoadModule("/src/environment/street.ts");
+  const { CAR } = await server.ssrLoadModule("/src/cities/shiraz/neighborhood.ts");
+  const { alongAt, TURN, world } = await server.ssrLoadModule("/src/cities/shiraz/street.ts");
   const scene = new Scene(), root = new Object3D();
   root.name = GARAGE.hatchback.object;
   const [x0, z0] = world(CAR.x, CAR.z);

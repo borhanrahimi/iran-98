@@ -2,6 +2,7 @@ import * as T from "three";
 import type { Clock } from "./kit";
 import { NIGHT } from "./night";
 import * as tex from "./textures";
+import { WIND } from "./wind";
 
 /** Foliage overlaps heavily, so it uses cheap diffuse shading: outward normals on both card faces, a little light through the leaf, and wind. */
 export function foliage(map: T.Texture | null, clock: Clock, sway: number, glow = 0.3) {
@@ -10,12 +11,15 @@ export function foliage(map: T.Texture | null, clock: Clock, sway: number, glow 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.clock = clock;
     shader.uniforms.night = NIGHT;
+    shader.uniforms.wind = WIND;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float clock;")
+      .replace("#include <common>", "#include <common>\nuniform float clock;\nuniform vec3 wind;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         #ifdef USE_INSTANCING
           vec2 root = instanceMatrix[3].xz;
           float gust = sin(clock * 1.1 + root.x * 0.35 + root.y * 0.5) + 0.5 * sin(clock * 2.7 + root.y + position.x * 2.0 + position.y * 1.5);
+          // Leans with the same gusts that lift the flags
+          gust = gust * (0.45 + 1.1 * wind.x) + 1.4 * wind.x * wind.x;
           transformed.xz += vec2(1.0, 0.45) * gust * ${sway.toFixed(4)} * max(position.y, 0.0);
         #endif`);
     shader.fragmentShader = shader.fragmentShader

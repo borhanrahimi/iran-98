@@ -1,4 +1,4 @@
-import type { Block, City } from "./city";
+import type { Block, City } from "./cities/city";
 
 type XZ = [x: number, z: number];
 /** Grid step in meters. */

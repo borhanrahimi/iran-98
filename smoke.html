@@ -27,7 +27,7 @@ try {
     }
   };
   const { startGame } = await import("./src/game");
-  const { shiraz } = await import("./src/shiraz");
+  const { shiraz } = await import("./src/cities/shiraz/index");
   const { effects } = await startGame(shiraz, renderer);
   let now = performance.now() + 100;
   let steady = false;
@@ -54,17 +54,17 @@ try {
   const player = scene.children.find(child => child.isGroup);
   const marker = scene.children.find(child => child.geometry?.type === "OctahedronGeometry");
   const panel = document.querySelector("aside");
-  const task = document.querySelector("#task"), help = document.querySelector("footer");
+  const task = document.querySelector("#task"), help = document.querySelector("footer"), dash = document.querySelector("#dash");
   const pos = player.position;
   camera.updateMatrixWorld();
   const height = (new Vector3(0, 1.78, 10).project(camera).y - pos.clone().project(camera).y) / 2;
   check(height > 0.45 && height < 0.48 && camera.position.z > pos.z, "spawn framing: " + [height, camera.position.z].map(v => v.toFixed(3)));
   const feet = pos.clone().project(camera);
   check(Math.abs(feet.x) < 0.04 && feet.y < -0.81 && feet.y > -0.88, "centered player with visible feet: " + feet.y.toFixed(3));
-  const { createTraffic } = await import("./src/traffic"), { ROUTES, sampleRoute } = await import("./src/routes");
-  const testTraffic = createTraffic(new Scene(), shiraz), lead = testTraffic.fleet[0];
+  const { createTraffic } = await import("./src/vehicles/traffic"), { sampleRoute } = await import("./src/vehicles/routes");
+  const testTraffic = createTraffic(new Scene(), shiraz, shiraz.traffic), lead = testTraffic.fleet[0];
   const pedestrian = { position: new Vector3() };
-  sampleRoute(ROUTES.avenue, lead.start + 12, pedestrian.position);
+  sampleRoute(shiraz.traffic.routes.avenue, lead.start + 12, pedestrian.position);
   const away = new Vector3(100, 0, 100);
   let slowest = 9, nearest = 9;
   for (let i = 0; i < 300; i++) {
@@ -256,7 +256,7 @@ try {
   const car = scene.getObjectByName(shiraz.cars[0].object), home = car.position.clone(), door = car.getObjectByName("Door");
   key("KeyR"); key("KeyW"); tick(13); key("KeyW", false); key("KeyA"); tick(43); key("KeyA", false); tick(10);
   check(help.textContent.startsWith("E · Drive the Peugeot 206") && pos.distanceTo(car.position) > 1.1, "car blocks the walker and offers a drive: " + help.textContent);
-  const leaves = car.children.filter(({ name }) => name === "Door"), swung = () => Math.max(...leaves.map(({ rotation }) => Math.abs(rotation.y)));
+  const leaves = door.parent.children.filter(({ name }) => name === "Door"), swung = () => Math.max(...leaves.map(({ rotation }) => Math.abs(rotation.y)));
   pos.set(car.position.x, 0, car.position.z).add(new Vector3(-1.3, 0, 0.1).applyAxisAngle(new Vector3(0, 1, 0), car.rotation.y)); tick();
   check(leaves.length === 4 && help.textContent.includes("F · Open the door"), "a door within reach: " + help.textContent);
   key("KeyF"); tick(20);
@@ -266,12 +266,13 @@ try {
   key("KeyE"); tick();
   check(player.visible, "walks round to the driver's door first");
   let widest = 0;
-  for (let i = 0; i < 200 && !help.textContent.includes("km/h"); i++) { tick(); widest = Math.max(widest, Math.abs(door.rotation.y)); }
-  const driver = car.children.findLast(child => child.isGroup);
+  for (let i = 0; i < 200 && dash.hidden; i++) { tick(); widest = Math.max(widest, Math.abs(door.rotation.y)); }
+  const driver = door.parent.children.findLast(child => child.isGroup);
   check(widest > 1 && Math.abs(door.rotation.y) < 0.01, "door opens and closes");
-  check(!player.visible && driver.visible && help.textContent.includes("km/h"), "get in");
+  check(!player.visible && driver.visible && !dash.hidden, "get in");
   key("KeyW"); tick(30);
   check(car.position.distanceTo(home) > 3 && pos.distanceTo(car.position) < 0.1, "drive");
+  check(+dash.querySelector("b").textContent > 10 && dash.querySelector("strong").textContent === "Peugeot 206" && dash.querySelector(".car span").textContent === "پژو ۲۰۶", "dashboard: " + dash.textContent);
   check(effects.smoke.alive && !effects.marks.laid, "exhaust, no marks when driving gently");
   key("KeyE"); tick();
   check(!player.visible, "no exit at speed");
@@ -283,12 +284,29 @@ try {
   key("KeyE"); tick();
   check(!player.visible && driver.visible, "getting out takes a moment");
   tick(50);
-  check(player.visible && !driver.visible && pos.distanceTo(car.position) > 1.1 && pos.distanceTo(car.position) < 3, "get out");
+  check(player.visible && !driver.visible && pos.distanceTo(car.position) > 1.1 && pos.distanceTo(car.position) < 3 && dash.hidden, "get out");
   key("KeyR"); tick();
   check(car.position.distanceTo(home) < 0.001 && pos.z === 10 && player.visible, "car reset");
 
+  // Every parked car takes a driver: the parts appear, it drives, and it goes home on reset
+  for (const { object, name, step, boxes: [body] } of shiraz.cars.slice(1)) {
+    key("KeyR"); tick();
+    const other = scene.getObjectByName(object), spot = other.position.clone(), sideways = new Vector3(0, 1, 0);
+    pos.copy(spot).add(new Vector3(step.x + 0.1, 0, step.z).applyAxisAngle(sideways, other.rotation.y)).setY(0); tick(3);
+    check(help.textContent.startsWith("E · Drive the " + name), object + " offers a drive: " + help.textContent);
+    key("KeyE"); tick();
+    for (let i = 0; i < 260 && dash.hidden; i++) tick();
+    const parts = other.getObjectByName("Parts");
+    check(!dash.hidden && dash.querySelector("strong").textContent === name && parts.visible && parts.children.filter(({ name }) => name === "Door").length >= 2, object + " is boarded");
+    check(["WheelFL", "WheelFR", "WheelRL", "WheelRR"].every(wheel => other.getObjectByName(wheel)), object + " has wheels");
+    key("KeyW"); tick(24); key("KeyW", false);
+    check(other.position.distanceTo(spot) > 0.8, `${object} drives ${other.position.distanceTo(spot).toFixed(1)} m`);
+    key("KeyR"); tick(2);
+    check(other.position.distanceTo(spot) < 0.001 && !(parts.visible && pos.distanceTo(spot) > 16), object + " is back in one piece");
+  }
+
   // Over the garden wall
-  const { world: along } = await import("./src/environment/street");
+  const { world: along } = await import("./src/cities/shiraz/street");
   const [wallX, wallZ] = along(-0.5, -13);
   key("KeyR"); pos.set(wallX, 0, wallZ); key("KeyD"); tick(11); key("Space"); tick(2); key("Space", false); tick(16);
   check(pos.y > 2.4, "climbs the garden wall: " + pos.toArray().map(v => v.toFixed(1)));

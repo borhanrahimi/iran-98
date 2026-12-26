@@ -1,4 +1,4 @@
-import type { City } from "./city";
+import type { City } from "./cities/city";
 import { iconElement, type IconName } from "./icons";
 
 export function createUI(city: City) {

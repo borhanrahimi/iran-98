@@ -7,7 +7,7 @@ import { createServer } from "vite";
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
   const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
-  const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
+  const { createCharacter } = await server.ssrLoadModule("/src/characters/character.ts");
   const rig = createCharacter({});
   let loaded;
   const player = createPlayer({

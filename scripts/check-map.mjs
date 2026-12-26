@@ -5,11 +5,11 @@ import { createServer } from "vite";
 /** Compares the map with the solid world, then follows its directions on foot and by car. */
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
-  const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
+  const { shiraz } = await server.ssrLoadModule("/src/cities/shiraz/index.ts");
   const { createNavigator, lengthOf } = await server.ssrLoadModule("/src/navigation.ts");
   const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
   const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
-  const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
+  const { createCharacter } = await server.ssrLoadModule("/src/characters/character.ts");
   const { blocks, bounds, map, places } = shiraz;
   const inside = (points, x, z) => {
     let odd = false;
@@ -21,10 +21,10 @@ try {
   };
   // The topmost outline at a point is what the map shows there
   const shown = (x, z) => map.findLast(({ points }) => inside(points, x, z))?.kind;
-  const { ROUTES, sampleRoute } = await server.ssrLoadModule("/src/routes.ts");
+  const { sampleRoute } = await server.ssrLoadModule("/src/vehicles/routes.ts");
   const lane = new Vector3(), nose = new Vector3(), probe = new Vector3();
   const curb = createCollider(blocks, 0.81);
-  for (const [name, way] of Object.entries(ROUTES)) for (let d = 0; d < way.length; d += 0.2) {
+  for (const [name, way] of Object.entries(shiraz.traffic.routes)) for (let d = 0; d < way.length; d += 0.2) {
     sampleRoute(way, d, lane);
     sampleRoute(way, d + 0.05, nose);
     nose.sub(lane).normalize();

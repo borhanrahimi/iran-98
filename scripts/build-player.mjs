@@ -1,5 +1,5 @@
-// Builds public/models/characters/shiraz-player-lowpoly.glb. Run: node scripts/build-player.mjs
-// Bone names and rest positions match the contract used by src/shirazModel.ts. Meters, facing +Z.
+// Builds public/models/characters/player/lowpoly.glb. Run: node scripts/build-player.mjs
+// Bone names and rest positions match the contract used by src/characters/figure.ts. Meters, facing +Z.
 import { writeFileSync } from "node:fs";
 import { Color, IcosahedronGeometry, Matrix4, Quaternion, Vector3 } from "three";
 
@@ -203,6 +203,6 @@ const json = JSON.stringify({
 });
 const text = Buffer.from(json + " ".repeat((4 - (Buffer.byteLength(json) % 4)) % 4)), bin = Buffer.concat(chunksOut);
 const u32 = (...v) => Buffer.from(new Uint32Array(v).buffer);
-const file = new URL("../public/models/characters/shiraz-player-lowpoly.glb", import.meta.url);
+const file = new URL("../public/models/characters/player/lowpoly.glb", import.meta.url);
 writeFileSync(file, Buffer.concat([u32(0x46546c67, 2, 28 + text.length + bin.length), u32(text.length, 0x4e4f534a), text, u32(bin.length, 0x004e4942), bin]));
 console.log(`${count / 3} triangles, ${28 + text.length + bin.length} bytes`);

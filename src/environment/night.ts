@@ -1,4 +1,5 @@
 import * as T from "three";
+import { SWING, WIND } from "./wind";
 
 /** 0 by day and 1 in the dark. Shared by every material that reacts to nightfall. */
 export const NIGHT = { value: 0 };
@@ -14,7 +15,7 @@ export function daylit<M extends T.Material>(material: M) {
   return material;
 }
 
-/** Marks how strongly a part shines after dark, for `lamplit` materials. Uses the otherwise idle UVs. */
+/** Marks how strongly a part shines after dark, for `lamplit` materials. Uses the otherwise idle UVs; `hanging` in wind.ts uses the other half. */
 export function glowing<G extends T.BufferGeometry>(geo: G, strength: number) {
   const uv = geo.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setXY(i, strength, 0);
@@ -25,9 +26,10 @@ export function glowing<G extends T.BufferGeometry>(geo: G, strength: number) {
 export function lamplit(material: T.MeshStandardMaterial) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.night = NIGHT;
+    shader.uniforms.wind = WIND;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying float vGlow;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGlow = uv.x;");
+      .replace("#include <common>", "#include <common>\nvarying float vGlow;\nuniform vec3 wind;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvGlow = uv.x;${SWING}`);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float night;\nvarying float vGlow;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.62, 0.26) * vGlow * night;");

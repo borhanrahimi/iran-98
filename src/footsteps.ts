@@ -1,4 +1,4 @@
-import type { City, Ground } from "./city";
+import type { City, Ground } from "./cities/city";
 
 /** What a shoe comes down on. */
 export type Surface = "stone" | "asphalt" | "grass";

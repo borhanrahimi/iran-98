@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Nissan Patrol</title>
+<style>body{margin:0;background:#c9d3dd;font:14px system-ui;overflow:hidden}canvas{display:block}form{position:absolute;left:10px;top:10px;padding:10px;background:#fffd;border-radius:8px;display:grid;gap:6px}pre{position:absolute;left:10px;bottom:0;margin:10px}</style>
+<form>
+  <label>Paint <select name="paint"><option>navy<option>white<option>green</select></label>
+  <label>Doors <input name="doors" type="range" min="0" max="1.15" step="0.01" value="0"></label>
+  <label>Steering <input name="steer" type="range" min="-0.5" max="0.5" step="0.01" value="0"></label>
+  <label><input name="drive" type="checkbox"> Turn the wheels</label>
+  <label><input name="head" type="checkbox"> Headlights</label>
+  <label><input name="brake" type="checkbox"> Brake lights</label>
+</form>
+<pre>Loading…</pre>
+<script type="module">
+// Shows public/models/vehicles/nissan-patrol.glb and checks it. Drag to turn, scroll to come closer.
+import * as T from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { createPatrol, loadPatrol, PATROL_DOORS, PATROL_WHEELS } from "./src/vehicles/patrolModel";
+import { PATROL_PAINTS } from "./src/vehicles/patrol";
+
+const report = document.querySelector("pre"), form = document.querySelector("form");
+const expect = (ok, what) => { if (!ok) throw Error("FAIL: " + what); };
+try {
+  const model = await loadPatrol(url => new GLTFLoader().loadAsync(url)), car = createPatrol(model, PATROL_PAINTS.navy), other = createPatrol(model, PATROL_PAINTS.white);
+  const names = new Set(), box = node => new T.Box3().setFromObject(node);
+  let triangles = 0;
+  car.root.traverse(node => { if (node.isMesh) { triangles += node.geometry.index.count / 3; names.add(node.material.name); expect(node.geometry.attributes.position.array.every(Number.isFinite) && node.geometry.attributes.normal.array.every(Number.isFinite), node.name + " has broken points"); } });
+  expect(triangles >= 15000 && triangles <= 30000, triangles + " triangles");
+  for (const name of ["Paint", "LowerBody", "Chrome", "Glass", "Rubber", "WheelSilver", "Headlight", "BrakeLight", "Seats", "Dashboard", "Plate"]) expect(names.has(name), "no material " + name);
+  const material = (root, name) => { let found; root.traverse(node => { if (node.isMesh && node.material.name === name) found = node.material; }); return found; };
+  expect(!material(car.root, "Paint").color.equals(material(other.root, "Paint").color) && material(car.root, "LowerBody") === material(other.root, "LowerBody"), "paint is not separate");
+  expect(material(car.root, "Plate").map, "plates have no picture");
+  const size = box(car.root).getSize(new T.Vector3());
+  // Wheels turn about their hubs: their bounds stay where they are
+  for (const name of PATROL_WHEELS) { const node = car.root.getObjectByName(name), before = box(node); car.drive(0.37 * Math.PI); expect(before.getCenter(new T.Vector3()).distanceTo(box(node).getCenter(new T.Vector3())) < 0.01, name + " wobbles"); car.drive(0); expect(Math.abs(before.min.y) < 0.02, name + " is off the ground"); }
+  // Doors swing outwards
+  for (const name of Object.keys(PATROL_DOORS)) {
+    const node = car.root.getObjectByName(name), back = name.startsWith("Back"), reach = () => { const b = box(node); return back ? -b.min.z : Math.max(b.max.x, -b.min.x); }, shut = reach();
+    car.openDoor(name, 1); expect(reach() > shut + 0.25, name + " does not open outwards"); car.openDoor(name, 0);
+  }
+  car.headlights(true); car.brakes(true); expect(material(car.root, "Headlight").emissiveIntensity > 0 && material(car.root, "BrakeLight").emissiveIntensity > 0 && !material(other.root, "BrakeLight").emissive.getHex(), "lamps"); car.headlights(false); car.brakes(false);
+
+  const scene = new T.Scene(), renderer = new T.WebGLRenderer({ antialias: true }), camera = new T.PerspectiveCamera(35, 1, 0.02, 100), sun = new T.DirectionalLight(0xfff3e2, 2.6), beams = [];
+  scene.background = new T.Color(0xc9d3dd);
+  scene.environment = new T.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.75;
+  sun.position.set(4, 7, 4); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+  const ground = new T.Mesh(new T.CircleGeometry(12, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xa9adb0, roughness: 1 }));
+  ground.receiveShadow = true;
+  scene.add(sun, ground, car.root);
+  for (const x of [0.56, -0.56]) { const beam = new T.SpotLight(0xffe2a8, 0, 14, 0.45, 0.6); beam.position.set(x, 0.89, 2.2); beam.target.position.set(x, 0, 8); scene.add(beam, beam.target); beams.push(beam); }
+  Object.assign(renderer, { toneMapping: T.NeutralToneMapping }); renderer.shadowMap.enabled = true;
+  document.body.append(renderer.domElement);
+  const orbit = new OrbitControls(camera, renderer.domElement);
+  camera.position.set(3.6, 1.9, 5.4); orbit.target.set(0, 0.85, 0); orbit.update();
+  const fit = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+  addEventListener("resize", fit); fit();
+  const value = name => form.elements[name], apply = () => {
+    car.setPaint(PATROL_PAINTS[value("paint").value]);
+    for (const name of Object.keys(PATROL_DOORS)) car.openDoor(name, +value("doors").value);
+    car.headlights(value("head").checked); car.brakes(value("brake").checked);
+    for (const beam of beams) beam.intensity = value("head").checked ? 60 : 0;
+  };
+  form.addEventListener("input", apply); apply();
+  let far = 0, last = 0;
+  renderer.setAnimationLoop(now => { if (value("drive").checked) far += Math.min(0.05, (now - last) / 1000) * 3; last = now; car.drive(far, +value("steer").value); orbit.update(); renderer.render(scene, camera); });
+  window.show = { camera, orbit, form, apply };
+  report.textContent = `PASS · ${triangles.toLocaleString("en")} triangles · ${size.toArray().map(v => v.toFixed(2)).join(" × ")} m`;
+} catch (error) { report.textContent = String(error); }
+</script>

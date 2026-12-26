@@ -1,6 +1,6 @@
 import { Scene } from "three";
 import { createAssets } from "./assets";
-import type { City } from "./city";
+import type { City } from "./cities/city";
 import { createDaylight } from "./daylight";
 import { addLighting } from "./lighting";
 

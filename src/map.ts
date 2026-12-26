@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import type { City, Ground } from "./city";
+import type { City, Ground } from "./cities/city";
 import { iconElement, paintIcon, type IconName } from "./icons";
 import { createNavigator, lengthOf } from "./navigation";
 
@@ -38,7 +38,7 @@ export function createMaps(city: City) {
   screen.id = "bigmap";
   screen.hidden = true;
   const side = document.createElement("section"), title = document.createElement("h1"), help = document.createElement("p");
-  title.textContent = `${city.label.split("/")[0].trim()} · شیراز`;
+  title.textContent = `${city.name.toUpperCase()} · ${city.persian}`;
   help.textContent = "Click · Set waypoint\nClick it again · Remove\nDrag · Move    Wheel · Zoom\nM or Esc · Close";
   side.append(title, list, help);
   screen.append(sheet, side);

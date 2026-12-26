@@ -1,8 +1,13 @@
 import { startGame } from "./game";
-import { shiraz } from "./shiraz";
+import { loadCity } from "./cities";
 
 const loading = document.querySelector<HTMLElement>("#loading");
-startGame(shiraz).then(() => {
+loadCity(new URLSearchParams(location.search).get("city")).then((city) => {
+  const [persian, english] = [loading?.querySelector("span"), loading?.querySelector("i")?.nextSibling];
+  if (persian) persian.textContent = city.persian;
+  if (english) english.textContent = `Loading ${city.name}…`;
+  return startGame(city);
+}).then(() => {
   if (!loading) return;
   loading.style.opacity = "0";
   setTimeout(() => loading.remove(), 700);

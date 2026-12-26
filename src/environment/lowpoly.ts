@@ -88,9 +88,12 @@ function direction(rnd: () => number) {
   return new T.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
 }
 
-/** Crown of overlapping leafy lobes. The dark opaque hearts are separate: they cast the shadow, which is far cheaper than drawing every leaf twice. */
+/**
+ * Crown of overlapping leafy lobes. The dark opaque hearts are separate: they cast the shadow, which is far cheaper than drawing every leaf twice.
+ * `far` stands in for the leaves across the street: fewer and larger ones that cover as much.
+ */
 function crown(lobes: Lobe[], density: number, size: number, palette: number[], seed: number, broad = false) {
-  const rnd = random(seed), leaves = new Facets(), hearts: T.BufferGeometry[] = [];
+  const rnd = random(seed), leaves = new Facets(), far = new Facets(), hearts: T.BufferGeometry[] = [];
   for (const [x, y, z, radius] of lobes) {
     const heart = new T.IcosahedronGeometry(radius * 0.84, 1).scale(1, 0.86, 1);
     hearts.push(tint(faceted(at(heart, x, y, z)), new T.Color(palette[2]).multiplyScalar(0.72)));
@@ -102,11 +105,16 @@ function crown(lobes: Lobe[], density: number, size: number, palette: number[], 
       along.normalize().multiplyScalar(length);
       const across = new T.Vector3().crossVectors(along, out).normalize().multiplyScalar(length * (broad ? 0.4 : 0.36));
       const paint = new T.Color(palette[Math.floor(rnd() * palette.length)]).multiplyScalar(0.82 + 0.26 * (out.y * 0.5 + 0.5) + rnd() * 0.12);
-      if (broad) leaves.broadLeaf(base, along, across, out, paint);
-      else leaves.leaf(base, along, across, out, paint);
+      if (broad) {
+        leaves.broadLeaf(base, along, across, out, paint);
+        far.leaf(base, along, across.multiplyScalar(1.25), out, paint);
+        continue;
+      }
+      leaves.leaf(base, along, across, out, paint);
+      if (i % 2) far.leaf(base.addScaledVector(along, -0.19), along.multiplyScalar(1.38), across.multiplyScalar(1.38), out, paint);
     }
   }
-  return { leaves: leaves.build(), hearts };
+  return { leaves: leaves.build(), far: far.build(), hearts };
 }
 
 const bark = 0x7a4a2c;
@@ -137,12 +145,12 @@ export function plantStreetTrees(parent: T.Object3D, leafy: T.Material, painted:
   HABITS.forEach(({ lobes, density, leaf, trunk, bark: wood, fork, broad }, k) => {
     const mine = grown.filter((_, i) => (i * 3 + (i >> 2)) % HABITS.length === k);
     if (!mine.length) return;
-    const { leaves, hearts } = crown(lobes, density, leaf, autumn ? golden : k === 2 ? deep : fresh, 401 + k, broad);
+    const { leaves, far, hearts } = crown(lobes, density, leaf, autumn ? golden : k === 2 ? deep : fresh, 401 + k, broad);
     const lean = k * 0.04, top: Point = [0.05 + lean, fork, 0];
     instances(parent, merge([...hearts, limb([0, 0, 0], top, trunk, trunk * 0.7, wood),
       ...lobes.slice(1, 5).map(([x, y, z]) => limb([top[0], fork - 0.1, 0], [x * 0.85, y - 0.15, z * 0.85], trunk * 0.55, 0.05, wood)),
     ]), painted, mine);
-    instances(parent, leaves, leafy, mine, { cast: false, detail: true });
+    instances(parent, leaves, leafy, mine, { cast: false, detail: true }).userData.far = far;
   });
 }
 
@@ -157,16 +165,16 @@ export function plantFruitTrees(parent: T.Object3D, leafy: T.Material, painted: 
     const [x, y, z, r] = lobes[i % lobes.length], d = direction(rnd).multiplyScalar(r * 1.03);
     solids.push(tint(faceted(at(new T.OctahedronGeometry(0.105, 1), x + d.x, y + d.y * 0.86, z + d.z)), i % 4 ? 0xff9410 : 0xffae24));
   }
-  const { leaves, hearts } = crown(lobes, 130, 0.27, deep, 402);
+  const { leaves, far, hearts } = crown(lobes, 130, 0.27, deep, 402);
   instances(parent, merge([...solids, ...hearts]), painted, places);
-  instances(parent, leaves, leafy, places, { cast: false });
+  instances(parent, leaves, leafy, places, { cast: false }).userData.far = far;
 }
 
 export function plantBushes(parent: T.Object3D, leafy: T.Material, painted: T.Material, places: Place[]) {
   places = places.map((place) => own(place, 0.8));
-  const { leaves, hearts } = crown([[0, 0.42, 0, 0.45], [0.25, 0.3, 0.1, 0.32], [-0.25, 0.32, -0.08, 0.34]], 200, 0.21, deep, 403);
+  const { leaves, far, hearts } = crown([[0, 0.42, 0, 0.45], [0.25, 0.3, 0.1, 0.32], [-0.25, 0.32, -0.08, 0.34]], 200, 0.21, deep, 403);
   instances(parent, merge(hearts), painted, places, { detail: true });
-  instances(parent, leaves, leafy, places, { cast: false, detail: true, near: 45 });
+  instances(parent, leaves, leafy, places, { cast: false, detail: true, near: 45 }).userData.far = far;
 }
 
 /** Slender cypress, 8 m tall at scale 1, built from upswept shards around a dark spindle. */
@@ -254,7 +262,7 @@ export function plantRoses(parent: T.Object3D, leafy: T.Material, petals: T.Mate
 
 /** Trailing bougainvillea: each place is a cluster about 60 cm across. */
 export function plantBougainvillea(parent: T.Object3D, leafy: T.Material, petals: T.Material, places: Place[]) {
-  const rnd = random(27), leaves = new Facets(), flowers: T.BufferGeometry[] = [];
+  const rnd = random(27), leaves = new Facets(), flowers: T.BufferGeometry[] = [], dots: T.BufferGeometry[] = [];
   for (let i = 0; i < 26; i++) {
     const out = direction(rnd), along = direction(rnd).addScaledVector(out, 0.6).normalize().multiplyScalar(0.17 + rnd() * 0.08);
     leaves.leaf(out.clone().multiplyScalar(0.24), along, new T.Vector3().crossVectors(along, out).normalize().multiplyScalar(0.06), out, new T.Color(fresh[i % 5]));
@@ -264,10 +272,11 @@ export function plantBougainvillea(parent: T.Object3D, leafy: T.Material, petals
     if (out.y < -0.5) out.y *= -1;
     const head = bloom(0.075 + rnd() * 0.03, [[0.55, 0.9, 3], [1.05, 0.5, 5]]).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), out));
     flowers.push(at(head, out.x * 0.3, out.y * 0.26, out.z * 0.3));
+    dots.push(tint(faceted(at(new T.OctahedronGeometry(0.085, 0).scale(1, 0.8, 1).rotateY(i), out.x * 0.31, out.y * 0.27, out.z * 0.31)), 0xf2f2f2));
   }
   instances(parent, leaves.build(), leafy, places.map(({ color: _, ...p }) => p), { cast: false, detail: true, near: 45 });
   const pinks = [0xff84b6, 0xfb70a6, 0xff9cc4];
-  instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 3)] })), { cast: false, detail: true, near: 45 });
+  instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 3)] })), { cast: false, detail: true, near: 45 }).userData.far = merge(dots);
 }
 
 /** Large framing tree whose limbs carry leaves over the pavement. Lobes are relative to its foot. */

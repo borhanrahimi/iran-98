@@ -1,12 +1,12 @@
 ﻿<!doctype html>
 <meta charset="utf-8">
-<title>Shiraz 206 inspection</title>
+<title>Peugeot 206 inspection</title>
 <style>body{margin:0;background:#20252b;color:white;font:16px system-ui}canvas{width:50%}pre{margin:12px}</style>
 <pre>Loading car…</pre>
 <script type="module">
 import * as T from "three";
 import { createWorld } from "./src/world";
-import { shiraz } from "./src/shiraz";
+import { shiraz } from "./src/cities/shiraz/index";
 import { DETAIL_LAYER } from "./src/environment/kit";
 
 const report = document.querySelector("pre");
@@ -14,7 +14,7 @@ const blocked = location.search.includes("blocked");
 const request = window.fetch.bind(window);
 let status;
 window.fetch = async (input, options) => {
-  if (!String(input.url ?? input).endsWith("shiraz-206.glb")) return request(input, options);
+  if (!String(input.url ?? input).endsWith("peugeot-206.glb")) return request(input, options);
   const response = blocked ? new Response(null, { status: 404 }) : await request(input, options);
   status = response.status;
   return response;
@@ -24,19 +24,23 @@ try {
   const car = scene.getObjectByName("Parked 206");
   const model = car.getObjectByName("Shiraz206");
   if (status !== (blocked ? 404 : 200) || !!model === blocked) throw Error("vehicle load");
-  // Only the drivable 206 needs a stand-in, and no two other parked vehicles are alike
+  // Only the drivable 206 needs a stand-in, and no two parked vehicles are alike
   let spare = 0;
   const parked = [];
   scene.traverse(node => {
     if (node.name.endsWith("hatchbacks")) spare += node.count;
-    if (node.name.startsWith("Parked ") && !shiraz.cars.some(({ object }) => object === node.name)) parked.push(node.name);
+    if (node.name.startsWith("Parked ")) parked.push(node.name);
   });
   if (spare !== (blocked ? 1 : 0)) throw Error("stand-in count " + spare);
-  if (parked.length < 13 || new Set(parked).size !== parked.length) throw Error("parked vehicles " + parked.sort());
+  if (parked.length < 16 || new Set(parked).size !== parked.length) throw Error("parked vehicles " + parked.sort());
   for (const { object } of shiraz.cars) {
     const root = scene.getObjectByName(object);
     if (!root) throw Error("missing " + object);
     if (object === "Parked 206") continue;
+    const standing = root.userData.standing, still = standing.still[0];
+    if (!still.visible || standing.parts.visible) throw Error(object + " is not in one piece");
+    // Cars from the fleet are only taken apart when somebody comes near
+    if (standing.prepare) { if (standing.parts.children.length) throw Error(object + " was taken apart early"); continue; }
     const names = new Set();
     root.traverse(node => { if (node.isMesh) names.add(node.material.name); });
     for (const name of ["Pearl","Smoke","Tail","Lens","Upholstery","Alloy","Rubber"]) if (!names.has(name)) throw Error(object + " lacks " + name);
@@ -70,7 +74,7 @@ try {
     document.body.append(tile);
   }
   if (renderer.getContext().getError()) throw Error("WebGL");
-  report.textContent = "PASS · " + (blocked ? "procedural fallback" : "Shiraz 206 · GLB 200");
+  report.textContent = "PASS · " + (blocked ? "procedural fallback" : "Peugeot 206 · GLB 200");
 } catch (e) { report.textContent = "FAIL " + e.stack; }
 finally { window.fetch = request; }
 </script>

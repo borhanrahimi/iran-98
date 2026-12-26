@@ -7,13 +7,13 @@ import { createServer } from "vite";
 /** Lets the townspeople live for a few minutes without rendering, then tests their manners and the follow camera. */
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
-  const { createPeople } = await server.ssrLoadModule("/src/npc.ts");
-  const { createCharacter } = await server.ssrLoadModule("/src/character.ts");
+  const { createPeople } = await server.ssrLoadModule("/src/characters/npc.ts");
+  const { createCharacter } = await server.ssrLoadModule("/src/characters/character.ts");
   const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
-  const { createVehicle } = await server.ssrLoadModule("/src/vehicle.ts");
+  const { createVehicle } = await server.ssrLoadModule("/src/vehicles/vehicle.ts");
   const { createThirdPersonCamera } = await server.ssrLoadModule("/src/camera.ts");
-  const { GARAGE } = await server.ssrLoadModule("/src/garage.ts");
-  const { shiraz } = await server.ssrLoadModule("/src/shiraz.ts");
+  const { GARAGE } = await server.ssrLoadModule("/src/vehicles/garage.ts");
+  const { shiraz } = await server.ssrLoadModule("/src/cities/shiraz/index.ts");
   const rigs = [], pending = [];
   const assets = {
     person(look, x, z) { const rig = createCharacter(look); rig.body.position.set(x, 0, z); rigs.push(rig); return rig; },
@@ -32,7 +32,7 @@ try {
   assert.equal(new Set(rigs.map(rig => rig.body.getObjectByName("Chest"))).size, rigs.length, "separate skeletons");
 
   const figures = shiraz.people.map(({ model }) => model);
-  assert.equal(new Set([...figures, "shiraz-guide", "shiraz-streetwear"]).size, figures.length + 2, "nobody shares a figure");
+  assert.equal(new Set([...figures, shiraz.guide.model, "player/streetwear"]).size, figures.length + 2, "nobody shares a figure");
 
   // Nobody walks through scenery or each other while the player is elsewhere
   const away = new Vector3(-40, 0, 20), collide = createCollider(shiraz.blocks, 0.12), spot = new Vector3(), slip = new Vector3();

@@ -118,6 +118,34 @@
       animation: arrive 4.5s;
     }
     footer { max-width: min(31vw, 258px); line-height: 1.6; text-align: left; white-space: pre-line; }
+    #dash {
+      position: fixed;
+      right: 1%;
+      bottom: 2%;
+      width: 212px;
+      padding: 10px 0 12px;
+      border-radius: 16px;
+      background: #1b1d1fe6;
+      text-align: center;
+      animation: rise 0.35s;
+    }
+    @keyframes rise { from { opacity: 0; transform: translateY(18px); } }
+    #dash svg { display: block; width: 188px; margin: 0 auto -8px; }
+    #dash path { fill: none; stroke: #fff9; stroke-width: 2; }
+    #dash .track { stroke: #ffffff24; stroke-width: 9; stroke-linecap: round; }
+    #dash .fill { stroke: #ffc400; stroke-width: 9; }
+    #dash .needle { stroke: #ff5a3c; stroke-width: 4; stroke-linecap: round; }
+    #dash text { fill: #fffc; font-size: 11px; text-anchor: middle; dominant-baseline: central; }
+    #dash output { position: absolute; left: 0; right: 0; top: 78px; line-height: 1; }
+    #dash output b { display: block; font-size: 44px; font-variant-numeric: tabular-nums; }
+    #dash output span { font-size: 12px; opacity: 0.75; }
+    #dash i { position: absolute; left: 0; right: 0; top: 144px; font: 700 15px system-ui; color: #ff7a5c; }
+    #dash .car { padding: 8px 12px 0; border-top: 1px solid #ffffff1f; }
+    #dash strong { display: block; font-size: 17px; }
+    #dash strong::first-letter { text-transform: uppercase; }
+    #dash .car span { display: block; font-size: 16px; color: #ffd480; }
+    .driving footer { right: calc(1% + 224px); }
+    .driving #place { bottom: 290px; }
     #pause {
       color: #fff7e3; background: #112e35; border: 1px solid #89bbb1;
       border-radius: 16px; padding: 24px; max-width: min(85vw, 400px);
@@ -132,6 +160,13 @@
     @media (max-width: 700px) {
       footer { padding: 7px; font-size: 12px; }
       header { font-size: 16px; gap: 9px; padding: 8px; }
+      #dash { width: 160px; }
+      #dash svg { width: 150px; }
+      #dash output { top: 62px; }
+      #dash output b { font-size: 34px; }
+      #dash i { top: 112px; }
+      .driving footer { right: 1%; bottom: calc(2% + 220px); }
+      .driving #place { bottom: 330px; }
     }
     #loading {
       position: fixed;

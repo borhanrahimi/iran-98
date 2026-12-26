@@ -1,5 +1,5 @@
 import * as T from "three";
-import { createCharacter, type Look } from "./character";
+import { createCharacter, type Look } from "./characters/character";
 import { contactMaterial, contactPlane } from "./environment/contact";
 import { DETAIL_LAYER } from "./environment/kit";
 import type { Clock } from "./environment/kit";

@@ -558,7 +558,7 @@ def author(person, look):
     chance.seed(71)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.import_scene.gltf(filepath=str(models / "shiraz-player-lowpoly.glb"), bone_heuristic="BLENDER")
+    bpy.ops.import_scene.gltf(filepath=str(models / "player/lowpoly.glb"), bone_heuristic="BLENDER")
     body = bpy.data.objects["Shiraz_player"]
     material = body.data.materials[0]
     tone = look.get("tone",.14)
@@ -638,81 +638,86 @@ def author(person, look):
     body.select_set(True)
     body.parent.select_set(True)
     bpy.context.view_layer.objects.active = body
-    bpy.ops.wm.save_as_mainfile(filepath=str(root / f"art/characters/shiraz-{person}.blend"), compress=True)
-    bpy.ops.export_scene.gltf(filepath=str(models / f"shiraz-{person}.glb"), use_selection=True,
+    for folder in (root / "art/characters", models):
+        (folder / person).parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(root / f"art/characters/{person}.blend"), compress=True)
+    bpy.ops.export_scene.gltf(filepath=str(models / f"{person}.glb"), use_selection=True,
                               export_format="GLB", export_animations=False, export_yup=True)
 
 
+# Everybody by folder and name. The player is shared; every city has a folder of its own, so its people are "tehran/name"
 LOOKS = {
-    "streetwear": dict(cut="tee", style="swept", skin="dc955f", hair="221b1a", top="262326", bottom="50678b", jeans=True, tone=.3,
+    "player/streetwear": dict(cut="tee", style="swept", skin="dc955f", hair="221b1a", top="262326", bottom="50678b", jeans=True, tone=.3,
                        nose="ce8557", ear="bc704d", cuff="1c1b1e", band="1c1b1e", collar="18171a", hem="425777", tones=["261e1c","201a19","2c221f"],
                        pocket="465f82", stitch="8291a5"),
     # Hafezieh guide: teal shirt under a dark waistcoat
-    "guide": dict(cut="shirt", style="short", skin="d08e5c", hair="2b2422", top="1f8189", bottom="45434a", vest="3f302b",
+    "shiraz/guide": dict(cut="shirt", style="short", skin="d08e5c", hair="2b2422", top="1f8189", bottom="45434a", vest="3f302b",
                   long=True, moustache=True, shoes="4a3226"),
-    "elder": dict(cut="shirt", style="short", skin="cf9468", hair="b9b6b2", brow="9d9996", top="eadfc8", bottom="6b4f3b",
+    "shiraz/elder": dict(cut="shirt", style="short", skin="cf9468", hair="b9b6b2", brow="9d9996", top="eadfc8", bottom="6b4f3b",
                   moustache=True, cap="7d7a78", shoes="4d3527"),
-    "lady": dict(cut="coat", style="scarf", skin="e2a577", hair="2a1f1d", top="2b2c35", bottom="24242b", scarf="212229",
+    "shiraz/lady": dict(cut="coat", style="scarf", skin="e2a577", hair="2a1f1d", top="2b2c35", bottom="24242b", scarf="212229",
                  bag="c98f52", long=True, shoes="26242a", tone=.2),
-    "mina": dict(cut="coat", style="scarf", skin="dda072", hair="4a2f22", top="4f7f7c", bottom="39424f", scarf="e6d3b8",
+    "shiraz/mina": dict(cut="coat", style="scarf", skin="dda072", hair="4a2f22", top="4f7f7c", bottom="39424f", scarf="e6d3b8",
                  bag="8a4f3a", long=True, jeans=False),
-    "nika": dict(cut="coat", style="scarf", skin="e4aa7e", hair="33221d", top="b5626b", bottom="4a5f80", scarf="4b3b55",
+    "shiraz/nika": dict(cut="coat", style="scarf", skin="e4aa7e", hair="33221d", top="b5626b", bottom="4a5f80", scarf="4b3b55",
                  long=True, glasses=True, jeans=False),
-    "student": dict(cut="tee", style="swept", skin="d9935f", hair="2e211c", top="d9a441", bottom="3f4a5c", jeans=True, pack="3d5b4c"),
-    "clerk": dict(cut="shirt", style="short", skin="d2925f", hair="2a2220", top="a9c3da", bottom="4b4f5c", long=True,
+    "shiraz/student": dict(cut="tee", style="swept", skin="d9935f", hair="2e211c", top="d9a441", bottom="3f4a5c", jeans=True, pack="3d5b4c"),
+    "shiraz/clerk": dict(cut="shirt", style="short", skin="d2925f", hair="2a2220", top="a9c3da", bottom="4b4f5c", long=True,
                   glasses=True, shoes="33282a"),
     # Haj Rahim, carpet seller in Vakil Bazaar
-    "merchant": dict(cut="shirt", style="short", skin="c98d5f", hair="8d8986", brow="6f6a66", top="e9e2d3", bottom="3f3a3a", vest="7a4028",
+    "shiraz/merchant": dict(cut="shirt", style="short", skin="c98d5f", hair="8d8986", brow="6f6a66", top="e9e2d3", bottom="3f3a3a", vest="7a4028",
                      long=True, beard=True, moustache=True, cap="3a3230", shoes="33241c"),
-    "reza": dict(cut="shirt", style="short", skin="c98753", hair="1f1918", top="8f3d38", bottom="55698a", jeans=True, beard=True),
+    "shiraz/reza": dict(cut="shirt", style="short", skin="c98753", hair="1f1918", top="8f3d38", bottom="55698a", jeans=True, beard=True),
     # Neighbours of every age and build
-    "baba": dict(cut="tee", style="bald", skin="cf8f5e", hair="4a4340", top="55808f", band="3d6271", collar="f0e8d8", bottom="5a5148", moustache=True, shoes="3a2a20", girth=1.0),
-    "suit": dict(cut="shirt", style="short", skin="d3966a", hair="77716d", brow="4a4542", top="f1eee6", vest="3b4458", sleeve="3b4458", tie="8a2f3b", bottom="363e50",
+    "shiraz/baba": dict(cut="tee", style="bald", skin="cf8f5e", hair="4a4340", top="55808f", band="3d6271", collar="f0e8d8", bottom="5a5148", moustache=True, shoes="3a2a20", girth=1.0),
+    "shiraz/suit": dict(cut="shirt", style="short", skin="d3966a", hair="77716d", brow="4a4542", top="f1eee6", vest="3b4458", sleeve="3b4458", tie="8a2f3b", bottom="363e50",
                  long=True, glasses=True, cuff="f1eee6", shoes="241c19", girth=.35),
-    "hoodie": dict(cut="tee", style="swept", skin="d49160", hair="1d1716", top="3f7d5a", hood="3f7d5a", bottom="34373f", long=True, beard=True, tone=.2, shoes="e9e4da"),
-    "chador": dict(cut="chador", style="scarf", skin="dba077", hair="2a201e", top="1c1b22", bottom="1c1b22", scarf="4a4450", long=True, shoes="1c1a1c"),
-    "granny": dict(cut="coat", style="scarf", skin="d6a07a", hair="b5b0aa", brow="8f8883", top="6b5a78", bottom="38343c", scarf="c9b28f", long=True, glasses=True, shoes="2a2424", girth=.75),
-    "sara": dict(cut="coat", style="scarf", skin="e6b08a", hair="5a3626", top="c69a62", bottom="2e3442", scarf="b03a3f", long=True, shoes="7a4a30", girth=-.35),
-    "kid": dict(cut="tee", style="swept", skin="dd9a68", hair="2a1d19", top="d8432f", band="f1eee6", collar="f1eee6", bottom="41618c", jeans=True, pack="2f7fb8"),
-    "girl": dict(cut="coat", style="scarf", skin="e4aa7e", hair="33221d", top="3f5a86", bottom="2f3c58", scarf="e8e6e2", long=True, pack="d0688f", shoes="f0ebe0", girth=-.2),
+    "shiraz/hoodie": dict(cut="tee", style="swept", skin="d49160", hair="1d1716", top="3f7d5a", hood="3f7d5a", bottom="34373f", long=True, beard=True, tone=.2, shoes="e9e4da"),
+    "shiraz/chador": dict(cut="chador", style="scarf", skin="dba077", hair="2a201e", top="1c1b22", bottom="1c1b22", scarf="4a4450", long=True, shoes="1c1a1c"),
+    "shiraz/granny": dict(cut="coat", style="scarf", skin="d6a07a", hair="b5b0aa", brow="8f8883", top="6b5a78", bottom="38343c", scarf="c9b28f", long=True, glasses=True, shoes="2a2424", girth=.75),
+    "shiraz/sara": dict(cut="coat", style="scarf", skin="e6b08a", hair="5a3626", top="c69a62", bottom="2e3442", scarf="b03a3f", long=True, shoes="7a4a30", girth=-.35),
+    "shiraz/kid": dict(cut="tee", style="swept", skin="dd9a68", hair="2a1d19", top="d8432f", band="f1eee6", collar="f1eee6", bottom="41618c", jeans=True, pack="2f7fb8"),
+    "shiraz/girl": dict(cut="coat", style="scarf", skin="e4aa7e", hair="33221d", top="3f5a86", bottom="2f3c58", scarf="e8e6e2", long=True, pack="d0688f", shoes="f0ebe0", girth=-.2),
     # Everybody below appears once as well: nobody in the city shares a figure with anyone else
-    "omid": dict(cut="shirt", style="side", skin="cf8d5b", hair="2f211a", top="c9cfb4", bottom="5b4a3d", long=True, moustache=True, shoes="3b2a20", jaw=1.08, beak=1.15, fit=-.08, watch="2b2628"),
-    "leila": dict(cut="coat", style="shawl", skin="e0a679", hair="6a4129", top="34506e", bottom="23262e", scarf="e2a23c", fringe="b5472f", long=True, shoes="8a5a3c", length=.12, lips="b2514c", jaw=.92, fit=-.16),
-    "zahra": dict(cut="coat", style="scarf", skin="d89a6b", hair="211816", top="8a3f52", bottom="2d2b33", scarf="efe2cf", trim="d9b36a", long=True, shoes="2a2424", girth=.3, lips="a84a48", brows=1.3),
-    "hakim": dict(cut="shirt", style="none", skin="c4875a", hair="d9d5cf", brow="b9b4ad", top="d7dccf", bottom="4a4a44", vest="4c5a43", sleeve="d7dccf", long=True, beard="long", moustache=True, shoes="2f221b", chin=.004, beak=1.2, beanie="f0ead9"),
-    "jamshid": dict(cut="tee", style="curly", skin="b97a4b", hair="191413", top="d8cfbb", band="a8472f", collar="a8472f", bottom="6c6a4d", beard="stubble", girth=.45, shoes="e8e2d6", watch="7a5a34", brows=1.35, stripes=("a8472f",3)),
-    "parisa": dict(cut="coat", style="shawl", skin="ebb890", hair="8a5a34", top="7d8f5a", bottom="4c4438", scarf="f3efe6", fringe="7d8f5a", long=True, shoes="5a3c2a", girth=-.3, length=.07, lips="c25b52", bag="5a3c2a", eyes="4a5a3a"),
-    "arash": dict(cut="shirt", style="long", skin="d29463", hair="33231b", top="2f3340", bottom="7a6a52", long=True, beard="goatee", moustache=True, shoes="6b4a30", jaw=.95, fit=-.18),
-    "taraneh": dict(cut="coat", style="shawl", skin="dc9f70", hair="2a1c18", top="c9774b", bottom="2f3a4c", scarf="2f6f73", fringe="e9c46a", long=True, glasses=True, shoes="efe7da", length=.16, lips="a9453f", fit=-.2),
-    "fruiterer": dict(cut="shirt", style="receding", skin="c07f50", hair="3a302b", top="b9553a", bottom="4b4740", long=False, moustache=True, apron="3f6b4b", shoes="2f241d", girth=.8, jaw=1.12, beak=1.2, brows=1.4),
-    "icecream": dict(cut="shirt", style="side", skin="cd8f60", hair="6d6460", brow="544c48", top="f3f1ea", bottom="35404f", long=True, moustache=True, apron="d9596a", ballcap=("f3f1ea","d9596a"), shoes="f0ebe0", girth=.4),
-    "siavash": dict(cut="tee", style="slick", skin="d99a69", hair="241a17", top="ece7dc", band="ece7dc", collar="2c3f63", bottom="2c3f63", jeans=True, stripes=("2c3f63",5), shoes="c9503a", beard="stubble", watch="c9a24a", fit=-.12),
-    "bahar": dict(cut="coat", style="maghnaeh", skin="e8b184", hair="3a261d", top="e58fa5", bottom="6b7fa8", scarf="fbf6ee", trim="fbf6ee", long=True, shoes="d9596a", pack="f0c04a", girth=-.2, length=.05, jaw=.95),
-    "mehdi": dict(cut="shirt", style="buzz", skin="b8784a", hair="16110f", top="7fa6a0", bottom="3a4038", long=True, beard="stubble", shoes="5c4030", jaw=1.1, brows=1.3, fit=.06),
-    "kaveh": dict(cut="tee", style="curly", skin="d6975f", hair="5a3a24", top="7a3b63", hood="7a3b63", bottom="8c95a3", jeans=True, long=True, shoes="2b2d33", glasses=True, tone=.18),
-    "pouya": dict(cut="tee", style="buzz", skin="dfa473", hair="2b1e19", top="2f8f9f", band="f4f0e4", collar="f4f0e4", bottom="c2a77c", ballcap=("27323f","e0a53a"), pack="c2503a", shoes="f4f0e4", jaw=.94, fit=.08),
-    "grocer": dict(cut="shirt", style="slick", skin="ca8a5a", hair="8f8781", brow="5d5550", top="9fb4cf", bottom="53483f", long=True, vest="5b3f56", beard="stubble", apron="e9dfc9", shoes="30261f", girth=.55, beak=1.25),
-    "nane": dict(cut="chador", style="scarf", skin="cf9670", hair="cfcac3", brow="a9a29a", top="4a4f6b", bottom="2b2a33", scarf="e8dccb", long=True, glasses=True, shoes="4a3a30", jaw=1.06),
-    "baker": dict(cut="tee", style="none", skin="c98a58", hair="2f2521", top="f4f1e8", band="dcd6c8", collar="dcd6c8", bottom="cfc8b8", beanie="fbf8f0", apron="b88a4e", moustache=True, shoes="6d5a49", girth=.5, brows=1.3),
-    "azam": dict(cut="coat", style="maghnaeh", skin="d49a6e", hair="2a201c", top="4b5a4a", bottom="2c302d", scarf="26302b", long=True, shoes="26221f", girth=.45, bag="b5793f", trim="26302b"),
-    "farid": dict(cut="tee", style="swept", skin="c9874f", hair="17120f", top="c62f38", band="f2efe6", collar="f2efe6", bottom="23262d", beard="goatee", shoes="f0ede4", tones=["1c1613","130f0d","251c18"], stripes=("f2efe6",2), jaw=1.05),
-    "nader": dict(cut="shirt", style="receding", skin="d59b6c", hair="564b45", top="dfe6ec", vest="7a6a58", sleeve="7a6a58", bottom="39404d", long=True, glasses=True, moustache=True, shoes="4a2f22", girth=.6, cuff="dfe6ec"),
-    "hashem": dict(cut="shirt", style="short", skin="bf8154", hair="e6e2dc", brow="cfcac3", top="8c8f86", bottom="4d4238", vest="2f3b4a", sleeve="2f3b4a", long=True, moustache=True, cap="4a5568", shoes="2a201a", beak=1.3, jaw=.93, muffler="a33d35"),
-    "mahin": dict(cut="coat", style="shawl", skin="dda377", hair="4a3228", top="a3486a", bottom="3a3340", scarf="3f3a5c", fringe="d9b36a", long=True, shoes="3a2a30", girth=.35, lips="b0484d", bag="d9b36a"),
-    "shirin": dict(cut="coat", style="shawl", skin="f0c199", hair="b07a45", top="e8dcc6", bottom="6b7d92", scarf="8fb0a9", fringe="ffffff", long=True, shoes="b9835a", length=.1, glasses=True, lips="c9605a", eyes="3d5a6b", fit=-.15),
-    "babak": dict(cut="shirt", style="curly", skin="c58453", hair="201815", top="e0b04e", vest="33302f", sleeve="33302f", bottom="4a5f86", jeans=True, long=True, beard=True, shoes="8a6a4a", fit=-.1),
-    "sina": dict(cut="tee", style="side", skin="dea06e", hair="6a4528", top="4f7fb5", hood="4f7fb5", bottom="2d3036", long=True, shoes="e8e2d6", muffler="e9e2d0", fit=-.16),
-    "roya": dict(cut="coat", style="maghnaeh", skin="e2ab80", hair="2f211b", top="27455c", bottom="1f2a36", scarf="182430", long=True, glasses=True, shoes="1d1c20", bag="c0462f", length=.06, lips="a84f4a"),
-    "dariush": dict(cut="shirt", style="slick", skin="d8a072", hair="3a2d27", top="e9eef4", vest="5c6b5a", sleeve="5c6b5a", tie="c98f2f", bottom="46524a", long=True, cuff="e9eef4", shoes="3a241a", beard="stubble", watch="c9ccd0", jaw=1.04),
+    "shiraz/omid": dict(cut="shirt", style="side", skin="cf8d5b", hair="2f211a", top="c9cfb4", bottom="5b4a3d", long=True, moustache=True, shoes="3b2a20", jaw=1.08, beak=1.15, fit=-.08, watch="2b2628"),
+    "shiraz/leila": dict(cut="coat", style="shawl", skin="e0a679", hair="6a4129", top="34506e", bottom="23262e", scarf="e2a23c", fringe="b5472f", long=True, shoes="8a5a3c", length=.12, lips="b2514c", jaw=.92, fit=-.16),
+    "shiraz/zahra": dict(cut="coat", style="scarf", skin="d89a6b", hair="211816", top="8a3f52", bottom="2d2b33", scarf="efe2cf", trim="d9b36a", long=True, shoes="2a2424", girth=.3, lips="a84a48", brows=1.3),
+    "shiraz/hakim": dict(cut="shirt", style="none", skin="c4875a", hair="d9d5cf", brow="b9b4ad", top="d7dccf", bottom="4a4a44", vest="4c5a43", sleeve="d7dccf", long=True, beard="long", moustache=True, shoes="2f221b", chin=.004, beak=1.2, beanie="f0ead9"),
+    "shiraz/jamshid": dict(cut="tee", style="curly", skin="b97a4b", hair="191413", top="d8cfbb", band="a8472f", collar="a8472f", bottom="6c6a4d", beard="stubble", girth=.45, shoes="e8e2d6", watch="7a5a34", brows=1.35, stripes=("a8472f",3)),
+    "shiraz/parisa": dict(cut="coat", style="shawl", skin="ebb890", hair="8a5a34", top="7d8f5a", bottom="4c4438", scarf="f3efe6", fringe="7d8f5a", long=True, shoes="5a3c2a", girth=-.3, length=.07, lips="c25b52", bag="5a3c2a", eyes="4a5a3a"),
+    "shiraz/arash": dict(cut="shirt", style="long", skin="d29463", hair="33231b", top="2f3340", bottom="7a6a52", long=True, beard="goatee", moustache=True, shoes="6b4a30", jaw=.95, fit=-.18),
+    "shiraz/taraneh": dict(cut="coat", style="shawl", skin="dc9f70", hair="2a1c18", top="c9774b", bottom="2f3a4c", scarf="2f6f73", fringe="e9c46a", long=True, glasses=True, shoes="efe7da", length=.16, lips="a9453f", fit=-.2),
+    "shiraz/fruiterer": dict(cut="shirt", style="receding", skin="c07f50", hair="3a302b", top="b9553a", bottom="4b4740", long=False, moustache=True, apron="3f6b4b", shoes="2f241d", girth=.8, jaw=1.12, beak=1.2, brows=1.4),
+    "shiraz/icecream": dict(cut="shirt", style="side", skin="cd8f60", hair="6d6460", brow="544c48", top="f3f1ea", bottom="35404f", long=True, moustache=True, apron="d9596a", ballcap=("f3f1ea","d9596a"), shoes="f0ebe0", girth=.4),
+    "shiraz/siavash": dict(cut="tee", style="slick", skin="d99a69", hair="241a17", top="ece7dc", band="ece7dc", collar="2c3f63", bottom="2c3f63", jeans=True, stripes=("2c3f63",5), shoes="c9503a", beard="stubble", watch="c9a24a", fit=-.12),
+    "shiraz/bahar": dict(cut="coat", style="maghnaeh", skin="e8b184", hair="3a261d", top="e58fa5", bottom="6b7fa8", scarf="fbf6ee", trim="fbf6ee", long=True, shoes="d9596a", pack="f0c04a", girth=-.2, length=.05, jaw=.95),
+    "shiraz/mehdi": dict(cut="shirt", style="buzz", skin="b8784a", hair="16110f", top="7fa6a0", bottom="3a4038", long=True, beard="stubble", shoes="5c4030", jaw=1.1, brows=1.3, fit=.06),
+    "shiraz/kaveh": dict(cut="tee", style="curly", skin="d6975f", hair="5a3a24", top="7a3b63", hood="7a3b63", bottom="8c95a3", jeans=True, long=True, shoes="2b2d33", glasses=True, tone=.18),
+    "shiraz/pouya": dict(cut="tee", style="buzz", skin="dfa473", hair="2b1e19", top="2f8f9f", band="f4f0e4", collar="f4f0e4", bottom="c2a77c", ballcap=("27323f","e0a53a"), pack="c2503a", shoes="f4f0e4", jaw=.94, fit=.08),
+    "shiraz/grocer": dict(cut="shirt", style="slick", skin="ca8a5a", hair="8f8781", brow="5d5550", top="9fb4cf", bottom="53483f", long=True, vest="5b3f56", beard="stubble", apron="e9dfc9", shoes="30261f", girth=.55, beak=1.25),
+    "shiraz/nane": dict(cut="chador", style="scarf", skin="cf9670", hair="cfcac3", brow="a9a29a", top="4a4f6b", bottom="2b2a33", scarf="e8dccb", long=True, glasses=True, shoes="4a3a30", jaw=1.06),
+    "shiraz/baker": dict(cut="tee", style="none", skin="c98a58", hair="2f2521", top="f4f1e8", band="dcd6c8", collar="dcd6c8", bottom="cfc8b8", beanie="fbf8f0", apron="b88a4e", moustache=True, shoes="6d5a49", girth=.5, brows=1.3),
+    "shiraz/azam": dict(cut="coat", style="maghnaeh", skin="d49a6e", hair="2a201c", top="4b5a4a", bottom="2c302d", scarf="26302b", long=True, shoes="26221f", girth=.45, bag="b5793f", trim="26302b"),
+    "shiraz/farid": dict(cut="tee", style="swept", skin="c9874f", hair="17120f", top="c62f38", band="f2efe6", collar="f2efe6", bottom="23262d", beard="goatee", shoes="f0ede4", tones=["1c1613","130f0d","251c18"], stripes=("f2efe6",2), jaw=1.05),
+    "shiraz/nader": dict(cut="shirt", style="receding", skin="d59b6c", hair="564b45", top="dfe6ec", vest="7a6a58", sleeve="7a6a58", bottom="39404d", long=True, glasses=True, moustache=True, shoes="4a2f22", girth=.6, cuff="dfe6ec"),
+    "shiraz/hashem": dict(cut="shirt", style="short", skin="bf8154", hair="e6e2dc", brow="cfcac3", top="8c8f86", bottom="4d4238", vest="2f3b4a", sleeve="2f3b4a", long=True, moustache=True, cap="4a5568", shoes="2a201a", beak=1.3, jaw=.93, muffler="a33d35"),
+    "shiraz/mahin": dict(cut="coat", style="shawl", skin="dda377", hair="4a3228", top="a3486a", bottom="3a3340", scarf="3f3a5c", fringe="d9b36a", long=True, shoes="3a2a30", girth=.35, lips="b0484d", bag="d9b36a"),
+    "shiraz/shirin": dict(cut="coat", style="shawl", skin="f0c199", hair="b07a45", top="e8dcc6", bottom="6b7d92", scarf="8fb0a9", fringe="ffffff", long=True, shoes="b9835a", length=.1, glasses=True, lips="c9605a", eyes="3d5a6b", fit=-.15),
+    "shiraz/babak": dict(cut="shirt", style="curly", skin="c58453", hair="201815", top="e0b04e", vest="33302f", sleeve="33302f", bottom="4a5f86", jeans=True, long=True, beard=True, shoes="8a6a4a", fit=-.1),
+    "shiraz/sina": dict(cut="tee", style="side", skin="dea06e", hair="6a4528", top="4f7fb5", hood="4f7fb5", bottom="2d3036", long=True, shoes="e8e2d6", muffler="e9e2d0", fit=-.16),
+    "shiraz/roya": dict(cut="coat", style="maghnaeh", skin="e2ab80", hair="2f211b", top="27455c", bottom="1f2a36", scarf="182430", long=True, glasses=True, shoes="1d1c20", bag="c0462f", length=.06, lips="a84f4a"),
+    "shiraz/dariush": dict(cut="shirt", style="slick", skin="d8a072", hair="3a2d27", top="e9eef4", vest="5c6b5a", sleeve="5c6b5a", tie="c98f2f", bottom="46524a", long=True, cuff="e9eef4", shoes="3a241a", beard="stubble", watch="c9ccd0", jaw=1.04),
     # Chamran hotel: doorman, receptionist and two guests
-    "porter": dict(cut="shirt", style="short", skin="c98955", hair="2a201b", top="f4efe2", vest="7a2230", sleeve="7a2230", tie="d9b04a", bottom="2a2226", long=True, moustache=True,
+    "shiraz/porter": dict(cut="shirt", style="short", skin="c98955", hair="2a201b", top="f4efe2", vest="7a2230", sleeve="7a2230", tie="d9b04a", bottom="2a2226", long=True, moustache=True,
                    cuff="d9b04a", cap="7a2230", shoes="1d1718", jaw=1.06, brows=1.2, fit=.04),
-    "reception": dict(cut="coat", style="maghnaeh", skin="e6b186", hair="2c1d18", top="1f5f66", bottom="1f2b30", scarf="17454b", trim="d9b04a", long=True, shoes="1c2224", lips="b84f52", length=.09, fit=-.14, jaw=.94),
-    "traveller": dict(cut="shirt", style="side", skin="e0a87c", hair="9a7448", brow="7a5a38", top="d6e0c8", bottom="b59d78", long=False, beard=True, glasses=True, pack="5a6b3f", shoes="7a5636", watch="2b2d33", jaw=1.02, beak=1.1),
-    "golnar": dict(cut="coat", style="shawl", skin="d99c6f", hair="7a2f22", top="f0e4d0", bottom="8a6a56", scarf="7a4a8a", fringe="e9b8c8", long=True, shoes="c9a24a", length=.18, lips="b03a4a", bag="7a4a8a", eyes="4a3a26", fit=-.1),
-    "milad": dict(cut="tee", style="swept", skin="cc8c58", hair="7a5230", top="e07b39", band="3b3b40", collar="3b3b40", bottom="5f6b4e", tones=["835a36","6d4829","936642"], pack="33363d", shoes="3b3b40", beard="stubble", fit=.1),
+    "shiraz/reception": dict(cut="coat", style="maghnaeh", skin="e6b186", hair="2c1d18", top="1f5f66", bottom="1f2b30", scarf="17454b", trim="d9b04a", long=True, shoes="1c2224", lips="b84f52", length=.09, fit=-.14, jaw=.94),
+    "shiraz/traveller": dict(cut="shirt", style="side", skin="e0a87c", hair="9a7448", brow="7a5a38", top="d6e0c8", bottom="b59d78", long=False, beard=True, glasses=True, pack="5a6b3f", shoes="7a5636", watch="2b2d33", jaw=1.02, beak=1.1),
+    "shiraz/golnar": dict(cut="coat", style="shawl", skin="d99c6f", hair="7a2f22", top="f0e4d0", bottom="8a6a56", scarf="7a4a8a", fringe="e9b8c8", long=True, shoes="c9a24a", length=.18, lips="b03a4a", bag="7a4a8a", eyes="4a3a26", fit=-.1),
+    "shiraz/milad": dict(cut="tee", style="swept", skin="cc8c58", hair="7a5230", top="e07b39", band="3b3b40", collar="3b3b40", bottom="5f6b4e", tones=["835a36","6d4829","936642"], pack="33363d", shoes="3b3b40", beard="stubble", fit=.1),
 }
-# Name people after `--` to rebuild only those: blender ... --python scripts/author-player.py -- guide elder
-chosen = argv[argv.index("--")+1:] if "--" in argv else list(LOOKS)
-for person in chosen:
+# Name people or whole cities after `--` to rebuild only those: blender ... --python scripts/author-player.py -- shiraz/guide tehran
+chosen = argv[argv.index("--")+1:] if "--" in argv else [""]
+people = [person for person in LOOKS if any(name in ("", person, person.split("/")[0]) for name in chosen)]
+assert people, f"nobody is called {chosen}"
+for person in people:
     author(person, LOOKS[person])

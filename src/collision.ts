@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import type { Block } from "./city";
+import type { Block } from "./cities/city";
 
 /** Shoulder clearance in meters. */
 const BODY = 0.3;

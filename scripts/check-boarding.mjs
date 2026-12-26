@@ -7,16 +7,18 @@ const server = await createServer({ server: { middlewareMode: true, hmr: false, 
 try {
   const load = path => server.ssrLoadModule(path);
   const { createPlayer } = await load("/src/player.ts");
-  const { createCharacter } = await load("/src/character.ts");
-  const { createVehicle } = await load("/src/vehicle.ts");
-  const { createDriver } = await load("/src/driver.ts");
-  const { createBoarding } = await load("/src/boarding.ts");
-  const { GARAGE } = await load("/src/garage.ts");
+  const { createCharacter } = await load("/src/characters/character.ts");
+  const { createVehicle } = await load("/src/vehicles/vehicle.ts");
+  const { createDriver } = await load("/src/vehicles/driver.ts");
+  const { createBoarding } = await load("/src/vehicles/boarding.ts");
+  const { GARAGE } = await load("/src/vehicles/garage.ts");
+  const { buildTraffic, KINDS, specFor } = await load("/src/vehicles/fleet.ts");
+  const { makeDrivable } = await load("/src/vehicles/takeApart.ts");
   const warn = console.warn;
   console.warn = () => {};
   const rigs = [], scene = new Scene();
   const assets = { person() { const rig = createCharacter({}); rigs.push(rig); scene.add(rig.body); return rig; }, loadGLB: () => Promise.reject(new Error("not needed")) };
-  const city = { spawn: [0, 30], blocks: [], bounds: { minX: -200, maxX: 200, minZ: -200, maxZ: 200 } };
+  const city = { spawn: [0, 30], blocks: [], bounds: { minX: -400, maxX: 400, minZ: -200, maxZ: 200 } };
   const cars = Object.values(GARAGE).map((spec, i) => {
     const root = new Object3D(), shell = new Mesh(new BoxGeometry(1.6, 1.2, 3.8, 8, 8, 20).translate(0, 0.8, 0), new MeshStandardMaterial({ name: "Pearl" }));
     root.name = spec.object;
@@ -26,6 +28,28 @@ try {
     scene.add(root);
     return { car: createVehicle(scene, city, spec), spec, shell };
   });
+  // The cars from the fleet, taken apart when somebody uses them
+  for (const [i, kind] of Object.keys(KINDS).filter(specFor).entries()) {
+    const spec = specFor(kind), { root, shell, panes, state } = buildTraffic(kind, 0xffffff, true);
+    root.name = spec.object;
+    root.position.set(-20 - i * 20, 0, 0);
+    root.rotation.y = i;
+    makeDrivable(root, shell, panes, state, spec.boxes[1].top);
+    scene.add(root);
+    const car = createVehicle(scene, city, spec), corners = shell.geometry.attributes.position.count;
+    assert(shell.visible && !root.getObjectByName("Door"), `${kind}: in one piece until needed`);
+    const start = performance.now();
+    car.prepare();
+    const took = performance.now() - start, { parts } = root.userData.standing;
+    assert(!shell.visible && parts.visible && took < 400, `${kind}: taken apart in ${took.toFixed(0)} ms`);
+    // Shut, the parts have every triangle of the whole but the wipers, which are made anew
+    let count = 0;
+    for (const node of [...parts.children, ...["FL", "FR", "RL", "RR"].flatMap(name => parts.getObjectByName("Wheel" + name).children)]) if (node.isMesh && node.geometry.attributes.hub) count += (node.userData.whole ?? node.geometry).attributes.position.count;
+    assert(corners - count > 0 && corners - count < 400, `${kind}: ${corners - count} corners missing`);
+    assert.equal(car.wipers.count, 2, `${kind}: wipers on the glass`);
+    console.log(`${kind}: taken apart in ${took.toFixed(0)} ms, ${corners / 3} triangles`);
+    cars.push({ car, spec });
+  }
   const player = createPlayer(assets, city), driver = createDriver(assets, cars.map(({ car }) => car));
   await new Promise(resolve => setTimeout(resolve, 0));
   console.warn = warn;
@@ -34,18 +58,23 @@ try {
   const palm = (i, out) => rig.elbows[i].localToWorld(out.set(0, -0.31, 0)), at = new Vector3(), was = new Vector3();
   let longest = 0;
   for (const { car, spec, shell } of cars) {
-    const door = car.root.getObjectByName("Door");
+    const door = car.root.getObjectByName("Door"), leaves = door.parent.children.filter(node => node.name === "Door");
+    assert.equal(leaves.length, spec.rear === undefined ? 2 : 4, "doors");
     assert(!door.visible, "drawn in one piece while shut");
     car.swing(0);
     car.tend(1 / 60);
     // The cut leaves every bit of paint: the same area as before, now in two parts
     const area = mesh => { const p = mesh.geometry.attributes.position, a = new Vector3(), b = new Vector3(), c = new Vector3(); let sum = 0; for (let i = 0; i < p.count; i += 3) { a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); sum += b.cross(c).length() / 2; } return sum; };
-    const whole = 2 * (1.6 * 1.2 + 1.2 * 3.8 + 1.6 * 3.8), doors = car.root.children.filter(node => node.name === "Door"), parts = doors.reduce((sum, { children }) => sum + area(children[0]), area(shell));
-    assert.equal(doors.length, 4, "four doors");
-    assert(Math.abs(parts - whole) < 0.01 && doors.every(({ children }) => area(children[0]) > 0.4), `${spec.name}: door cut ${parts.toFixed(2)} of ${whole.toFixed(2)}`);
+    if (shell) {
+    const whole = 2 * (1.6 * 1.2 + 1.2 * 3.8 + 1.6 * 3.8), parts = leaves.reduce((sum, { children }) => sum + area(children[0]), area(shell));
+    assert(Math.abs(parts - whole) < 0.01 && leaves.every(({ children }) => area(children[0]) > 0.4), `${spec.name}: door cut ${parts.toFixed(2)} of ${whole.toFixed(2)}`);
 
     car.reset();
     assert(!door.visible && shell.geometry.index, "whole again");
+    } else {
+      assert(leaves.every(({ children }) => children.length > 3 && area(children[0]) > 0.4), `${spec.name}: doors have paint, glass and lining`);
+      car.reset();
+    }
 
     for (const fps of [30, 60]) for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2, spot = car.point(Math.sin(a) * (spec.boxes[0].width / 2 + 0.7), Math.cos(a) * (spec.boxes[0].depth / 2 + 0.7));
@@ -85,8 +114,8 @@ try {
       assert(Math.abs(door.rotation.y) < 1e-6, "door closed behind");
     }
     // Each door is found from beside it and opens outwards by hand, without anything left over when closed
-    const leaves = car.root.children.filter(node => node.name === "Door"), { front, back } = spec.door;
-    for (const [i, [side, z]] of [[1, (front + back) / 2], [-1, (front + back) / 2], [1, (back + spec.rear) / 2], [-1, (back + spec.rear) / 2]].entries()) {
+    const { front, back } = spec.door;
+    for (const [i, [side, z]] of [[1, (front + back) / 2], [-1, (front + back) / 2], [1, (back + spec.rear) / 2], [-1, (back + spec.rear) / 2]].slice(0, leaves.length).entries()) {
       const where = car.point(side * (spec.boxes[0].width / 2 + 0.4), z);
       assert.equal(car.doorNear(where), i, `${spec.name}: door ${i}`);
       assert(!car.swing(i) && car.isOpen(i));

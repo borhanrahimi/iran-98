@@ -1,19 +1,22 @@
 import * as T from "three";
 
-import { createTraffic } from "./traffic";
+import { createTraffic } from "./vehicles/traffic";
 import { createWorld } from "./world";
 import { createThirdPersonCamera } from "./camera";
 import { createPlayer } from "./player";
-import { createPeople, type Townsperson } from "./npc";
+import { createPeople, type Townsperson } from "./characters/npc";
 import { createCrowd } from "./collision";
 import { Dialogue } from "./dialogue";
 import { createMission } from "./mission";
 import { createUI } from "./ui";
-import { createVehicle, type Vehicle } from "./vehicle";
-import { createBoarding } from "./boarding";
-import { createDriver } from "./driver";
-import { createCarEffects } from "./effects";
+import { createDashboard } from "./dashboard";
+import { createVehicle, type Vehicle } from "./vehicles/vehicle";
+import { createBoarding } from "./vehicles/boarding";
+import { createDriver } from "./vehicles/driver";
+import { createCarEffects } from "./vehicles/effects";
 import { WADER } from "./environment/water";
+import { CLOUDS } from "./environment/clouds";
+import { blow, WIND } from "./environment/wind";
 import { createAudio } from "./audio";
 import { createSurface } from "./footsteps";
 import { createMaps } from "./map";
@@ -22,7 +25,7 @@ import { startLoop } from "./loop";
 import { createResolution } from "./resolution";
 import { createFinish, supportsFinish } from "./finish";
 import { keepShadows } from "./shadows";
-import type { City } from "./city";
+import type { City } from "./cities/city";
 
 const isBalanced = () => new URLSearchParams(location.search).get("quality") === "balanced";
 
@@ -68,10 +71,10 @@ export async function startGame(city: City, renderer = createRenderer()) {
 
   const player = createPlayer(assets, city);
   view.reset(player.position);
-  const driver = createDriver(assets, vehicles), boarding = createBoarding(player, driver, (shut) => audio.door(shut));
+  const driver = createDriver(assets, vehicles.filter((car) => car.inParts)), boarding = createBoarding(player, driver, (shut) => audio.door(shut));
   const people = createPeople(assets, city);
   const { guide } = people;
-  const traffic = city.traffic ? createTraffic(scene, city) : undefined;
+  const traffic = city.traffic && createTraffic(scene, city, city.traffic);
   const pedestrians = createCrowd(people.crowd, 0.55);
   const movingCars = createCrowd(traffic?.probes ?? [], 1.12);
   const carPositions = [...vehicles, ...traffic?.probes ?? []].map((car) => car.position);
@@ -83,7 +86,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
   for (const car of vehicles) car.share(obstacles);
   const dialogue = new Dialogue();
   const mission = createMission(city.mission);
-  const renderUI = createUI(city);
+  const renderUI = createUI(city), dashboard = createDashboard();
   const maps = createMaps(city), audio = createAudio();
   const waypoint = createBeacon(scene), effects = createCarEffects(scene, assets.clock);
   let driving = false;
@@ -162,8 +165,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
 
   function hint() {
     if (driving && vehicle) {
-      const speed = `${Math.round(Math.abs(vehicle.speed) * 3.6)} km/h`;
-      return Math.abs(vehicle.speed) < 1 ? `${speed} · W/S · Drive\u2002 A/D · Steer\u2002 E · Get out` : `${speed} · W/S · Drive\u2002 A/D · Steer\u2002 Space · Brake\u2002 H · Horn\u2002 X · Wipers`;
+      return Math.abs(vehicle.speed) < 1 ? "W/S · Drive\u2002 A/D · Steer\u2002 E · Get out" : "W/S · Drive\u2002 A/D · Steer\u2002 Space · Brake\u2002 H · Horn\u2002 X · Wipers";
     }
     if (partner) return dialogue.open ? "E · Close" : partner === guide ? "E · Talk to guide" : "E · Say hello";
     if (boarding.active) return "";
@@ -194,7 +196,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
 
   const menu = document.createElement("dialog");
   menu.id = "pause";
-  menu.innerHTML = `<h2>Shiraz <span lang="fa" dir="rtl">شیراز</span></h2>
+  menu.innerHTML = `<h2>${city.name} <span lang="fa" dir="rtl">${city.persian}</span></h2>
     <p>Move with selected keys &bull; Shift Run &bull; Space Jump / climb<br>
     E Talk / drive &bull; F Door &bull; M Map<br>
     V Camera &bull; Hold C Look back &bull; Wheel Zoom<br>
@@ -238,8 +240,8 @@ export async function startGame(city: City, renderer = createRenderer()) {
     },
     get busy() { return maps.open; },
   });
-  /** How far inside the covered bazaar the player is, for sound. */
-  const bazaar = city.places.find(({ name }) => name === "Vakil Bazaar");
+  /** Covered place that muffles the street. */
+  const bazaar = city.places.find(({ indoors }) => indoors);
   const surfaceAt = createSurface(city), surface = () => surfaceAt(player.position.x, player.position.z);
   const mouth = new T.Vector3();
   startLoop(renderer, (dt, now) => {
@@ -248,6 +250,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
     if (quality.value === "auto") adapt(dt);
     assets.clock.value += dt;
     daylight.update(dt);
+    blow(dt, CLOUDS.cover);
     live?.(dt, player.position);
     const yaw = view.update(dt);
     if (driving && vehicle) {
@@ -266,6 +269,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
     for (const car of vehicles) {
       car.light(driving && car === vehicle, daylight.night);
       car.tend(dt);
+      car.regard(car === vehicle ? 0 : car.distance(player.position));
       shadows.move(car.root, car === vehicle || car.busy);
     }
     effects.update(dt, driving ? vehicle : undefined);
@@ -277,6 +281,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
     maps.update({ pos: player.position, heading: player.rotation.y, yaw, driving, cars: vehicles.filter((car) => car !== vehicle).map((car) => car.position), objective: people.find(mission.target) });
     waypoint(maps.waypoint, now);
     renderUI(dialogue.open ? partner : undefined, mission.label, hint(), { distance: maps.distance, waypoint: !!maps.waypoint, pos: player.position }, daylight.label, daylight.sky);
+    dashboard(driving ? vehicle?.spec : undefined, vehicle?.speed);
     const indoors = bazaar ? T.MathUtils.smoothstep(bazaar.radius + 6 - Math.hypot(player.position.x - bazaar.x, player.position.z - bazaar.z), 0, 12) : 0;
     const hear = (x: number, z: number) => {
       const dx = x - player.position.x, dz = z - player.position.z, far = Math.hypot(dx, dz);
@@ -305,7 +310,7 @@ export async function startGame(city: City, renderer = createRenderer()) {
     }
     audio.update(dt, {
       tread: driving || boarding.aboard ? 0 : player.motion.tread, surface,
-      speed: driving && vehicle ? vehicle.speed : 0, engine: driving, throttle: vehicle?.throttle ?? 0, skid: driving && vehicle ? vehicle.skid : 0, growl: vehicle?.spec.growl ?? 1, horn: input.horn, night: daylight.night, impact: driving ? 0 : player.motion.impact, wet: player.wet, indoors,
+      speed: driving && vehicle ? vehicle.speed : 0, engine: driving, throttle: vehicle?.throttle ?? 0, skid: driving && vehicle ? vehicle.skid : 0, growl: vehicle?.spec.growl ?? 1, horn: input.horn, night: daylight.night, impact: driving ? 0 : player.motion.impact, wet: player.wet, indoors, wind: WIND.value.x,
     });
     view.follow(player.position, dt);
     followSun(player.position, yaw);
