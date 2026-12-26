@@ -116,19 +116,29 @@ function headGeometry(skin: T.Color, hair: T.Color, moustache: boolean) {
 
 const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, envMapIntensity: 0.8 });
 
-/** Adult about 1.77 m tall, facing +Z. Each joint holds a single merged mesh. */
-export function createCharacter(look: Look): Rig {
+/** The joints alone, for a figure that is never without its model. */
+function createJoints(): Rig {
+  const joint = <J extends T.Object3D>(node: J, parent: T.Object3D, x: number, y: number, z: number) => { node.position.set(x, y, z); parent.add(node); return node; };
+  const body = new T.Group(), torso = joint(new T.Object3D(), body, 0, 0, 0), head = joint(new T.Object3D(), torso, 0, 1.495, 0), sides = [-1, 1];
+  // Slightly large heads match the proportions of the player model
+  head.scale.setScalar(1.1);
+  const arms = sides.map((s) => joint(new T.Object3D(), torso, s * 0.186, 1.39, -0.006)), elbows = arms.map((arm) => joint(new T.Object3D(), arm, 0, -0.295, 0));
+  const legs = sides.map((s) => joint(new T.Group(), body, s * 0.088, 0.9, 0)), knees = legs.map((leg) => joint(new T.Object3D(), leg, 0, -0.43, 0)), feet = knees.map((knee) => joint(new T.Object3D(), knee, 0, -0.38, 0));
+  return { body, torso, head, legs, knees, feet, arms, elbows };
+}
+
+/** Adult about 1.77 m tall, facing +Z. Each joint holds a single merged mesh. Without a look it is only the joints. */
+export function createCharacter(look?: Look): Rig {
+  if (!look) return createJoints();
   const shirt = new T.Color(look.shirt), skin = new T.Color(look.skin ?? 0xc08a62), hair = new T.Color(look.hair ?? 0x1b1512);
   const trousers = new T.Color(look.trousers ?? 0x345373), shoes = new T.Color(look.shoes ?? 0xeae6dd);
   const vest = look.vest === undefined ? undefined : new T.Color(look.vest);
 
-  function joint<J extends T.Object3D>(node: J, parent: T.Object3D, x: number, y: number, z: number, parts: T.BufferGeometry[]) {
-    node.position.set(x, y, z);
+  const { body, torso, head, legs, knees, feet, arms, elbows } = createJoints();
+  function wear(node: T.Object3D, parts: T.BufferGeometry[]) {
     const mesh = new T.Mesh(merge(parts), cloth);
     mesh.castShadow = mesh.receiveShadow = true;
     node.add(mesh);
-    parent.add(node);
-    return node;
   }
 
   const trunk: Ring[] = [
@@ -153,49 +163,37 @@ export function createCharacter(look: Look): Rig {
   for (const s of [-1, 1]) clothes.push(at(tint(new T.BoxGeometry(0.046, 0.026, 0.006).rotateZ(s * 0.5).rotateY(s * 0.45).rotateX(-0.5), shirt.clone().lerp(light, 0.3)), s * 0.031, 1.489, 0.071));
   for (let i = 0; i < 5; i++) clothes.push(ball(0.006, 0, 0.98 + i * 0.095, 0.1165 + (i > 1 ? 0.0085 : 0.001), light, 1, 1, 0.5));
 
-  const body = new T.Group();
-  const torso = joint(new T.Object3D(), body, 0, 0, 0, clothes);
-  const head = joint(new T.Object3D(), torso, 0, 1.495, 0, [headGeometry(skin, hair, look.moustache ?? false)]);
-
-  // Slightly large heads match the proportions of the player model
-  head.scale.setScalar(1.1);
-
-  const feet: T.Object3D[] = [];
-  const arms: T.Object3D[] = [], elbows: T.Object3D[] = [], legs: T.Group[] = [], knees: T.Object3D[] = [];
-  for (const s of [-1, 1]) {
+  wear(torso, clothes);
+  wear(head, [headGeometry(skin, hair, look.moustache ?? false)]);
+  for (const [i, s] of [-1, 1].entries()) {
     const sleeve = look.longSleeves ? shirt : skin;
     const upper = [loft([[-0.3, 0.043, 0.046], [-0.2, 0.05, 0.054], [-0.08, 0.053, 0.06], [0, 0.05, 0.062], [0.03, 0.036, 0.048, 0, -s * 0.014], [0.046, 0.004, 0.004, 0, -s * 0.026]], shirt, 2, 0.07)];
     if (!look.longSleeves) {
       upper[0] = loft([[-0.17, 0.047, 0.05], [-0.165, 0.055, 0.061], [-0.08, 0.054, 0.062], [0, 0.05, 0.062], [0.03, 0.036, 0.048, 0, -s * 0.014], [0.046, 0.004, 0.004, 0, -s * 0.026]], shirt, 2, 0.05);
       upper.push(loft([[-0.31, 0.037, 0.04], [-0.24, 0.041, 0.045], [-0.14, 0.047, 0.05]], skin));
     }
-    const arm = joint(new T.Object3D(), torso, s * 0.186, 1.39, -0.006, upper);
+    wear(arms[i], upper);
     const hand = [
       loft([[-0.415, 0.006, 0.012, 0.012], [-0.4, 0.011, 0.028, 0.01], [-0.34, 0.0145, 0.04, 0.006], [-0.29, 0.017, 0.041, 0.004], [-0.245, 0.02, 0.027], [-0.2, 0.024, 0.029]], skin),
       loft([[-0.345, 0.004, 0.004, 0.056], [-0.33, 0.009, 0.01, 0.055], [-0.28, 0.011, 0.013, 0.036], [-0.26, 0.008, 0.01, 0.022]], skin),
     ];
     // Finger creases read as separate fingers at play distance
     for (let f = 0; f < 3; f++) hand.push(at(tint(new T.BoxGeometry(0.03, 0.062, 0.0022), skin.clone().multiplyScalar(0.55)), 0, -0.378, -0.008 + f * 0.018));
-    const elbow = joint(new T.Object3D(), arm, 0, -0.295, 0, [
+    wear(elbows[i], [
       loft([...(look.longSleeves ? [[-0.245, 0.027, 0.032], [-0.235, 0.032, 0.036]] : [[-0.25, 0.023, 0.028], [-0.22, 0.027, 0.032]]) as Ring[], [-0.12, 0.039, 0.043], [-0.03, 0.041, 0.045], [0.02, 0.036, 0.04], [0.035, 0.004, 0.004]], sleeve, 2, look.longSleeves ? 0.07 : 0), ...hand,
     ]);
-    const leg = joint(new T.Group(), body, s * 0.088, 0.9, 0, [
+    wear(legs[i], [
       loft([[-0.44, 0.069, 0.079, 0.004], [-0.3, 0.075, 0.084, 0.004], [-0.12, 0.083, 0.098], [0, 0.079, 0.1], [0.04, 0.05, 0.07]], trousers, 2.1, 0.05),
     ]);
     const stripe = shoes.clone().multiplyScalar(0.72);
-    const knee = joint(new T.Object3D(), leg, 0, -0.43, 0, [
+    wear(knees[i], [
       loft([[-0.4, 0.068, 0.084, -0.002], [-0.3, 0.066, 0.078, -0.006], [-0.12, 0.068, 0.079, -0.008], [0, 0.069, 0.078], [0.03, 0.055, 0.062], [0.045, 0.004, 0.004]], trousers, 2.1, 0.08),
     ]);
-    const foot = joint(new T.Object3D(), knee, 0, -0.38, 0, [
+    wear(feet[i], [
       loft([[-0.448, 0.044, 0.125, 0.048], [-0.425, 0.047, 0.128, 0.048], [-0.405, 0.044, 0.112, 0.036], [-0.38, 0.041, 0.075, 0.004], [-0.35, 0.04, 0.05, -0.014]], shoes, 2.4),
       loft([[-0.47, 0.044, 0.128, 0.048], [-0.466, 0.05, 0.135, 0.048], [-0.448, 0.05, 0.135, 0.048], [-0.444, 0.044, 0.126, 0.048]], stripe, 2.4),
       at(tint(new T.CylinderGeometry(0.048, 0.048, 0.002, 12).scale(1, 1, 2.6), stripe), 0, -0.4695, 0.048),
     ].map(geometry => geometry.translate(0, 0.38, 0)));
-    feet.push(foot);
-    arms.push(arm);
-    elbows.push(elbow);
-    legs.push(leg);
-    knees.push(knee);
   }
   return { body, torso, head, legs, knees, feet, arms, elbows };
 }

@@ -18,7 +18,7 @@ try {
   console.warn = () => {};
   const rigs = [], scene = new Scene();
   const assets = { person() { const rig = createCharacter({}); rigs.push(rig); scene.add(rig.body); return rig; }, loadGLB: () => Promise.reject(new Error("not needed")) };
-  const city = { spawn: [0, 30], blocks: [], bounds: { minX: -400, maxX: 400, minZ: -200, maxZ: 200 } };
+  const city = { spawn: [0, 30], blocks: [], bounds: { minX: -4000, maxX: 4000, minZ: -4000, maxZ: 4000 } };
   const cars = Object.values(GARAGE).map((spec, i) => {
     const root = new Object3D(), shell = new Mesh(new BoxGeometry(1.6, 1.2, 3.8, 8, 8, 20).translate(0, 0.8, 0), new MeshStandardMaterial({ name: "Pearl" }));
     root.name = spec.object;
@@ -28,8 +28,11 @@ try {
     scene.add(root);
     return { car: createVehicle(scene, city, spec), spec, shell };
   });
+  // The lettering of the taxi is drawn on a canvas, which only a browser has
+  const pen = new Proxy({}, { get: () => () => ({ addColorStop() {}, width: 1 }), set: () => true });
+  globalThis.document ??= { createElement: () => ({ getContext: () => pen }) };
   // The cars from the fleet, taken apart when somebody uses them
-  for (const [i, kind] of Object.keys(KINDS).filter(specFor).entries()) {
+  for (const [i, kind] of Object.keys(KINDS).entries()) {
     const spec = specFor(kind), { root, shell, panes, state } = buildTraffic(kind, 0xffffff, true);
     root.name = spec.object;
     root.position.set(-20 - i * 20, 0, 0);
@@ -44,9 +47,9 @@ try {
     assert(!shell.visible && parts.visible && took < 400, `${kind}: taken apart in ${took.toFixed(0)} ms`);
     // Shut, the parts have every triangle of the whole but the wipers, which are made anew
     let count = 0;
-    for (const node of [...parts.children, ...["FL", "FR", "RL", "RR"].flatMap(name => parts.getObjectByName("Wheel" + name).children)]) if (node.isMesh && node.geometry.attributes.hub) count += (node.userData.whole ?? node.geometry).attributes.position.count;
-    assert(corners - count > 0 && corners - count < 400, `${kind}: ${corners - count} corners missing`);
-    assert.equal(car.wipers.count, 2, `${kind}: wipers on the glass`);
+    for (const node of [...parts.children, ...["FL", "FR", "RL", "RR"].flatMap(name => parts.getObjectByName("Wheel" + name)?.children ?? [])]) if (node.isMesh && node.geometry.attributes.hub) count += (node.userData.whole ?? node.geometry).attributes.position.count;
+    assert(corners - count >= 0 && corners - count < 400, `${kind}: ${corners - count} corners missing`);
+    assert.equal(car.wipers.count, spec.bike ? 0 : 2, `${kind}: wipers on the glass`);
     console.log(`${kind}: taken apart in ${took.toFixed(0)} ms, ${corners / 3} triangles`);
     cars.push({ car, spec });
   }
@@ -57,9 +60,44 @@ try {
   player.avoid(cars.flatMap(({ car }) => car.footprint()));
   const palm = (i, out) => rig.elbows[i].localToWorld(out.set(0, -0.31, 0)), at = new Vector3(), was = new Vector3();
   let longest = 0;
+  /** Astride a motorcycle: mounted and left from every side, hands on the grips, leaning into the bend and upright again. */
+  function bike(car, spec) {
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2;
+      player.stepOut(car.point(Math.sin(a), Math.cos(a) * 1.7), a);
+      let done = false, time = 0;
+      assert(boarding.enter(car, () => { done = true; }), "room beside it");
+      for (; !done; time += 1 / 60) { assert(time < 7.5, `${spec.name}: never got on from side ${k}`); boarding.update(1 / 60); }
+      longest = Math.max(longest, time);
+      driver.show(car);
+      let most = 0;
+      for (const dx of [0, 1, -1]) {
+        for (let i = 0; i < 90; i++) { car.update(1 / 60, { dx, dz: -1, braking: false }); driver.update(1 / 60); }
+        // To the right the right side goes down
+        if (dx) assert(car.root.rotation.z * dx > 0.1, `${spec.name}: leans ${car.root.rotation.z.toFixed(2)} when steering ${dx}`);
+        most = Math.max(most, Math.abs(car.root.rotation.z));
+        scene.updateMatrixWorld(true);
+        for (const i of [0, 1]) {
+          car.root.worldToLocal(palm(i, at));
+          assert(Math.hypot(Math.abs(at.x) - 0.36, at.y - 1.1, at.z - 0.25) < 0.16, `${spec.name}: hand ${i} at ${at.toArray().map(v => v.toFixed(2))}`);
+        }
+      }
+      assert(most < 0.62 && car.speed > 7, `${spec.name}: ${car.speed} m/s, leans ${most}`);
+      for (let i = 0; i < 300; i++) { car.update(1 / 60, { dx: 0, dz: 0, braking: true }); driver.update(1 / 60); }
+      assert(car.speed === 0 && Math.abs(car.root.rotation.z) < 0.01, "stands upright");
+      done = false;
+      assert(boarding.leave(car, () => { done = true; }), "room to get off");
+      for (time = 0; !done; time += 1 / 60) { assert(time < 3); boarding.update(1 / 60); }
+      driver.show();
+      car.reset();
+    }
+    assert.equal(car.doorNear(car.point(0.6, 0)), -1, "no doors");
+    console.log(`${spec.name}: mounted, ridden and left from all sides`);
+  }
   for (const { car, spec, shell } of cars) {
+    if (spec.bike) { bike(car, spec); continue; }
     const door = car.root.getObjectByName("Door"), leaves = door.parent.children.filter(node => node.name === "Door");
-    assert.equal(leaves.length, spec.rear === undefined ? 2 : 4, "doors");
+    assert.equal(leaves.length, spec.sole ? 1 : spec.rear === undefined ? 2 : 4, "doors");
     assert(!door.visible, "drawn in one piece while shut");
     car.swing(0);
     car.tend(1 / 60);
@@ -131,7 +169,7 @@ try {
     car.reset();
     for (let i = 0; i < 180; i++) car.update(1 / 60, { dx: i > 90 ? 1 : 0, dz: -1, braking: false });
     const speed = car.speed, lean = Math.abs(car.root.rotation.z);
-    assert(speed > 4.5 && lean > 0.002 && lean < 0.06, `${spec.name}: ${speed} m/s, lean ${lean}`);
+    assert(speed > (spec.sole ? 4 : 4.5) && lean > 0.002 && lean < 0.06, `${spec.name}: ${speed} m/s, lean ${lean}`);
     for (let i = 0; i < 240; i++) car.update(1 / 60, { dx: 0, dz: 0, braking: true });
     assert.equal(car.speed, 0);
     assert(car.grime.amount > spec.dust && car.grime.amount < spec.dust + 0.05, "gathers a little dust");

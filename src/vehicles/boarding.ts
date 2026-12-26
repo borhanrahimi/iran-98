@@ -82,7 +82,7 @@ export function createBoarding(player: Player, driver: Driver, sound?: (shut: bo
         waited += dt;
         const to = ahead(), dx = to.x - player.position.x, dz = to.z - player.position.z, far = door(car).distanceTo(player.position);
         // Close enough for the first step, which the figure takes itself
-        if (player.position.y < 0.05 && Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 0.3) sit();
+        if (player.position.y < car.position.y + 0.07 + Math.abs(car.root.rotation.x) && Math.hypot(spot.x - player.position.x, spot.z - player.position.z) < 0.3) sit();
         else if (waited > PATIENCE) {
           player.position.copy(door(car));
           sit();
@@ -94,11 +94,11 @@ export function createBoarding(player: Player, driver: Driver, sound?: (shut: bo
       stage = MathUtils.clamp(stage + (leaving ? -1 : 1) * dt / pace[i], 0, 3);
       driver.board(dt, stage);
       const crossed = (at: number) => (before < at) !== (stage < at);
-      if (crossed(0.3)) sound?.(leaving);
-      if (crossed(2.68)) sound?.(!leaving);
+      if (!car.spec.bike && crossed(0.3)) sound?.(leaving);
+      if (!car.spec.bike && crossed(2.68)) sound?.(!leaving);
       // The camera follows the figure across
-      const { step } = car.spec, share = MathUtils.smoothstep(stage, 1, 2);
-      car.point(step.x * (1 - share), 0, goal);
+      const { step, door: { back } } = car.spec, share = MathUtils.smoothstep(stage, 1, 2);
+      car.point(step.x * (1 - share), Math.min(step.z, back + 0.12) * (1 - share), goal);
       player.ride(goal, leaving ? car.heading : player.rotation.y);
       if (leaving ? stage > 0 : stage < 3) return;
       const finished = done;

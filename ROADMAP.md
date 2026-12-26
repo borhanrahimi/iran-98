@@ -100,6 +100,32 @@ Rendering pass for milestone 5. Compare both quality settings at 1280 × 720. Pr
 
     **Room for more cities (2026-12-25).** Cars, the player and the building kit are shared; streets, people, conversations, number plates and traffic belong to a city folder. See [docs/CITIES.md](docs/CITIES.md). Nothing in the game looks or plays differently. Covered by `check-cities.mjs`. Still open: sun, mountains and loading picture per city.
 
+    **Graphics pass (2026-12-25).** The layout, landmarks, camera and controls are unchanged.
+    - Three rocky Zagros ranges with ridges, valleys, haze, bushes, houses and winding roads replace the smooth hills.
+    - Warmer afternoon light, deeper shade, a bluer sky, a gentle grade and sun spots under trees. Day and night still run.
+    - Irregular warm flagstones, new cement tiles, stone chips in the asphalt and chipped kerb paint.
+    - A tall tiled gate with the name حافظیه at Hafezieh, star tiles, green iron leaves and bougainvillea. The pool has a tiled floor, ripples and a reflection of the pavilion.
+    - Street names in Persian and English, traffic signs, bus shelters, a newspaper kiosk, bollards, rose planters, and shops for oil changes, repairs and property.
+    - Darker window frames and railings, and glossier car glass.
+    - A small golden diamond without a beam, a charcoal map with a golden route, and a quieter mission panel.
+    - Low, Medium and High graphics in the pause menu.
+
+    Forced-sync frame time in headless Chrome at 1280 × 720 on Intel UHD 770, High quality, one run each. Runs differ by several milliseconds.
+
+    | View | Before, ms | After, ms | Draw calls | Million triangles |
+    | --- | --- | --- | --- | --- |
+    | Hafezieh entrance | 42.8 | 48.0 | 683 / 706 | 1.19 / 1.26 |
+    | Hafezieh interior | 40.3 | 38.6 | 488 / 495 | 0.79 / 0.82 |
+    | Residential street | 39.0 | 40.2 | 470 / 478 | 0.71 / 0.75 |
+    | Main boulevard | 49.1 | 45.2 | 565 / 598 | 0.93 / 1.00 |
+    | Road to the mountains | 30.5 | 31.4 | 110 / 113 | 0.20 / 0.23 |
+    | Bazaar gate | 37.6 | 38.4 | 661 / 661 | 0.48 / 0.51 |
+    | Shops | 45.5 | 45.7 | 950 / 908 | 0.92 / 0.88 |
+
+    Frames per second at spawn on the same machine: Low 60, Medium 59, High 43. The screen allows 60 at most. Before and after pictures of all seven views are in [docs/images/graphics](docs/images/graphics). Still open: machines weaker than this one, 1080p, blank side walls of some corner houses, and reflections of anything but the pavilion, the cypresses and the sky.
+
+![Hafezieh before and after the graphics pass](docs/images/graphics/entrance.jpg)
+
 26. **Progress and economy.** Save and restore a multi-stop mission, player position and vehicle state across a reload. Add paid taxi jobs, bazaar deliveries, a toman balance, shops for food and clothes, car upgrades and ownership of apartments and garages. Check that reloading cannot duplicate payments.
 
 27. **Interiors.** Start with a tea house and a supermarket, then homes and traditional restaurants. Verify entry, exit, camera clearance and return positions on foot and near a parked car.

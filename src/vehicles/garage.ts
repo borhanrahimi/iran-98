@@ -19,6 +19,10 @@ export interface CarSpec {
   grip: number;
   /** Springs: swings per second, and how soon they settle, from 0 for never to 1 for at once. */
   springs: { rate: number; damping: number };
+  /** Kilograms. Worked out from its size when left out. */
+  mass?: number;
+  /** Share of the engine that goes to the back and to the front wheels. Front-wheel drive when left out. */
+  drive?: [rear: number, front: number];
   /** Pitch of the engine sound. */
   growl: number;
   /** The body is tested against walls as circles of radius `room` along its length. */
@@ -45,6 +49,12 @@ export interface CarSpec {
   nose: number;
   /** Wood on the doors and a sporting steering wheel. */
   wood?: boolean;
+  /** Height of the floor under the driver's feet, where it is not just above the foot of the door. */
+  floor?: number;
+  /** Only the driver has a door that opens by hand. */
+  sole?: boolean;
+  /** Two wheels: no doors, sat astride, and leaning into the bends. */
+  bike?: boolean;
 }
 
 const HATCHBACK: CarSpec = {
@@ -56,7 +66,7 @@ const HATCHBACK: CarSpec = {
   rear: -0.76, exhaust: { x: -0.42, y: 0.24, z: -1.8, smoke: 0.45 }, track: 0.7, wiper: { pivots: [0.5, -0.06], low: 0.06, length: 0.5 }, dust: 0.22,
 };
 const PAYKAN: CarSpec = {
-  object: "Parked Paykan", name: "Paykan", persian: "پیکان", axles: [-1.13, 1.22], wheelRadius: 0.292,
+  object: "Parked Paykan", name: "Paykan", persian: "پیکان", drive: [1, 0], axles: [-1.13, 1.22], wheelRadius: 0.292,
   speed: 13.5, engine: 3.4, brakes: 7.8, lock: 0.56, lean: 0.0072, grip: 6.8, springs: { rate: 1.35, damping: 0.3 }, growl: 0.82, probes: [1.22, 0, -1.25], room: 0.82,
   boxes: [{ z: -0.02, width: 1.54, depth: 4.06, top: 0.93 }, { z: -0.24, width: 1.14, depth: 1.3, top: 1.44 }],
   seat: { x: 0.35, hip: 0.5, z: -0.14 }, wheel: { y: 0.9, z: 0.34, tilt: -0.42, radius: 0.185 },
@@ -64,7 +74,7 @@ const PAYKAN: CarSpec = {
   rear: -0.86, exhaust: { x: -0.4, y: 0.24, z: -2.08, smoke: 1 }, track: 0.67, wiper: { pivots: [0.46, -0.02], low: 0.07, length: 0.4 }, dust: 0.38,
 };
 const PATROL: CarSpec = {
-  object: "Parked Patrol", name: "Nissan Patrol", persian: "نیسان پاترول", axles: [-1.3, 1.46], wheelRadius: 0.37,
+  object: "Parked Patrol", name: "Nissan Patrol", persian: "نیسان پاترول", mass: 1900, drive: [0.5, 0.5], axles: [-1.3, 1.46], wheelRadius: 0.37,
   speed: 12.5, engine: 3.7, brakes: 7.4, lock: 0.52, lean: 0.0088, grip: 6.2, springs: { rate: 1.2, damping: 0.28 }, growl: 0.66, probes: [1.42, 0.05, -1.5], room: 0.9,
   boxes: [{ z: -0.08, width: 1.68, depth: 4.6, top: 1.14 }, { z: -0.82, width: 1.36, depth: 2.7, top: 1.75 }],
   seat: { x: 0.37, hip: 0.84, z: -0.02 }, wheel: { y: 1.19, z: 0.44, tilt: -0.5, radius: 0.19 },

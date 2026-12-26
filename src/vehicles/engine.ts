@@ -1,5 +1,5 @@
-/** Gear changes: top speed of each gear in m/s. */
-const GEARS = [4.2, 7.6, 11, 16];
+import { createGearbox, GEARS } from "./gearbox";
+
 const IDLE = 820, SHIFT = 4100;
 
 /** One loop of eight turns of the crank: sixteen uneven little explosions. */
@@ -50,7 +50,8 @@ export function createEngine(context: BaseAudioContext, output: AudioNode, noise
   whirr.connect(air).connect(breath).connect(output);
   whirr.start();
 
-  let rpm = 0, gear = 0, change = 0, running = false, flare = 0, time = 0, load = 0;
+  const gears = createGearbox();
+  let rpm = 0, running = false, flare = 0, time = 0, load = 0;
   /** The starter motor turns the engine over. */
   function crank() {
     const now = context.currentTime, motor = context.createOscillator(), gain = context.createGain(), tone = context.createBiquadFilter(), labour = context.createOscillator(), depth = context.createGain();
@@ -73,19 +74,18 @@ export function createEngine(context: BaseAudioContext, output: AudioNode, noise
 
   return {
     get rpm() { return rpm; },
-    get gear() { return gear + 1; },
+    get gear() { return gears.gear + 1; },
     /** `pitch` is the character of the car: below 1 for bigger, slower engines. */
     update(dt: number, on: boolean, speed: number, throttle: number, pitch: number) {
       const now = context.currentTime, v = Math.abs(speed);
       time += dt;
-      if (on && !running) { crank(); flare = -0.62; rpm = 260; gear = 0; }
+      if (on && !running) { crank(); flare = -0.62; rpm = 260; gears.reset(); }
       running = on;
       flare += dt;
       const lit = on && flare > 0;
       if (lit) {
-        if (gear < GEARS.length - 1 && v > GEARS[gear] * 0.94) { gear++; change = 0.28; }
-        else if (gear && v < GEARS[gear - 1] * 0.62) { gear--; change = 0.16; }
-        change = Math.max(0, change - dt);
+        gears.update(dt, v);
+        const { gear, change } = gears;
         const drive = change ? 0 : throttle, rolling = IDLE + (SHIFT - IDLE) * (v / GEARS[gear]) * (gear ? 0.96 : 0.9);
         // The clutch slips while pulling away; the engine hunts a little when idling
         const goal = Math.max(IDLE + 28 * Math.sin(time * 7.1) * Math.sin(time * 2.3) + 1100 * drive * Math.max(0, 1 - v / 3.2), rolling) + 1300 * Math.exp(-flare * 4.5);

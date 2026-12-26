@@ -57,7 +57,7 @@ export function keepShadows(renderer: T.WebGLRenderer, sun: T.DirectionalLight) 
 
   shadowMap.render = (...args: Parameters<typeof draw>) => {
     if (!shadowMap.enabled || (!shadowMap.autoUpdate && !shadowMap.needsUpdate)) return;
-    const stale = !from.equals(sun.position) || !to.equals(sun.target.position) || !kept || !buffer(kept);
+    const stale = !from.equals(sun.position) || !to.equals(sun.target.position) || !kept || !buffer(kept) || !shadow.map;
     if (stale) {
       // Models arrive while the game runs, so look through the scene again each time
       sort(args[1]);
@@ -65,7 +65,9 @@ export function keepShadows(renderer: T.WebGLRenderer, sun: T.DirectionalLight) 
       const map = shadow.map as T.WebGLRenderTarget | null;
       // No light, or shadows turned off
       if (!map) return;
-      if (!kept) {
+      if (kept?.width !== map.width) {
+        kept?.depthTexture?.dispose();
+        kept?.dispose();
         kept = new T.WebGLRenderTarget(map.width, map.height, { depthTexture: new T.DepthTexture(map.width, map.height, T.UnsignedIntType) });
       }
       const bound = renderer.getRenderTarget();

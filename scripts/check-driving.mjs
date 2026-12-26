@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { Object3D, Scene, Vector3 } from "three";
+import { BoxGeometry, Mesh, MeshStandardMaterial, Object3D, Scene, Vector3 } from "three";
 import { createServer } from "vite";
 
 /** Drives the car on the real street layout without rendering. */
@@ -35,7 +35,9 @@ try {
   assert(ends.every(p => p.distanceTo(ends[1]) < 0.12), "frame rate independence");
 
   // Braking, reversing
-  car.reset(); run(2.5, gas);
+  // On the open boulevard, clear of the tree in front of the parking space
+  const [bx, bz] = world(-4.75, alongAt(-4.75, -2)), [ax, az] = world(-4.75, alongAt(-4.75, -12));
+  car.reset(); car.place(bx, bz, Math.atan2(ax - bx, az - bz)); run(2.5, gas);
   const speed = car.speed, from = car.position.clone();
   run(speed / 9.5 + 0.1, { ...idle, dz: 1 });
   const stop = car.position.distanceTo(from);
@@ -100,7 +102,7 @@ try {
       shell.add(wheel);
     }
     yard.add(shell);
-    const test = createVehicle(yard, { ...shiraz, blocks: [], bounds: { minX: -999, maxX: 999, minZ: -999, maxZ: 999 } }, spec), hub = new Vector3();
+    const test = createVehicle(yard, { ...shiraz, road: undefined, blocks: [], bounds: { minX: -999, maxX: 999, minZ: -999, maxZ: 999 } }, spec), hub = new Vector3();
     /** Reaches top speed, then drives `seconds` with `input` and reports the extremes. */
     const stunt = (seconds, input, fps = 60, from = 6) => {
       test.reset();
@@ -138,6 +140,56 @@ try {
     const nose = [];
     for (let i = 0; i < 240; i++) { test.update(1 / 60, i < 60 ? gas : idle); nose.push(test.root.rotation.x); }
     assert(Math.min(...nose) < -.004 && Math.max(...nose.slice(60)) > 0 && Math.abs(nose.at(-1)) < .004, "springs squat, swing back and settle");
+  }
+
+  // Kerbs, humps and lawns can be felt
+  const { humps } = await server.ssrLoadModule("/src/cities/shiraz/road.ts"), { createRoad, FOOTING } = await server.ssrLoadModule("/src/vehicles/road.ts"), feel = createRoad(shiraz);
+  for (const { x, z, top } of humps) assert(Math.abs(feel.bump(x, z) - top) < .01, "a hump lies where it is drawn");
+  assert(FOOTING.grass.grip < FOOTING.stone.grip && FOOTING.stone.grip < FOOTING.asphalt.grip, "lawns are slippery");
+  const [hump] = humps.slice(4);
+  car.reset(); car.place(hump.x + 1, hump.z + 9, Math.PI);
+  car.knocks.length = 0;
+  let high = 0, tilt = 0;
+  for (let i = 0; i < 180; i++) { car.update(1 / 60, gas); high = Math.max(high, car.position.y); tilt = Math.max(tilt, Math.abs(car.root.rotation.x)); }
+  assert(car.position.z < hump.z - 3 && high > .015 && tilt > .012 && car.health === 1, `rolls over a hump: ${high.toFixed(3)} m, ${tilt.toFixed(3)} rad`);
+  assert(car.knocks.some(({ kind }) => kind === "bump") && !car.knocks.some(({ kind }) => kind === "crash"), "a hump is a bump, not a crash: " + JSON.stringify(car.knocks.map(({ kind, force }) => [kind, force])));
+  car.knocks.length = 0;
+
+  // Crashes: a wall dents the car and hurts its engine, a nudge does not, and mending brings back every point of the body
+  {
+    const yard = new Scene(), pair = [new Object3D(), new Object3D()], skin = [], size = [1.62, .7, 3.6];
+    pair.forEach((shell, i) => {
+      shell.name = "Test " + i;
+      shell.position.set(0, 0, i * 9);
+      const mesh = new Mesh(new BoxGeometry(...size, 8, 4, 16).translate(0, .6, 0), new MeshStandardMaterial());
+      skin.push(mesh.geometry);
+      shell.add(mesh);
+      yard.add(shell);
+    });
+    const city = { ...shiraz, road: undefined, blocks: [{ x: 0, z: -30, width: 60, depth: 1 }], bounds: { minX: -999, maxX: 999, minZ: -999, maxZ: 999 } };
+    const [one, two] = pair.map((shell) => createVehicle(yard, city, { ...GARAGE.hatchback, object: shell.name }));
+    const fresh = skin[0].getAttribute("position").array.slice();
+    one.place(0, -27.5, Math.PI);
+    for (let i = 0; i < 40; i++) one.update(1 / 60, gas);
+    assert(one.health === 1 && !one.hurt, "leaning on a wall does no harm");
+    one.place(0, 0, Math.PI);
+    for (let i = 0; i < 300; i++) one.update(1 / 60, gas);
+    const moved = skin[0].getAttribute("position").array.reduce((far, v, i) => Math.max(far, Math.abs(v - fresh[i])), 0);
+    console.log("wall at full speed: health", one.health.toFixed(2), "deepest dent", moved.toFixed(2), "m, knocks", one.knocks.length);
+    assert(one.hurt && one.health < .85 && one.health >= 0 && moved > .08 && moved < .4, "a crash leaves dents");
+    assert(one.position.z > -30 + .5 + 1.4, "and stops the car");
+    one.repair();
+    assert(one.health === 1 && !one.hurt && skin[0].getAttribute("position").array.every((v, i) => v === fresh[i]), "mended like new");
+
+    // Into a parked car: it is pushed along, both are hurt, and no speed appears from nowhere
+    for (const car of [one, two]) { car.reset(); car.meet([one.solid, two.solid]); }
+    one.place(0, -20, 0); two.place(.5, 0, Math.PI / 2);
+    const from = two.position.clone();
+    let fast = 0, total = 0;
+    for (let i = 0; i < 420; i++) { one.update(1 / 60, i < 200 ? gas : idle); two.coast(1 / 60); fast = Math.max(fast, one.speed); total = Math.max(total, two.position.distanceTo(from)); }
+    console.log("into a parked car at", (fast * 3.6).toFixed(0), "km/h: pushed", total.toFixed(1), "m, health", one.health.toFixed(2), two.health.toFixed(2));
+    assert(total > .6 && total < 14 && two.hurt && one.hurt && !two.busy, "a parked car is pushed and comes to rest");
+    assert(one.position.distanceTo(two.position) > 1.2, "cars do not end up inside each other");
   }
 
   car.reset();

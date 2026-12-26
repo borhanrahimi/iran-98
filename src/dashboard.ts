@@ -16,12 +16,12 @@ export function createDashboard() {
   root.id = "dash";
   root.hidden = true;
   root.innerHTML = `<svg viewBox="0 0 180 156" aria-hidden="true"><path class="track" d="${arc}"/><path class="fill" d="${arc}" pathLength="100"/><g></g><path class="needle" d="M${MIDDLE} 24V44"/></svg>
-    <output><b>0</b><span>km/h</span></output><i>R</i><div class="car"><strong></strong><span lang="fa" dir="rtl"></span></div>`;
+    <output><b>0</b><span>km/h</span></output><i>R</i><div class="car"><strong></strong><span lang="fa" dir="rtl"></span></div><div class="state"><span>Condition</span><div><b></b></div></div>`;
   document.body.append(root);
   const find = <E extends Element>(selector: string) => root.querySelector<E>(selector)!;
   const fill = find<SVGPathElement>(".fill"), needle = find<SVGPathElement>(".needle"), marks = find<SVGGElement>("g");
-  const number = find("b"), reverse = find<HTMLElement>("i"), name = find("strong"), persian = find(".car span");
-  let car: CarSpec | undefined, top = 60, shown = -1;
+  const number = find("b"), reverse = find<HTMLElement>("i"), name = find("strong"), persian = find(".car span"), state = find<HTMLElement>(".state b");
+  let car: CarSpec | undefined, top = 60, shown = -1, sound = -1;
 
   /** Each car has a dial that reaches just past its own top speed. */
   function fit(spec: CarSpec) {
@@ -39,14 +39,20 @@ export function createDashboard() {
     marks.innerHTML = ticks;
   }
 
-  /** `speed` in m/s, negative in reverse. Without a car the dashboard goes away. */
-  return (spec?: CarSpec, speed = 0) => {
+  /** `speed` in m/s, negative in reverse, and `health` from 1 for a sound car to 0. Without a car the dashboard goes away. */
+  return (spec?: CarSpec, speed = 0, health = 1) => {
     if (root.hidden !== !spec) {
       root.hidden = !spec;
       document.body.classList.toggle("driving", !!spec);
     }
     if (!spec) return;
     if (spec !== car) fit(spec);
+    const left = Math.max(3, Math.round(health * 100));
+    if (left !== sound) {
+      sound = left;
+      state.style.width = `${left}%`;
+      state.style.background = left > 65 ? "#7fd08a" : left > 30 ? "#ffc400" : "#ff5a3c";
+    }
     const kmh = Math.round(Math.abs(speed) * KMH * 10) / 10;
     reverse.hidden = speed > -0.2;
     if (kmh === shown) return;

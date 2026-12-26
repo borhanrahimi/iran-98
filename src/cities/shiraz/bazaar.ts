@@ -20,7 +20,8 @@ const HALF = 2.3, BAY = 4, NORTH_BAYS = 6, SOUTH_BAYS = 3, APOTHEM = 5.6;
 const CROSS_FROM = NORTH_BAYS * BAY, CROSS = CROSS_FROM + APOTHEM, CROSS_TO = CROSS + APOTHEM;
 const COURT_FROM = CROSS_TO + SOUTH_BAYS * BAY, COURT_TO = COURT_FROM + 18, COURT_HALF = 11;
 const SPRING = 3.6, RISE = 2.55, CROWN = SPRING + RISE;
-const FRONT_WEST = -24, FRONT_EAST = 16, DOOR = 2.1;
+/** The front ends at `OPEN`, where Lotf Ali Khan Street leaves the square. */
+const OPEN = -7.4, FRONT_EAST = 16, DOOR = 2.1;
 
 /** World position of a point in the bazaar: `x` meters across the lane (+X east), `z` meters in from the portal. */
 export const inBazaar = (x: number, z: number): XZ => world(AXIS + x, START + z);
@@ -60,7 +61,7 @@ const round = ([lx, lz]: XZ, radius: number, top?: number): Block => {
 };
 export const bazaarBlocks: Block[] = [
   // Portal wall, and the corners that close the square
-  box(FRONT_WEST, -DOOR, -0.8, 0.6), box(DOOR, FRONT_EAST, -0.8, 0.6), box(7, FRONT_EAST, -2.4, 0), box(-23.9, -23.1, -9, 0),
+  box(OPEN, -DOOR, -0.8, 0.6), box(DOOR, FRONT_EAST, -0.8, 0.6), box(7, FRONT_EAST, -2.4, 0), box(-23.9, -23.1, -9, 0),
   // Shops on both sides of the lane
   ...[[0, CROSS_FROM], [CROSS_TO, COURT_FROM]].flatMap(([a, b]) => [box(-5.4, -HALF + 0.12, a, b), box(HALF - 0.12, 5.4, a, b)]),
   ...sides.map((turn): Block => {
@@ -82,7 +83,7 @@ export const bazaarBlocks: Block[] = [
 const outline = (...points: XZ[]) => points.map(([x, z]) => inBazaar(x, z));
 export const bazaarMap: City["map"] = [
   { kind: "paved", points: outline([-23.1, 0], [-23.1, -2], [FRONT_EAST - 9, -2], [FRONT_EAST - 9, 0]) },
-  { kind: "building", points: outline([-23.1, 0], [FRONT_EAST - 6, 0], [FRONT_EAST - 6, 2], [5.4, 2], [5.4, COURT_FROM - 2], [COURT_HALF + 2, COURT_FROM - 2], [COURT_HALF + 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_FROM - 2], [-5.4, COURT_FROM - 2], [-5.4, 2], [-23.1, 2]) },
+  { kind: "building", points: outline([OPEN, 0], [FRONT_EAST - 6, 0], [FRONT_EAST - 6, 2], [5.4, 2], [5.4, COURT_FROM - 2], [COURT_HALF + 2, COURT_FROM - 2], [COURT_HALF + 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_TO + 2], [-COURT_HALF - 2, COURT_FROM - 2], [-5.4, COURT_FROM - 2], [-5.4, 2], [OPEN, 2]) },
   { kind: "bazaar", points: outline([-HALF, -1], [HALF, -1], [HALF, COURT_FROM], [-HALF, COURT_FROM]) },
   { kind: "bazaar", points: Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) * Math.PI) / 4, r = APOTHEM / Math.cos(Math.PI / 8); return inBazaar(Math.sin(a) * r, CROSS + Math.cos(a) * r); }) },
   { kind: "paved", points: outline([-COURT_HALF, COURT_FROM], [COURT_HALF, COURT_FROM], [COURT_HALF, COURT_TO], [-COURT_HALF, COURT_TO]) },
@@ -313,7 +314,7 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials, clock: Clock)
   // Front: blind arches either side of a tall tiled portal
   const portal = { width: 4.2, spring: 3.7, rise: 2.2 }, blind = { width: 2.7, spring: 2.5, rise: 1.2 };
   const fronts: number[] = [];
-  for (let x = -5.6; x > FRONT_WEST + 1; x -= 3.6) fronts.push(x);
+  for (let x = -5.6; x > OPEN; x -= 3.6) fronts.push(x);
   for (let x = 5.6; x < FRONT_EAST - 1; x += 3.6) fronts.push(x);
   instances(root, worldUV(merge([at(archWall(3.6, 5.4, 0.5, blind), 0, 0, -0.5).rotateY(Math.PI), at(block(3.6, 5.4, 0.3), 0, 0, 0.5)]), 2), plain, fronts.map((x) => ({ x, z: 0 })));
   instances(root, merge([
@@ -447,13 +448,10 @@ export function buildBazaar(scene: T.Object3D, m: StreetMaterials, clock: Clock)
   instances(root, new T.PlaneGeometry(1.4, 2).rotateX(-Math.PI / 2), carpets, benches.map(([x, z], i) => ({ x, y: 0.47, z, color: wool[i * 2] })), { cast: false });
   plantFruitTrees(root, m.leafy, painted, [...courtTrees, ...squareTrees].map(([x, z], i) => ({ x, y: 0.25, z, turn: i * 1.7, scale: 0.92 + (i % 3) * 0.06 })));
   // Pots of green along the front
-  const pots = [-3.2, 3.2, -9.2, -12.8, 5.6].map((x) => ({ x, z: -1.35 }));
+  const pots = [-3.2, 3.2, 5.6].map((x) => ({ x, z: -1.35 }));
   instances(root, merge([drum(0.36, 0.26, 0.5, 0, 0, 0, 0xb5673f)]), painted, pots);
   plantBushes(root, m.leafy, painted, pots.map((p, i) => ({ ...p, y: 0.32, scale: 0.75, turn: i })));
 
-  // The road ends at the square behind a painted kerb
-  const kerbs = merge([piece(1.19, 0.13, 0.26, -0.6, 0, 0, 0x2f8f3f), piece(1.19, 0.13, 0.26, 0.6, 0, 0, 0xf3efe4)]);
-  instances(root, kerbs, painted, Array.from({ length: 3 }, (_, i) => ({ x: -12.6 + i * 2.4, z: -2 })));
   // Festoon of lights above the entrance
   const string = Array.from({ length: 13 }, (_, i) => ({ x: -3 + i * 0.5, y: 6.35 - 0.5 * Math.sin((i / 12) * Math.PI), z: -0.95 }));
   solid(root, merge(string.slice(1).map((b, i) => limb([string[i].x, string[i].y, -0.95], [b.x, b.y, -0.95], 0.01, 0.01, 0x3a2c20, 4))), painted, false);

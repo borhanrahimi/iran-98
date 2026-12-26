@@ -6,7 +6,7 @@ const arm = new T.MeshStandardMaterial({ color: 0x17171a, roughness: 0.7 });
 const PACE = 0.85, SWING = 1.5, REST = 1.46;
 
 /** Two wipers lying at the foot of the windscreen. The glass itself says where that is. */
-export function createWipers(root: T.Object3D, { nose, wheel, wiper }: CarSpec) {
+export function createWipers(root: T.Object3D, { nose, wheel, wiper, bike }: CarSpec) {
   root.updateMatrixWorld(true);
   const glass: T.Mesh[] = [], ray = new T.Raycaster(), from = new T.Vector3(), way = new T.Vector3();
   root.traverse((node) => { if (node instanceof T.Mesh && node.material.name === "Smoke") glass.push(node); });
@@ -16,7 +16,7 @@ export function createWipers(root: T.Object3D, { nose, wheel, wiper }: CarSpec) 
     return found && root.worldToLocal(found.point);
   };
   const arms: T.Object3D[] = [];
-  for (const x of wiper.pivots) {
+  for (const x of bike ? [] : wiper.pivots) {
     const low = hit(x, wheel.y + wiper.low), high = hit(x, wheel.y + wiper.low + 0.22);
     if (!low || !high) continue;
     const up = high.sub(low).normalize(), side = new T.Vector3(1, 0, 0), out = new T.Vector3().crossVectors(side, up).normalize();

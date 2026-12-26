@@ -2,11 +2,13 @@ import { startGame } from "./game";
 import { loadCity } from "./cities";
 
 const loading = document.querySelector<HTMLElement>("#loading");
-loadCity(new URLSearchParams(location.search).get("city")).then((city) => {
+const query = new URLSearchParams(location.search);
+loadCity(query.get("city")).then((city) => {
   const [persian, english] = [loading?.querySelector("span"), loading?.querySelector("i")?.nextSibling];
   if (persian) persian.textContent = city.persian;
   if (english) english.textContent = `Loading ${city.name}…`;
-  return startGame(city);
+  // Passengers begin outside the terminal
+  return startGame(query.get("via") === "air" && city.airport ? { ...city, spawn: city.airport.arrival } : city);
 }).then(() => {
   if (!loading) return;
   loading.style.opacity = "0";

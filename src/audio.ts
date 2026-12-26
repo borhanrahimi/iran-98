@@ -68,13 +68,19 @@ export function createAudio() {
     hoot(far: number, pan: number, pitch: number, indoors: number) { if (far < 60) live?.hoot((0.16 * (1 - 0.8 * indoors)) / (1 + (far / 9) ** 2), pan, pitch); },
     /** A car door swinging open, or falling shut. */
     door(shut: boolean) { live?.thud(shut); },
+    /** Metal, and glass when it was hard. `force` is the change of speed in m/s. */
+    crash(force: number) { live?.crash(Math.min(1, 0.18 + force / 8)); },
+    /** Wheels over an edge. */
+    bump(force: number) { live?.knock(Math.min(0.9, 0.12 + force * 0.14), 95, 0.16); },
+    /** Three turns of a ratchet and the bonnet falling shut. */
+    repair() { live?.ratchet(); },
     /**
      * `tread` is how firmly a shoe came down this frame, or 0, and `skid` how much the tyres slide, 0 to 1.
      * `indoors` runs from 0 in the street to 1 inside the bazaar.
      */
-    update(dt: number, { tread, surface, speed, engine: on, throttle, growl: pitch, skid, horn, indoors, night, impact, wet, wind }: { tread: number; surface(): Surface; speed: number; engine: boolean; throttle: number; growl: number; skid: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean; wind: number }) {
+    update(dt: number, { tread, surface, speed, engine: on, throttle, growl: pitch, skid, scrape, rough, horn, indoors, night, impact, wet, wind }: { tread: number; surface(): Surface; speed: number; engine: boolean; throttle: number; growl: number; skid: number; scrape: number; rough: number; horn: boolean; indoors: number; night: number; impact: number; wet: boolean; wind: number }) {
       if (!live) return;
-      const { context, engine, beep, crowd, steps, squeal, rubber, bird, cricket, breeze, whistle } = live, now = context.currentTime;
+      const { context, engine, beep, crowd, steps, squeal, rubber, road, texture, grind, bird, cricket, breeze, whistle } = live, now = context.currentTime;
       const v = Math.abs(speed);
       engine.update(dt, on, speed, throttle, pitch);
       beep.gain.setTargetAtTime(on && horn ? 0.12 : 0, now, 0.01);
@@ -82,6 +88,10 @@ export function createAudio() {
       breeze.gain.setTargetAtTime(0.045 * wind * wind * (1 - 0.85 * indoors), now, 0.4);
       whistle.frequency.setTargetAtTime(260 + 380 * wind, now, 0.5);
       squeal.gain.setTargetAtTime(skid * 0.2, now, skid ? 0.05 : 0.09);
+      // The road hums on asphalt and rattles on stone and earth
+      road.gain.setTargetAtTime(on ? Math.min(1, v / 14) * (0.05 + 0.22 * rough) : 0, now, 0.1);
+      texture.frequency.setTargetAtTime(160 + v * 16 + 260 * rough, now, 0.12);
+      grind.gain.setTargetAtTime(scrape * 0.3, now, scrape ? 0.02 : 0.07);
       rubber.frequency.setTargetAtTime(760 + v * 22, now, 0.1);
       // Both feet come down after a jump, one just behind the other
       if (impact > 1) for (const late of [0, 0.035]) steps.play(surface(), Math.min(1.5, 0.35 + impact * 0.13), indoors, wet, now + late);
@@ -201,7 +211,47 @@ function build() {
   tyres.connect(filter("bandpass", 1650, 6, gain(0.4, squeal)));
   tyres.start();
 
+  // Tyres rolling, and bodywork dragged along a wall
+  const road = gain(0), texture = filter("bandpass", 240, 0.6, road), grind = gain(0);
+  tyres.connect(texture);
+  tyres.connect(filter("bandpass", 2300, 2.2, grind));
+  tyres.connect(filter("bandpass", 480, 3, gain(1.6, grind)));
+
   const steps = createFootsteps(context, master);
+
+  /** A burst of noise around a pitch, dying away. */
+  function burst(loud: number, type: BiquadFilterType, pitch: number, q: number, long: number, late = 0) {
+    const now = context.currentTime + late, source = context.createBufferSource(), level = gain(0);
+    source.buffer = noise;
+    source.connect(filter(type, pitch, q, level));
+    level.gain.setValueAtTime(loud, now);
+    level.gain.exponentialRampToValueAtTime(0.0008, now + long);
+    source.start(now, Math.random(), long + 0.05);
+    source.onended = () => level.disconnect();
+  }
+  /** A dull blow that drops in pitch. */
+  function knock(loud: number, pitch: number, long: number) {
+    const now = context.currentTime, voice = context.createOscillator(), level = gain(0);
+    voice.frequency.setValueAtTime(pitch, now);
+    voice.frequency.exponentialRampToValueAtTime(pitch * 0.4, now + long);
+    voice.connect(level);
+    level.gain.setValueAtTime(loud, now);
+    level.gain.exponentialRampToValueAtTime(0.001, now + long);
+    voice.start(now);
+    voice.stop(now + long);
+    voice.onended = () => level.disconnect();
+  }
+  function crash(hard: number) {
+    knock(hard, 120, 0.3);
+    burst(hard * 1.1, "lowpass", 420 + 900 * hard, 0.8, 0.2 + 0.25 * hard);
+    // Sheet metal rings a little off key
+    for (const [pitch, late] of [[610, 0], [1130, 0.02], [1740, 0.05]]) burst(hard * 0.55, "bandpass", pitch * (0.9 + Math.random() * 0.2), 14, 0.16 + 0.3 * hard, late);
+    if (hard > 0.5) for (let i = 0; i < 7; i++) burst(0.1 * hard, "bandpass", 4200 + Math.random() * 3600, 18, 0.07 + Math.random() * 0.1, 0.05 + Math.random() * 0.45);
+  }
+  function ratchet() {
+    for (let i = 0; i < 12; i++) burst(0.14, "bandpass", 2600, 6, 0.03, Math.floor(i / 4) * 0.3 + (i % 4) * 0.045);
+    burst(0.8, "lowpass", 210, 2, 0.25, 0.95);
+  }
 
   function thud(shut: boolean) {
     const now = context.currentTime, source = context.createBufferSource(), level = gain(0);
@@ -243,5 +293,5 @@ function build() {
     voice.stop(now + 1.1);
     voice.onended = () => level.disconnect();
   }
-  return { context, master, passing, hoot, speech, engine, beep, crowd, steps, squeal, rubber, thud, bird, cricket, breeze, whistle };
+  return { context, master, passing, hoot, speech, engine, beep, crowd, steps, squeal, rubber, road, texture, grind, knock, crash, ratchet, thud, bird, cricket, breeze, whistle };
 }

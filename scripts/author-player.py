@@ -714,6 +714,11 @@ LOOKS = {
     "shiraz/traveller": dict(cut="shirt", style="side", skin="e0a87c", hair="9a7448", brow="7a5a38", top="d6e0c8", bottom="b59d78", long=False, beard=True, glasses=True, pack="5a6b3f", shoes="7a5636", watch="2b2d33", jaw=1.02, beak=1.1),
     "shiraz/golnar": dict(cut="coat", style="shawl", skin="d99c6f", hair="7a2f22", top="f0e4d0", bottom="8a6a56", scarf="7a4a8a", fringe="e9b8c8", long=True, shoes="c9a24a", length=.18, lips="b03a4a", bag="7a4a8a", eyes="4a3a26", fit=-.1),
     "shiraz/milad": dict(cut="tee", style="swept", skin="cc8c58", hair="7a5230", top="e07b39", band="3b3b40", collar="3b3b40", bottom="5f6b4e", tones=["835a36","6d4829","936642"], pack="33363d", shoes="3b3b40", beard="stubble", fit=.1),
+    # Airport Road: keeper of the mosque, gardener of Eram, airline desk and pilot
+    "shiraz/keeper": dict(cut="shirt", style="short", skin="c78a5c", hair="ece8e0", brow="c9c4bb", top="d9d2c0", bottom="4a4038", vest="2f5d50", long=True, beard="long", moustache=True, cap="f2eee4", shoes="3a2b20", beak=1.15, jaw=.96),
+    "shiraz/gardener": dict(cut="shirt", style="receding", skin="b67648", hair="5a4a3e", top="6f8f4e", bottom="5b4b36", long=True, moustache=True, apron="7d6a45", ballcap=("c9b27a","6f8f4e"), shoes="3d3a2c", girth=.3, brows=1.3, jaw=1.08),
+    "shiraz/agent": dict(cut="coat", style="maghnaeh", skin="e3ab7f", hair="33211a", top="1f3a5f", bottom="1c2737", scarf="16263d", trim="d2a23c", long=True, shoes="17191f", lips="b5504f", length=.04, fit=-.12, jaw=.93, eyes="4a3524"),
+    "shiraz/pilot": dict(cut="shirt", style="slick", skin="d09464", hair="2c2522", top="f3f5f7", tie="15181f", bottom="1d2536", long=True, cap="1a2438", shoes="16171b", watch="c9ccd0", jaw=1.07, fit=.02),
 }
 # Name people or whole cities after `--` to rebuild only those: blender ... --python scripts/author-player.py -- shiraz/guide tehran
 chosen = argv[argv.index("--")+1:] if "--" in argv else [""]

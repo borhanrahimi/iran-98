@@ -3,8 +3,10 @@ import type { Assets } from "../assets";
 import type { Look } from "../characters/character";
 import type { Conversations } from "../characters/chatter";
 import type { Loose } from "../characters/flutter";
+import type { Society } from "../characters/society";
 import type { CarSpec } from "../vehicles/garage";
 import type { Plates } from "../vehicles/plates";
+import type { RoadShape } from "../vehicles/road";
 import type { Traffic } from "../vehicles/traffic";
 import type { IconName } from "../icons";
 
@@ -21,8 +23,18 @@ export interface Block {
   turn?: number;
   /** Height of its walkable upper face. Leave it out for walls and anything nobody should climb. */
   top?: number;
+  /** Solid only between these two heights above sea level, like the parapet of a bridge or the pier below it. */
+  span?: [low: number, high: number];
   /** A basin: inside a rim this wide, the floor lies at `floor` under shallow water. */
   basin?: { rim: number; floor: number };
+}
+
+/** Hills, valleys and bridges. Tops of blocks count from the ground they stand on. */
+export interface Land {
+  /** Height of the ground. On a bridge that is the deck, unless `y` lies well below it. */
+  height(x: number, z: number, y?: number): number;
+  /** Ground too steep or too deep for directions to lead over it. */
+  barrier(x: number, z: number): boolean;
 }
 
 /** A townsperson: either standing at `at`, or walking `route`. */
@@ -63,7 +75,8 @@ export interface Person {
   translation: string;
 }
 
-export type Ground = "paved" | "road" | "building" | "garden" | "park" | "water" | "landmark" | "bazaar";
+/** A `building` is a whole built-up block; the single houses on it are drawn over it. */
+export type Ground = "paved" | "road" | "building" | "house" | "garden" | "park" | "water" | "landmark" | "bazaar";
 
 /**
  * Everything that belongs to one city. The game itself, the vehicles, the figures' movement and the building kit
@@ -90,6 +103,8 @@ export interface City {
     translation: string;
   };
   people?: Person[];
+  /** Everybody else: people with homes, needs and plans of their own, who are not told what to do. */
+  society?: Society;
   /** What they say to each other, by the name used in `talk.about`. */
   conversations?: Conversations;
   /** Number plates of the region, worn by every car in the city. */
@@ -100,10 +115,20 @@ export interface City {
   cars?: CarSpec[];
   /** Obstacles inside the bounds, except the drivable cars. */
   blocks?: Block[];
+  /** Without it the ground is flat, at a height of 0. */
+  land?: Land;
+  /** Kerbs, humps and hollows that cars feel. Without it the ground is flat. */
+  road?: RoadShape;
+  /** Where flights to the other cities are booked, and where those who arrive by plane step out. */
+  airport?: { desk: [x: number, z: number]; arrival: [x: number, z: number] };
+  /** A picture of the land for the map, drawn below the outlines, and the ground it covers. */
+  chart?: () => { image: CanvasImageSource; x: number; z: number; width: number; depth: number };
   /** Ground outlines for the map, drawn in order. */
   map: { kind: Ground; points: [x: number, z: number][] }[];
   /** Named spots. Entering `radius` shows the name; the map lists them as destinations. Under a roof the street sounds distant. */
   places: { name: string; persian: string; x: number; z: number; radius: number; icon: IconName; indoors?: boolean }[];
+  /** Neighbourhoods by name. The big map shows them, and their name appears on the way in. */
+  quarters?: { name: string; persian: string; x: number; z: number; radius: number }[];
   /** People to visit, in order, by `id`. The guide's id is "guide". */
   mission: { steps: { objective: string; who: string }[]; completed: string };
   /** Builds the scenery. May return a function that moves it, called with the seconds since the last frame and the place it is seen from. */

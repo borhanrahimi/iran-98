@@ -41,6 +41,7 @@ function fitOut({ parts: root, spec }: Vehicle): Cabin {
     wheel.add(new Mesh(new CylinderGeometry(0.02, 0.02, 0.012, 6).rotateX(Math.PI / 2).translate(0, 0, -0.02), new MeshStandardMaterial({ color: 0xd3d7dd, roughness: 0.3, metalness: 0.35 })));
   }
   wheel.position.set(spec.seat.x, spec.wheel.y, spec.wheel.z);
+  wheel.visible = !spec.bike;
   // Its face looks up at the driver
   wheel.rotation.x = -spec.wheel.tilt;
   root.add(wheel);
@@ -64,7 +65,7 @@ export function createDriver(assets: Assets, ready: Vehicle[] = []) {
   const { body, torso, head, arms, elbows, legs, knees, feet } = rig;
   const cabins = new Map(ready.map((vehicle) => [vehicle, fitOut(vehicle)]));
   let vehicle: Vehicle | undefined, cabin: Cabin | undefined, stage = 3, last = 0, straight = 0;
-  let steer = 0, sway = 0, nod = 0, rest = 0;
+  let steer = 0, sway = 0, nod = 0, rest = 0, foot = 0;
   /** Where the figure stood when it took over from the player: car coordinates and heading. */
   const origin = { x: 0, z: 0, turn: 0 };
   const target = new Vector3(), pole = new Vector3();
@@ -94,9 +95,38 @@ export function createDriver(assets: Assets, ready: Vehicle[] = []) {
     if (share > 0) reachHand(rig, i, local(target, x, y, z), pole.set((i ? 1 : -1) * 0.75, -0.75, -0.3), share);
   }
 
+  /** Astride a motorcycle: the right leg swings over the seat, the hands go to the grips, and a foot comes down whenever it stops. */
+  function ride({ seat, step, wheel }: CarSpec) {
+    const arrive = ease(stage / 0.6), over = ease((stage - 0.8) / 1.1), sit = ease((stage - 1.5) / 0.8), scale = lerp(1, 0.96, sit);
+    const facing = lerp(-Math.PI / 2, 0, ease(stage / 0.8)), swing = Math.sin(Math.PI * over);
+    body.scale.setScalar(scale);
+    body.rotation.set(0, origin.turn + Math.atan2(Math.sin(facing - origin.turn), Math.cos(facing - origin.turn)) * arrive, 0);
+    const beside = lerp(0.36, seat.x, over);
+    body.position.set(lerp(lerp(origin.x, step.x, arrive), beside, ease((stage - 0.5) / 0.5)), lerp(0.9, seat.hip, sit) - 0.9 * scale, lerp(lerp(origin.z, step.z, arrive), seat.z, ease((stage - 0.5) / 0.6)));
+    torso.rotation.set(lerp(0.03, 0.2 + nod, sit) + 0.18 * swing, 0, sway * 0.5 + 0.16 * swing);
+    torso.position.set(0, -0.9, 0).applyQuaternion(torso.quaternion);
+    torso.position.y += 0.9;
+    head.rotation.set(0.02 - torso.rotation.x * 0.8, steer * 0.35 * sit, -torso.rotation.z * 0.6);
+    const side = Math.cos(body.rotation.y), front = -Math.sin(body.rotation.y);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 0.095 : -0.095, x = lerp(origin.x, step.x, arrive) + s * side, z = lerp(origin.z, step.z, arrive) + s * front;
+      legs[i].position.set(i ? 0.088 : -0.088, 0.9, 0);
+      if (i) {
+        // The left foot stays down until the motorcycle rolls
+        const up = ease((stage - 2.3) / 0.6) * (1 - foot);
+        stand(i, lerp(lerp(x, 0.27, over), 0.17, up), lerp(ANKLE, 0.41, up) + 0.05 * Math.sin(Math.PI * up), lerp(lerp(z, -0.12, over), 0.08, up), 0);
+      } else stand(i, lerp(x, -0.17, over), lerp(ANKLE, 0.41, over) + 0.78 * swing, lerp(z, 0.08, over) - 0.42 * swing, 0);
+      arms[i].rotation.set(0.05, 0, (i ? 1 : -1) * 0.12);
+      elbows[i].rotation.set(-0.3, 0, 0);
+      const a = steer * 0.5, u = (i ? 1 : -1) * wheel.radius;
+      hand(i, seat.x + u * Math.cos(a), wheel.y + 0.03, wheel.z - u * Math.sin(a) - 0.02, i ? ease((stage - 0.7) / 0.4) : ease((stage - 1.6) / 0.5));
+    }
+  }
+
   function pose() {
     if (!cabin) return;
-    const { spec, wheel } = cabin, { seat, door, step } = spec, floor = door.low + 0.03;
+    if (cabin.spec.bike) return ride(cabin.spec);
+    const { spec, wheel } = cabin, { seat, door, step } = spec, floor = spec.floor ?? door.low + 0.03;
     // Shares of the way in: hips, right leg, left leg, and the head dipping under the roof
     const sit = ease((stage - 1.08) / 0.8), right = ease((stage - 1) / 0.5), left = ease((stage - 1.5) / 0.5), duck = Math.sin(Math.PI * clamp((stage - 0.95) / 0.95, 0, 1));
     const arrive = ease(stage / 0.35), turned = ease((stage - 0.85) / 0.45), scale = lerp(1, SMALL, sit);
@@ -149,7 +179,7 @@ export function createDriver(assets: Assets, ready: Vehicle[] = []) {
   const animate = createFigure(assets, rig, { pose });
 
   /** Opens as the figure steps up, stays open while it gets in, and closes from inside. */
-  const doorAngle = () => ease((stage - 0.28) / 0.6) * (1 - ease((stage - 2.12) / 0.62));
+  const doorAngle = () => (cabin?.spec.bike ? 0 : 1) * ease((stage - 0.28) / 0.6) * (1 - ease((stage - 2.12) / 0.62));
 
   // The patch of shade under a standing figure is not needed here
   for (const child of body.children) if ((child as Mesh).isMesh) child.visible = false;
@@ -169,6 +199,7 @@ export function createDriver(assets: Assets, ready: Vehicle[] = []) {
     show(next?: Vehicle, at = 3) {
       dress(false);
       vehicle = next;
+      foot = 0;
       next?.prepare();
       if (next && !cabins.has(next)) cabins.set(next, fitOut(next));
       cabin = next && cabins.get(next);
@@ -182,6 +213,8 @@ export function createDriver(assets: Assets, ready: Vehicle[] = []) {
       dress(true);
       animate(0, 0);
     },
+    /** Lets go of a car that is taken out of the world. */
+    forget(gone: Vehicle) { cabins.delete(gone); },
     /** Takes over from the player where they stand, in car coordinates. */
     from(x: number, z: number, turn: number) { Object.assign(origin, { x, z, turn }); },
     /** Moves the figure to a stage of getting in; the car's door and springs follow. */
@@ -204,6 +237,7 @@ export function createDriver(assets: Assets, ready: Vehicle[] = []) {
       // Leans out of corners, back under power and forward under braking
       sway = damp(sway, clamp(vehicle.steer * speed * 0.05, -0.12, 0.12), 6, dt);
       nod = damp(nod, clamp(-surge * 0.012, -0.05, 0.13), 7, dt);
+      foot = damp(foot, Math.abs(speed) < 0.8 ? 1 : 0, 7, dt);
       cabin.wheel.rotation.z = -steer * 1.9;
       animate(0, dt);
     },

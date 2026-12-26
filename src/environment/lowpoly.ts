@@ -119,6 +119,35 @@ function crown(lobes: Lobe[], density: number, size: number, palette: number[], 
 
 const bark = 0x7a4a2c;
 
+/**
+ * Sunlight falls through the gaps between leaves. The solid hearts of a crown let it pass in small spots when the shadows are drawn,
+ * which costs nothing compared with drawing every leaf again. The spots repeat every 128 texels, the step by which the shadows
+ * follow the player, so they stand still on the ground. `from` is the height at which the crown begins.
+ */
+function dappled(from: number) {
+  const material = new T.MeshDepthMaterial();
+  material.customProgramCacheKey = () => `dappled-${from}`;
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vHigh;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvHigh = position.y;");
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+      varying float vHigh;
+      float gap(vec2 p, float cells) {
+        vec2 q = p / 128.0 * cells, cell = floor(q), f = fract(q);
+        float open = 0.0;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 g = vec2(x, y), id = mod(cell + g, cells) + cells;
+          vec2 off = g + vec2(rand(id), rand(id + 7.7)) - f;
+          float a = rand(id + 3.1) * 6.283, size = 0.62 * rand(id + 5.3);
+          off = vec2(cos(a) * off.x + sin(a) * off.y, cos(a) * off.y - sin(a) * off.x);
+          open = max(open, size - length(off * vec2(1.0, 1.7)));
+        }
+        return open;
+      }`).replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+      if (vHigh > ${from.toFixed(2)} && max(gap(gl_FragCoord.xy, 12.0), gap(gl_FragCoord.xy + 31.0, 7.0) - 0.1) > 0.0) discard;`);
+  };
+  return material;
+}
+
 /** Leaves of each tree a little lighter, greener or browner than its neighbour's. */
 const own = (place: Place, spread = 1): Place => {
   const k = (n: number) => { const v = Math.sin(place.x * 12.7 * n + place.z * 7.3 + n * 31) * 9301; return v - Math.floor(v); };
@@ -149,7 +178,7 @@ export function plantStreetTrees(parent: T.Object3D, leafy: T.Material, painted:
     const lean = k * 0.04, top: Point = [0.05 + lean, fork, 0];
     instances(parent, merge([...hearts, limb([0, 0, 0], top, trunk, trunk * 0.7, wood),
       ...lobes.slice(1, 5).map(([x, y, z]) => limb([top[0], fork - 0.1, 0], [x * 0.85, y - 0.15, z * 0.85], trunk * 0.55, 0.05, wood)),
-    ]), painted, mine);
+    ]), painted, mine).customDepthMaterial = dappled(fork + 0.15);
     instances(parent, leaves, leafy, mine, { cast: false, detail: true }).userData.far = far;
   });
 }
@@ -166,7 +195,7 @@ export function plantFruitTrees(parent: T.Object3D, leafy: T.Material, painted: 
     solids.push(tint(faceted(at(new T.OctahedronGeometry(0.105, 1), x + d.x, y + d.y * 0.86, z + d.z)), i % 4 ? 0xff9410 : 0xffae24));
   }
   const { leaves, far, hearts } = crown(lobes, 130, 0.27, deep, 402);
-  instances(parent, merge([...solids, ...hearts]), painted, places);
+  instances(parent, merge([...solids, ...hearts]), painted, places).customDepthMaterial = dappled(1.55);
   instances(parent, leaves, leafy, places, { cast: false }).userData.far = far;
 }
 
@@ -275,8 +304,8 @@ export function plantBougainvillea(parent: T.Object3D, leafy: T.Material, petals
     dots.push(tint(faceted(at(new T.OctahedronGeometry(0.085, 0).scale(1, 0.8, 1).rotateY(i), out.x * 0.31, out.y * 0.27, out.z * 0.31)), 0xf2f2f2));
   }
   instances(parent, leaves.build(), leafy, places.map(({ color: _, ...p }) => p), { cast: false, detail: true, near: 45 });
-  const pinks = [0xff84b6, 0xfb70a6, 0xff9cc4];
-  instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 3)] })), { cast: false, detail: true, near: 45 }).userData.far = merge(dots);
+  const pinks = [0xff4fa6, 0xf2388f, 0xff6fb4, 0xe62c86];
+  instances(parent, merge(flowers), petals, places.map((p) => ({ ...p, color: pinks[Math.floor(rnd() * 4)] })), { cast: false, detail: true, near: 45 }).userData.far = merge(dots);
 }
 
 /** Large framing tree whose limbs carry leaves over the pavement. Lobes are relative to its foot. */
@@ -287,9 +316,8 @@ export function plantCanopy(parent: T.Object3D, leafy: T.Material, painted: T.Ma
   instances(parent, merge([
     ...hearts, limb([0, 0, 0], fork, 0.21, 0.16, wood, 8),
     ...lobes.map(([x, y, z, r]) => limb(fork, [x * 0.92, y - r * 0.2, z * 0.92], 0.13, 0.04, wood)),
-  ]), painted, place);
-  // One tree near the spawn point can afford true leaf shadows on the paving
-  instances(parent, leaves, leafy, place, { detail: true });
+  ]), painted, place).customDepthMaterial = dappled(2.6);
+  instances(parent, leaves, leafy, place, { cast: false, detail: true });
 }
 
 /** Tall palm of the boulevards, about 9 m: ringed trunk, a skirt of dry fronds and a fan of arching green ones. */

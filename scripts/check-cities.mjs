@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { Vector3 } from "three";
 import { createServer } from "vite";
 
 /** Checks that every city in src/cities/index.ts is complete, and that what the cities share knows none of them. */
@@ -18,9 +19,11 @@ for (const path of filesIn("src").filter(path => path.endsWith(".ts"))) {
 
 const server = await createServer({ server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true } });
 try {
+  const { flightsFrom, flightTo } = await server.ssrLoadModule("/src/travel.ts"), { createCollider } = await server.ssrLoadModule("/src/collision.ts");
+  const isFree = (blocks, x, z) => { const to = new Vector3(x, 0, z); createCollider(blocks)(to.clone(), to, new Vector3()); return Math.hypot(to.x - x, to.z - z) < 1e-6; };
   const { CITIES } = await server.ssrLoadModule("/src/cities/index.ts"), codes = new Map(), figures = new Map();
   for (const [id, load] of Object.entries(CITIES)) {
-    const city = await load(), say = text => `${id}: ${text}`, { guide, people = [], conversations = {}, traffic, plates, bounds, spawn, mission, cars = [] } = city;
+    const city = await load(), say = text => `${id}: ${text}`, { guide, people = [], conversations = {}, traffic, plates, bounds, spawn, mission, cars = [], airport, blocks } = city;
     assert(city.name && city.persian && city.label, say("name, persian and label"));
     assert(spawn[0] > bounds.minX && spawn[0] < bounds.maxX && spawn[1] > bounds.minZ && spawn[1] < bounds.maxZ, say("the player starts inside the bounds"));
 
@@ -43,6 +46,15 @@ try {
     for (const name of Object.keys(conversations)) for (const part of [0, 1]) assert(people.some(({ talk }) => talk?.about === name && talk.part === part), say(`nobody speaks part ${part} of "${name}"`));
     const known = new Set(["guide", ...people.flatMap(({ id }) => id ?? [])]);
     for (const { who } of mission.steps) assert(known.has(who), say(`the mission looks for ${who}`));
+
+    // Whoever lands or leaves by plane stands on free ground inside the city, and somebody works at the desk
+    if (airport) {
+      for (const [x, z] of [airport.desk, airport.arrival]) assert(x > bounds.minX && x < bounds.maxX && z > bounds.minZ && z < bounds.maxZ && isFree(blocks, x, z), say(`nobody can stand at ${x}, ${z} in the airport`));
+      assert(people.some(({ at }) => Math.hypot(at[0] - airport.desk[0], at[1] - airport.desk[1]) < 4), say("nobody works at the check-in desk"));
+      const flights = flightsFrom(city);
+      assert(flights.length && flights.every((flight) => flight.name !== city.name && flight.open === Object.hasOwn(CITIES, flight.id)), say("only cities that exist can be flown to"));
+      assert.equal(flightTo("tehran", "?city=shiraz&quality=low"), "?city=tehran&quality=low&via=air");
+    }
 
     // Shared cars, each named once
     assert.equal(new Set(cars.map(({ object }) => object)).size, cars.length, say("every drivable car needs its own object"));

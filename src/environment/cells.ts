@@ -1,3 +1,4 @@
+import { DETAIL } from "../graphics";
 import * as T from "three";
 import { BEHIND } from "./kit";
 
@@ -32,6 +33,7 @@ export function splitIntoCells(root: T.Object3D) {
       piece.scale.copy(mesh.scale);
       piece.updateMatrix();
       piece.matrixAutoUpdate = mesh.matrixAutoUpdate;
+      piece.customDepthMaterial = mesh.customDepthMaterial;
       piece.castShadow = mesh.castShadow;
       piece.receiveShadow = mesh.receiveShadow;
       piece.renderOrder = mesh.renderOrder;
@@ -53,7 +55,7 @@ const SIMPLE = 16;
  * Only for things that cast no shadow, because still shadows are kept between frames.
  */
 export function hideDistant(root: T.Object3D) {
-  const found: { mesh: T.Mesh; middle: T.Vector3; reach: number; radius: number; full: T.BufferGeometry; far?: T.BufferGeometry }[] = [];
+  const found: { mesh: T.Mesh; middle: T.Vector3; edge: number; near: number; full: T.BufferGeometry; far?: T.BufferGeometry }[] = [];
   root.updateMatrixWorld(true);
   root.traverse((node) => {
     const mesh = node as T.Mesh;
@@ -61,13 +63,13 @@ export function hideDistant(root: T.Object3D) {
     if (mesh instanceof T.InstancedMesh) mesh.computeBoundingSphere();
     else mesh.geometry.computeBoundingSphere();
     const { center, radius } = (mesh instanceof T.InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere)!;
-    found.push({ mesh, middle: center.clone().applyMatrix4(mesh.matrixWorld), reach: radius + (node.userData.near ?? Infinity), radius: radius + SIMPLE, full: mesh.geometry, far: node.userData.far });
+    found.push({ mesh, middle: center.clone().applyMatrix4(mesh.matrixWorld), edge: radius, near: node.userData.near ?? Infinity, full: mesh.geometry, far: node.userData.far });
   });
   return (eye: T.Vector3) => {
-    for (const { mesh, middle, reach, radius, full, far } of found) {
+    for (const { mesh, middle, edge, near, full, far } of found) {
       const away = middle.distanceTo(eye);
-      mesh.visible = away < reach;
-      if (far) mesh.geometry = away > radius + (mesh.geometry === far ? -3 : 0) ? far : full;
+      mesh.visible = away < edge + near * DETAIL.reach;
+      if (far) mesh.geometry = away > (DETAIL.reach > 0.5 ? edge + SIMPLE * DETAIL.reach : 0) + (mesh.geometry === far ? -3 : 0) ? far : full;
     }
   };
 }

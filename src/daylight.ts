@@ -25,8 +25,8 @@ const MOODS = [
   mood(-0.24, 0x24365f, 0x172650, 0x0c1637, 0xa9c0ff, 1.5, 0x86a0e6, 0x5a679c, 1.3, 0.12, 0x3c4d7c, 0x232f57),
   mood(-0.07, 0xb9708a, 0x6b5c9c, 0x2d3b7c, 0xffa06a, 0, 0xaaa4dc, 0x93748a, 1.25, 0.18, 0xd98a92, 0x5d5688),
   mood(0.07, 0xffbe8a, 0xd59aa6, 0x5b78bd, 0xffa45c, 2.9, 0xd6c4e2, 0xe6b498, 1.35, 0.27, 0xffd2a8, 0xb58ba6),
-  mood(0.24, 0xe3e2ea, 0x9fc0ee, 0x5590de, 0xffdcb0, 3.7, 0xe2e5fa, 0xffe2c6, 1.3, 0.34, 0xfff3e2, 0xbfc6de),
-  mood(0.42, 0xcfe4f7, 0x86bdf8, 0x4a93ec, 0xfff3e2, 4.15, 0xe4ebff, 0xffe8d2, 1.36, 0.36, 0xffffff, 0xd3dff2),
+  mood(0.24, 0xe9e0dc, 0x96bbee, 0x4a88dc, 0xffd3a0, 4.1, 0xd9e0fa, 0xffd6b0, 1.12, 0.31, 0xfff3e2, 0xbfc6de),
+  mood(0.42, 0xcfe2f5, 0x74b0f5, 0x3a84e4, 0xffeace, 4.75, 0xd8e4ff, 0xffdcb8, 1.12, 0.32, 0xffffff, 0xd3dff2),
 ];
 /** Cloud cover as the weather turns, starting fair. Above 0.6 the sun begins to hide. */
 const WEATHER = [0.3, 0.55, 0.95, 0.65, 0.2, 0.75, 0.4], TURN = 75;
@@ -70,7 +70,7 @@ export function createDaylight(scene: T.Scene, { sun, fill, aim }: Lighting) {
     fill.intensity = now.fill * (1 + 0.12 * dull);
     scene.environmentIntensity = now.mirror;
     SKY.glow.setRGB(1, 0.75, 0.45).multiplyScalar((1 - dull) * smoothstep(height, -0.12, 0.05));
-    WATER_LIGHT.value.copy(sun.color).multiplyScalar(0.62 * Math.min(1, sun.intensity / 4.15)).add(grey.copy(fill.color).multiplyScalar(0.42 * fill.intensity / 1.36));
+    WATER_LIGHT.value.copy(sun.color).multiplyScalar(0.62 * Math.min(1, sun.intensity / 4.75)).add(grey.copy(fill.color).multiplyScalar(0.42 * fill.intensity / 1.12));
 
     // Sunlight fades out before moonlight takes over the same lamp; neither drops so low that shadows cover the city
     direction.copy(height > -0.07 ? SKY.sun : SKY.moon);

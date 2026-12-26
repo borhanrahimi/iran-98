@@ -12,7 +12,7 @@ export const LOOK = {
 } as const;
 export const RUBBER: Style = { gloss: 0.75 };
 
-const pane = (opacity: number) => new T.MeshStandardMaterial({ color: LOOK.glass, roughness: 0.4, transparent: true, opacity, depthWrite: false, side: T.DoubleSide, envMapIntensity: 0.4 });
+const pane = (opacity: number) => new T.MeshStandardMaterial({ color: LOOK.glass, roughness: 0.16, transparent: true, opacity, depthWrite: false, side: T.DoubleSide, envMapIntensity: 0.9 });
 /** Glass of parked cars. It clears by itself when somebody drives, see `driver.ts`. */
 export const tinted = pane(0.82);
 /** Clearer glass for traffic, so the people inside can be seen. */

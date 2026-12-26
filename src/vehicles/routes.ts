@@ -61,25 +61,30 @@ export function sampleRoute({ points, length }: Route, distance: number, out: Ve
   return out;
 }
 
-/** How far a vehicle of half width `half` can move aside, to the left and to the right, at every meter of a route. */
-export function measureRoom(route: Route, { blocks = [], map }: Pick<City, "blocks" | "map">, half: number) {
-  const solid = createCollider(blocks as Block[], half + 0.12), ground = createSurface({ map }), n = Math.ceil(route.length / ROOM);
-  const left = new Float32Array(n), right = new Float32Array(n), p = new Vector3(), q = new Vector3(), v = new Vector3();
-  const free = (distance: number, aside: number) => {
+/** How far a vehicle of half width `half` can move aside, to the left and to the right, anywhere along the routes of a city. Measured meter by meter as it is asked for. */
+export function createRoom({ blocks = [], map }: Pick<City, "blocks" | "map">) {
+  const ground = createSurface({ map }), solids = new Map<number, ReturnType<typeof createCollider>>(), known = new Map<Route, Map<number, { left: Float32Array; right: Float32Array }>>();
+  const p = new Vector3(), q = new Vector3(), v = new Vector3();
+  const free = (route: Route, half: number, distance: number, aside: number) => {
     sampleRoute(route, distance, p, aside);
     q.copy(p);
-    solid(p, q, v.set(0, 0, 0));
+    solids.get(half)!(p, q, v.set(0, 0, 0));
     if (Math.abs(q.x - p.x) + Math.abs(q.z - p.z) > 1e-4) return false;
     // Both sides of the car must stay on the road
-    return [-half, half].every((edge) => { sampleRoute(route, distance, q, aside + edge); return ground(q.x, q.z) === "asphalt"; });
+    for (const edge of [-half, half]) { sampleRoute(route, distance, q, aside + edge); if (ground(q.x, q.z) !== "asphalt") return false; }
+    return true;
   };
-  for (let i = 0; i < n; i++) for (const [side, room] of [[1, left], [-1, right]] as const) {
-    let reach = 0;
-    while (reach < 3 && free(i * ROOM, side * (reach + 0.3))) reach += 0.3;
-    room[i] = reach;
-  }
-  return (distance: number, aside: number) => {
-    const i = Math.floor((((distance % route.length) + route.length) % route.length) / ROOM) % n;
-    return aside > 0 ? left[i] >= aside : right[i] >= -aside;
+  return (route: Route, half: number, distance: number, aside: number) => {
+    if (!solids.has(half)) solids.set(half, createCollider(blocks as Block[], half + 0.12));
+    if (!known.has(route)) known.set(route, new Map());
+    const n = Math.ceil(route.length / ROOM), measured = known.get(route)!;
+    if (!measured.has(half)) measured.set(half, { left: new Float32Array(n).fill(-1), right: new Float32Array(n).fill(-1) });
+    const i = Math.floor((((distance % route.length) + route.length) % route.length) / ROOM) % n, side = aside > 0 ? 1 : -1, room = measured.get(half)![aside > 0 ? "left" : "right"];
+    if (room[i] < 0) {
+      let reach = 0;
+      while (reach < 3 && free(route, half, i * ROOM, side * (reach + 0.3))) reach += 0.3;
+      room[i] = reach;
+    }
+    return room[i] >= Math.abs(aside);
   };
 }

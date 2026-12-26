@@ -65,7 +65,8 @@ try {
   const testTraffic = createTraffic(new Scene(), shiraz, shiraz.traffic), lead = testTraffic.fleet[0];
   const pedestrian = { position: new Vector3() };
   sampleRoute(shiraz.traffic.routes.avenue, lead.start + 12, pedestrian.position);
-  const away = new Vector3(100, 0, 100);
+  // Off the road, yet near enough that the traffic is not moved to turn up beside the player
+  const away = new Vector3(8, 0, -14);
   let slowest = 9, nearest = 9;
   for (let i = 0; i < 300; i++) {
     // Pacing to and fro across the lane
@@ -83,6 +84,20 @@ try {
   check(travelled > 120, "traffic moves on after yielding: " + travelled);
   testTraffic.reset();
   check(lead.distance === lead.start && lead.speed === 0, "traffic reset");
+  // A driver who is hit is thrown off the lane, waits, and drives on
+  for (let i = 0; i < 120; i++) testTraffic.update(1 / 30, away, [], [], 8);
+  {
+    const { heading, position: at, knock, damage } = lead, [body] = testTraffic.bodies, side = [Math.cos(heading), -Math.sin(heading)];
+    const wasAt = at.clone();
+    body.shove(at.x - side[0] * 0.8, at.z - side[1] * 0.8, ...side, body.mass * 5, 0);
+    for (let i = 0; i < 30; i++) testTraffic.update(1 / 30, away, [], [], 8);
+    const off = Math.hypot(knock.x, knock.z);
+    check(off > 0.5 && off < 6 && lead.speed === 0 && damage.dents.length === 1 && wasAt.distanceTo(lead.position) < 7, "traffic is knocked aside: " + off.toFixed(2));
+    for (let i = 0; i < 900; i++) testTraffic.update(1 / 30, away, [], [], 8);
+    check(Math.hypot(knock.x, knock.z) < 0.1 && knock.shock <= 0, "and finds its lane again");
+    testTraffic.reset();
+    check(!damage.dents.length, "traffic is mended on reset");
+  }
   const taxi = scene.getObjectByName("Traffic taxi");
   const parked = taxi.position.clone();
   key("KeyP"); tick(5);
@@ -288,8 +303,22 @@ try {
   key("KeyR"); tick();
   check(car.position.distanceTo(home) < 0.001 && pos.z === 10 && player.visible, "car reset");
 
+  // Into the shade tree in front of the parking space: dents, a weaker engine, and B mends both
+  {
+    key("KeyW"); tick(13); key("KeyW", false); key("KeyA"); tick(43); key("KeyA", false); tick(10);
+    key("KeyE"); for (let i = 0; i < 260 && dash.hidden; i++) tick();
+    const left = () => parseInt(dash.querySelector(".state b").style.width);
+    check(left() === 100, "sound car: " + left());
+    key("KeyW"); tick(60); key("KeyW", false); tick(30);
+    check(left() < 97 && effects.shards.alive, "a crash shows on the dashboard: " + left());
+    check(help.textContent.includes("Repair"), "repair offered: " + help.textContent);
+    key("KeyB"); tick();
+    check(left() === 100 && !help.textContent.includes("Repair"), "mended");
+    key("KeyR"); tick();
+  }
+
   // Every parked car takes a driver: the parts appear, it drives, and it goes home on reset
-  for (const { object, name, step, boxes: [body] } of shiraz.cars.slice(1)) {
+  for (const { object, name, step, bike } of shiraz.cars.slice(1)) {
     key("KeyR"); tick();
     const other = scene.getObjectByName(object), spot = other.position.clone(), sideways = new Vector3(0, 1, 0);
     pos.copy(spot).add(new Vector3(step.x + 0.1, 0, step.z).applyAxisAngle(sideways, other.rotation.y)).setY(0); tick(3);
@@ -297,8 +326,8 @@ try {
     key("KeyE"); tick();
     for (let i = 0; i < 260 && dash.hidden; i++) tick();
     const parts = other.getObjectByName("Parts");
-    check(!dash.hidden && dash.querySelector("strong").textContent === name && parts.visible && parts.children.filter(({ name }) => name === "Door").length >= 2, object + " is boarded");
-    check(["WheelFL", "WheelFR", "WheelRL", "WheelRR"].every(wheel => other.getObjectByName(wheel)), object + " has wheels");
+    check(!dash.hidden && dash.querySelector("strong").textContent === name && parts.visible && parts.children.filter(({ name }) => name === "Door").length >= (bike ? 0 : 2), object + " is boarded");
+    check(bike || ["WheelFL", "WheelFR", "WheelRL", "WheelRR"].every(wheel => other.getObjectByName(wheel)), object + " has wheels");
     key("KeyW"); tick(24); key("KeyW", false);
     check(other.position.distanceTo(spot) > 0.8, `${object} drives ${other.position.distanceTo(spot).toFixed(1)} m`);
     key("KeyR"); tick(2);
@@ -311,6 +340,19 @@ try {
   key("KeyR"); pos.set(wallX, 0, wallZ); key("KeyD"); tick(11); key("Space"); tick(2); key("Space", false); tick(16);
   check(pos.y > 2.4, "climbs the garden wall: " + pos.toArray().map(v => v.toFixed(1)));
   key("KeyD", false); key("KeyR"); tick();
+
+  // The airport: stand at the desk, look at the flights, and close them again
+  const flights = document.querySelector("#flights"), { CITIES } = await import("./src/cities/index");
+  pos.set(shiraz.airport.desk[0], 0, shiraz.airport.desk[1]); tick(3);
+  check(help.textContent.includes("See the flights"), "flights offered: " + help.textContent);
+  key("KeyE"); tick();
+  const rows = [...flights.querySelectorAll("li button")];
+  check(flights.open && rows.length === 4 && rows.filter(({ disabled }) => !disabled).length === Object.keys(CITIES).length - 1, "a flight for every other city, closed until it is built");
+  key("KeyW"); tick(10); key("KeyW", false);
+  check(Math.hypot(pos.x - shiraz.airport.desk[0], pos.z - shiraz.airport.desk[1]) < 0.3, "nobody walks off while choosing");
+  flights.querySelector(".close").click(); tick();
+  check(!flights.open, "flights close");
+  key("KeyR"); tick();
 
   // Nothing on the page uses an emoji
   check(!/\p{Extended_Pictographic}/u.test(document.querySelector("header").textContent + atlas.textContent + help.textContent) && atlas.querySelectorAll("svg.icon").length === shiraz.places.length, "drawn icons");

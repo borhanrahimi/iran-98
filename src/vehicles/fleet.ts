@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Block } from "../cities/city";
 import { type CarSpec, GARAGE } from "./garage";
+import { createScars, SCAR_SHADER } from "./damage";
 import { buildPaykan } from "./classics";
 import { black, chrome, type Form, type Lamp, type Look, Parts, person, span, type Style, through } from "./coachwork";
 import { at } from "../environment/kit";
@@ -235,10 +236,11 @@ function saloon(name: CarName, paint: number, driver?: Look) {
   return k.wheels(c.axles, c.wheel, half - 0.09, 0.2, LOOK.cover).build();
 }
 
+const ZAMYAD: Saloon = { half: 0.82, back: -0.42, front: 2.22, belt: 1.1, bonnet: 1.08, boot: 1.1, tail: 1.1, nose: 0.98, roof: 1.8, cabin: [-0.38, -0.3, 0.8, 1.34], axles: [1.45], wheel: 0.36, rim: 0, lamps: "round", trim: "chrome", doors: [], narrow: 0.17, quarter: 0.06 };
 /** The blue Zamyad pickup that carries everything in Iran, with crates of oranges in the back. */
 function zamyad(driver?: Look) {
-  const k = new Parts(), half = 0.82, blue = 0x2f86d6, deep = 0x2468ad;
-  bodywork(k, { half, back: -0.42, front: 2.22, belt: 1.1, bonnet: 1.08, boot: 1.1, tail: 1.1, nose: 0.98, roof: 1.8, cabin: [-0.38, -0.3, 0.8, 1.34], axles: [1.45] as number[], wheel: 0.36, rim: 0, lamps: "round", trim: "chrome", doors: [], narrow: 0.17, quarter: 0.06 }, blue, { sill: 0.42, cloth: 0x6b5038, driver });
+  const k = new Parts(), blue = 0x2f86d6, deep = 0x2468ad;
+  bodywork(k, ZAMYAD, blue, { sill: 0.42, cloth: 0x6b5038, driver });
   k.box(0.8, 0.12, 4.3, 0, 0.5, -0.15, 0x1f2024, TRIM).box(1.64, 0.06, 1.94, 0, 0.76, -1.38, deep, PAINT);
   for (const s of [1, -1]) {
     const side: Lamp = s > 0 ? "left" : "right";
@@ -328,7 +330,7 @@ const FOLK: Look[] = [
 ];
 
 /** City bus in yellow with a green band, gas bottles under a white hump on the roof. */
-function bus() {
+function bus(empty: boolean) {
   const k = new Parts(), half = 1.12, yellow = 0xf2c41d, seats = 0x2f6f8f;
   const windows = Array.from({ length: 6 }, (_, i): [number, number] => [-3.42 + i * 1.12, -3.42 + i * 1.12 + 1.02]), doors: [number, number][] = [[-1.18, -0.16], [2.16 + 0.62, 3.42]];
   const { form } = coach(k, {
@@ -345,21 +347,21 @@ function bus() {
   rows.forEach((z, r) => [0.78, 0.36, -0.36, -0.78].forEach((x, i) => {
     k.box(0.4, 0.06, 0.4, x, 1.14, z, seats, TRIM).box(0.4, 0.52, 0.05, x, 1.42, z - 0.2, seats, TRIM, -0.1).rod([x, 0.74, z], [x, 1.12, z], 0.022, 0x9aa0a5);
     const n = r * 4 + i;
-    if (n % 5 === 1 || n % 7 === 0 || n === 13) person(k, FOLK[(n * 2 + r) % FOLK.length], [x, 1.19, z - 0.02], { lean: -0.08, turn: x > 0 ? 0.5 - r * 0.2 : -0.35 });
+    if (!empty && (n % 5 === 1 || n % 7 === 0 || n === 13)) person(k, FOLK[(n * 2 + r) % FOLK.length], [x, 1.19, z - 0.02], { lean: -0.08, turn: x > 0 ? 0.5 - r * 0.2 : -0.35 });
   }));
   for (const [x, z] of [[0.18, -2.6], [-0.18, -0.2], [0.18, 0.75], [-0.2, 1.7]]) k.rod([x, 0.74, z], [x, 2.62, z], 0.017, 0xe8c12e);
   for (const x of [0.3, -0.3]) k.rod([x, 2.34, -3.2], [x, 2.34, 2.2], 0.015, 0xe8c12e);
   // Someone stands by the middle door, holding on
-  person(k, { skin: 0xc48f66, shirt: 0x9a6a3a, hair: 0x241c18, head: "side" }, [0.02, 1.62, -0.5], { lean: 0.02, trousers: 0x34384a, hands: [[0.26, 2.3, -0.3], [-0.2, 1.45, -0.32]], feet: [[0.12, 0.74, -0.46], [-0.1, 0.74, -0.52]] });
+  if (!empty) person(k, { skin: 0xc48f66, shirt: 0x9a6a3a, hair: 0x241c18, head: "side" }, [0.02, 1.62, -0.5], { lean: 0.02, trousers: 0x34384a, hands: [[0.26, 2.3, -0.3], [-0.2, 1.45, -0.32]], feet: [[0.12, 0.74, -0.46], [-0.1, 0.74, -0.52]] });
   // Driver at a flat, wide wheel
   k.box(0.5, 0.1, 0.5, 0.55, 1.16, 2.55, 0x3a3c42, TRIM).box(0.48, 0.7, 0.1, 0.55, 1.5, 2.3, 0x3a3c42, TRIM, -0.1).box(1.9, 0.24, 0.34, 0, 1.06, 3.36, 0x2b2d33, TRIM);
-  k.add(at(new T.TorusGeometry(0.24, 0.017, 6, 20).rotateX(1.1), 0.55, 1.48, 3.02), 0x17181b).rod([0.55, 1.46, 3.03], [0.55, 1.1, 3.2], 0.03, 0x24262a);
-  person(k, { skin: 0xb7835c, shirt: 0x6fa0c4, hair: 0x6f6a66, moustache: true, glasses: true }, [0.55, 1.22, 2.56], { lean: 0.02, hands: [[0.77, 1.5, 2.98], [0.33, 1.5, 2.98]] });
+  k.add(at(new T.TorusGeometry(0.24, 0.017, 6, 20).rotateX(1.1), 0.55, 1.48, 3.02), 0x17181b, { gloss: 0.6, loose: "steering" }).rod([0.55, 1.46, 3.03], [0.55, 1.1, 3.2], 0.03, 0x24262a);
+  if (!empty) person(k, { skin: 0xb7835c, shirt: 0x6fa0c4, hair: 0x6f6a66, moustache: true, glasses: true }, [0.55, 1.22, 2.56], { lean: 0.02, hands: [[0.77, 1.5, 2.98], [0.33, 1.5, 2.98]] });
   // Face of the bus: lit board, wipers, badge, lamps, bumper, big mirrors on arms
   k.box(1.62, 0.24, 0.05, 0, 2.53, 3.54, 0x17191c).box(1.5, 0.17, 0.05, 0, 2.53, 3.55, 0xffb648, { lamp: "board", gloss: 0.5 });
   for (const s of [1, -1]) {
     const side: Lamp = s > 0 ? "left" : "right";
-    k.rod([s * 0.2, 1.2, 3.72], [s * 0.62, 1.72, 3.66], 0.012, black).rod([s * 0.62, 1.42, 3.7], [s * 0.62, 2.0, 3.64], 0.012, black);
+    k.rod([s * 0.2, 1.2, 3.72], [s * 0.62, 1.72, 3.66], 0.012, black, 0.012, { gloss: 0.6, loose: "wiper" }).rod([s * 0.62, 1.42, 3.7], [s * 0.62, 2.0, 3.64], 0.012, black, 0.012, { gloss: 0.6, loose: "wiper" });
     k.box(0.56, 0.2, 0.05, s * 0.72, 0.72, 3.67, 0x26282c, TRIM);
     for (const o of [0.58, 0.82]) roundLamp(k, s * o, 0.72, 3.71, 0.078);
     k.cap(form, 1, [0.64, 0.8], 0xf09a2a, { lamp: side, gloss: 0.15 }, { from: s * 0.9, to: s * 0.985, steps: 3, lift: 0.014 });
@@ -378,14 +380,14 @@ function bus() {
 }
 
 /** Small white van of a neighbourhood grocer. */
-function van(driver: Look) {
+function van(driver?: Look) {
   const k = new Parts(), half = 0.82, white = 0xf1f0ea;
   const { form } = coach(k, {
     half, sill: 0.32, belt: 1.08, eave: 1.72, roof: 1.92, axles: [-1.25, 1.35], wheel: 0.3, round: 0.09, low: white, high: white, taper: 0.09,
     nose: [[0.32, 2.04], [0.55, 2.1], [0.9, 2.04], [1.02, 1.9], [1.14, 1.46], [1.74, 1.02], [1.92, 0.84]], tail: [[0.32, -2.02], [0.7, -2.06], [1.92, -1.95]], windows: [[0.42, 1.3]], screen: [1.14, 1.72], rearScreen: [1.16, 1.66],
   });
   const seated = interior(k, { half: 0.76, hip: 0.86, seat: 0.62, rear: 0.4, dash: 1.36, belt: 1.12, cloth: 0x4a4f58, bench: false });
-  person(k, driver, seated.place, { hands: seated.hands });
+  if (driver) person(k, driver, seated.place, { hands: seated.hands });
   k.box(1.5, 1.2, 0.04, 0, 1.1, 0.24, 0xd9d6cc).box(1.5, 0.1, 0.03, 0, 0.72, 2.07, black);
   // Green band and a painted basket on each side
   k.side(form, span(-1.95, 1.9, 8), () => [0.78, 0.84, 0.9], 0x2e8a4e, { gloss: 0.4 }, { lift: 0.006 });
@@ -398,7 +400,7 @@ function van(driver: Look) {
     roundLamp(k, s * 0.58, 0.74, 2.07, 0.085);
     k.cap(form, 1, [0.68, 0.8], 0xf09a2a, { lamp: side, gloss: 0.15 }, { from: s * 0.87, to: s * 0.98, steps: 3, lift: 0.012 }).cap(form, -1, [0.8, 1.0, 1.12], 0xd02a20, { lamp: "tail", gloss: 0.15 }, { from: s * 0.84, to: s * 0.97, steps: 3, lift: 0.012 });
     k.rod([s * 0.78, 1.16, 1.3], [s * 0.9, 1.2, 1.34], 0.012, black).ball(0.06, 0.1, 0.05, s * 0.96, 1.24, 1.34, black, { gloss: 0.4 });
-    k.rod([s * 0.35 - 0.15, 1.17, 1.47], [s * 0.35 + 0.17, 1.24, 1.42], 0.007, black);
+    k.rod([s * 0.35 - 0.15, 1.17, 1.47], [s * 0.35 + 0.17, 1.24, 1.42], 0.007, black, 0.007, { gloss: 0.6, loose: "wiper" });
   }
   k.side(form, [-1.99, -1.98], () => [0.4, 1.6], 0x55554f, TRIM, { lift: 0.004 }).cap(form, -1, span(0.4, 1.8, 6), 0x55554f, TRIM, { from: -0.006, to: 0.006, steps: 1, lift: 0.004 });
   for (const end of [1, -1] as const) k.cap(form, end, [0.33, 0.37, 0.47, 0.51], 0x3c3e44, TRIM, { lift: 0.055 });
@@ -428,7 +430,7 @@ function minibus(taxi: boolean, driver?: Look) {
     k.box(0.14, 0.06, 0.04, s * (half - 0.2), 0.62, front + 0.045, 0xf09a2a, { lamp: side, gloss: 0.15 });
     k.cap(form, -1, [0.72, 0.86, 1.0], 0xc9231c, { lamp: "tail", gloss: 0.15 }, { from: s * 0.82, to: s * 0.94, steps: 3, lift: 0.013 }).cap(form, -1, [1.01, 1.08], 0xf09a2a, { lamp: side, gloss: 0.15 }, { from: s * 0.82, to: s * 0.94, steps: 3, lift: 0.013 });
     k.pipe([[s * (half - 0.03), belt + 0.34, front - 0.3], [s * (half + 0.08), belt + 0.36, front - 0.18], [s * (half + 0.14), belt + 0.3, front - 0.17]], 0.012, chrome).ball(0.045, 0.14, 0.07, s * (half + 0.15), belt + 0.2, front - 0.17, black, { gloss: 0.4 });
-    k.rod([s * 0.4 - 0.18, belt + 0.07, front - 0.01], [s * 0.4 + 0.17, belt + 0.18, front - 0.06], 0.008, black);
+    k.rod([s * 0.4 - 0.18, belt + 0.07, front - 0.01], [s * 0.4 + 0.17, belt + 0.18, front - 0.06], 0.008, black, 0.008, { gloss: 0.6, loose: "wiper" });
   }
   k.box(half * 1.05, 0.13, 0.03, 0, 0.8, front + 0.04, black);
   for (let i = 0; i < 4; i++) k.box(half * 1.05, 0.012, 0.045, 0, 0.755 + i * 0.03, front + 0.04, chrome, BRIGHT);
@@ -443,8 +445,8 @@ function minibus(taxi: boolean, driver?: Look) {
 }
 
 /** A Honda-pattern 125, after the red Parvaz: striped tank, long black seat, chrome everywhere. Ridden, or on its stand with a helmet on the mirror. */
-function motorbike(paint: number, kind: "courier" | "rider" | "parked") {
-  const k = new Parts(), courier = kind === "courier", steel = 0xa9aeb4, frame = 0x232428, rough: Style = { gloss: 0.95 };
+function motorbike(paint: number, courier: boolean, empty: boolean) {
+  const k = new Parts(), steel = 0xa9aeb4, frame = 0x232428, rough: Style = { gloss: 0.95 };
   const hoop = (r: number, tube: number, z: number, arc = Math.PI * 2, turn = 0, wide = 1, sides = 7) => at(new T.TorusGeometry(r, tube, sides, 26, arc).rotateZ(turn).rotateY(-Math.PI / 2).scale(wide, 1, 1), 0, 0.31, z);
   for (const [z, front] of [[-0.63, false], [0.66, true]] as const) {
     const hub = { x: 0, y: 0.31, z, front };
@@ -500,22 +502,23 @@ function motorbike(paint: number, kind: "courier" | "rider" | "parked") {
   for (const s of [1, -1]) k.add(at(new T.CylinderGeometry(0.038, 0.032, 0.05, 12).rotateX(0.6), s * 0.047, 1.045, 0.45), 0x1d1f23).add(at(new T.CylinderGeometry(0.031, 0.031, 0.006, 12).rotateX(0.6), s * 0.047, 1.069, 0.434), 0xeceae2, { lamp: "board", gloss: 0.2 });
   k.ball(0.065, 0.045, 0.04, 0, 0.75, -0.93, 0xd02a20, { lamp: "tail", gloss: 0.12 }).box(0.2, 0.14, 0.01, 0, 0.58, -0.985, 0xf4f4f0, {}, 0.25);
   k.pipe([[0.07, 1.0, 0.5], [0.14, 0.9, 0.52], [0.09, 0.72, 0.42], [0.04, 0.64, 0.2]], 0.005, black).pipe([[-0.06, 1.02, 0.44], [-0.15, 0.94, 0.5], [-0.1, 0.55, 0.6], [-0.06, 0.34, 0.65]], 0.005, black);
-  if (kind !== "parked" || !courier) for (let i = 0; i < 4; i++) k.rod([-0.11, 0.905, -0.6 - i * 0.09], [0.11, 0.905, -0.6 - i * 0.09], 0.006, chrome);
+  for (let i = 0; i < 4; i++) k.rod([-0.11, 0.905, -0.6 - i * 0.09], [0.11, 0.905, -0.6 - i * 0.09], 0.006, chrome);
   // Clear screen above the lamp
   if (!courier) k.sheet(span(0, 1, 4).map((t) => span(-1, 1, 6).map((u): Point => [u * (0.2 - 0.05 * t), 1.03 + t * 0.42 - 0.05 * u * u * t, 0.53 - t * 0.16 - 0.1 * u * u])), new T.Vector3(0, 0, 1)).rod([0.15, 1.03, 0.43], [0.13, 1.16, 0.43], 0.005, chrome).rod([-0.15, 1.03, 0.43], [-0.13, 1.16, 0.43], 0.005, chrome);
-  if (kind === "parked") {
+  // The stand folds away as soon as somebody uses it
+  if (empty) k.rod([-0.1, 0.32, 0.0], [-0.27, 0.02, -0.06], 0.012, black, 0.012, { loose: "wiper" }).box(0.06, 0.01, 0.06, -0.28, 0.015, -0.06, black, { loose: "wiper" });
+  if (empty && !courier) {
     k.ball(0.128, 0.142, 0.15, 0.27, 1.05, 0.16, 0xf0c51e, { gloss: 0.2 }, 1.95).add(at(new T.TorusGeometry(0.122, 0.008, 5, 18).rotateX(Math.PI / 2).scale(1, 1, 1.16), 0.27, 1.0, 0.16), black).add(at(new T.SphereGeometry(1, 10, 4, Math.PI * 0.5 - 0.8, 1.6, 1.25, 0.5).scale(0.132, 0.146, 0.156), 0.27, 1.05, 0.165), 0x23282f, { gloss: 0.08 });
-    k.box(0.28, 0.07, 0.3, 0, 0.93, -0.66, 0x9a4a55, { gloss: 1 }).rod([-0.1, 0.32, 0.0], [-0.27, 0.02, -0.06], 0.012, black).box(0.06, 0.01, 0.06, -0.28, 0.015, -0.06, black);
-    return k.build();
+    k.box(0.28, 0.07, 0.3, 0, 0.93, -0.66, 0x9a4a55, { gloss: 1 }).box(0.3, 0.012, 0.03, 0, 0.968, -0.66, 0x2a1c20);
   }
-  person(k, courier ? { skin: 0xc48f66, shirt: 0x2f6e4a, hair: 0x201a18, head: "full", wear: 0xd9d6cc } : { skin: 0xb7835c, shirt: 0xb9a67c, hair: 0x2a211d, head: "helmet", wear: 0xf0c51e, moustache: true }, [0, 0.94, -0.22], {
+  if (!empty) person(k, courier ? { skin: 0xc48f66, shirt: 0x2f6e4a, hair: 0x201a18, head: "full", wear: 0xd9d6cc } : { skin: 0xb7835c, shirt: 0xb9a67c, hair: 0x2a211d, head: "helmet", wear: 0xf0c51e, moustache: true }, [0, 0.94, -0.22], {
     lean: 0.16, trousers: courier ? 0x2f3138 : 0x34425c, hands: [[0.37, 1.085, 0.27], [-0.37, 1.085, 0.27]], feet: [[0.17, 0.335, 0.1], [-0.17, 0.335, 0.1]],
   });
   if (courier) {
     // Insulated box with a lid, straps and reflective tape; reflective stripes on the jacket
     k.box(0.44, 0.38, 0.4, 0, 1.12, -0.73, 0xd8432f, { gloss: 0.6 }).box(0.46, 0.05, 0.42, 0, 1.33, -0.73, 0x8f2a20, { gloss: 0.5 }).box(0.26, 0.18, 0.01, 0, 1.12, -0.935, 0xf6ead0).box(0.445, 0.03, 0.405, 0, 0.98, -0.73, 0xe9e6b8, { gloss: 0.2 });
     for (const s of [1, -1]) k.box(0.03, 0.4, 0.41, s * 0.14, 1.12, -0.73, 0x5f1a14);
-    k.body([[0.2, 0.17, 0.12, 0.014], [0.235, 0.172, 0.122, 0.014]], 0, 0.94, -0.22, 0xe6e8b0, { gloss: 0.2 }, 0.16);
+    if (!empty) k.body([[0.2, 0.17, 0.12, 0.014], [0.235, 0.172, 0.122, 0.014]], 0, 0.94, -0.22, 0xe6e8b0, { gloss: 0.2 }, 0.16);
   }
   return k.build();
 }
@@ -535,15 +538,6 @@ export const KINDS: Record<VehicleKind, { half: number; length: number; pace: nu
 };
 
 
-/** Heights for climbing onto a parked car: the deck, and the roof over the cabin. */
-export function parkedBlocks(kind: VehicleKind, x: number, z: number, turn: number): Block[] {
-  const { half, length } = KINDS[kind], car = (CARS as Record<string, Saloon>)[kind], box = (from: number, to: number, top: number): Block => {
-    const mid = (from + to) / 2;
-    return { x: x + Math.sin(turn) * mid, z: z + Math.cos(turn) * mid, width: half * 2, depth: to - from, turn, top };
-  };
-  return car ? [box(car.back - 0.05, car.front + 0.1, car.belt), box(car.cabin[1] - 0.2, car.cabin[2] + 0.2, car.roof)] : [box(-length / 2, length / 2, half < 0.5 ? 0.85 : 2.3)];
-}
-
 const DRIVERS_SEEN: Look[] = [
   { skin: 0xb7835c, shirt: 0x6f4740, hair: 0x231b17, moustache: true }, { skin: 0xc89468, shirt: 0x4a5b6a, hair: 0x15110f, head: "side", glasses: true }, { skin: 0xa8734c, shirt: 0x7f7a52, hair: 0x9a9690, moustache: true },
   { skin: 0xd6a37a, shirt: 0xc7a35a, hair: 0x4a2f20, head: "scarf", wear: 0x3f5a86 }, { skin: 0xbd8a60, shirt: 0x8d9aa2, hair: 0x1b1512, beard: true, moustache: true }, { skin: 0xcb986e, shirt: 0xd9d2c0, hair: 0x5b554f, head: "cap", wear: 0x3a4a3a, moustache: true },
@@ -554,7 +548,7 @@ const AT_WHEEL: Partial<Record<VehicleKind, number>> = { taxi: 0, tiba: 1, zamya
 /** The paint of a whole vehicle, wheels and lamps included, and the few numbers that animate it. All vehicles share one shader. */
 export function roadPaint(parked: boolean, axles: [number, number] = [-1.2, 1.2]) {
   const state = { spin: { value: 0 }, steer: { value: 0 }, brake: { value: 0 }, left: { value: 0 }, right: { value: 0 },
-    night: parked ? { value: 0 } : NIGHT, grime: { value: 0 }, toCar: { value: new T.Matrix4() }, axles: { value: new T.Vector2(...axles) } };
+    night: parked ? { value: 0 } : NIGHT, grime: { value: 0 }, ...createScars(), toCar: { value: new T.Matrix4() }, axles: { value: new T.Vector2(...axles) } };
   const material = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, envMapIntensity: 0.8 });
   material.customProgramCacheKey = () => "traffic";
   material.onBeforeCompile = (shader) => {
@@ -574,9 +568,13 @@ export function roadPaint(parked: boolean, axles: [number, number] = [-1.2, 1.2]
         }`)
       .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nif (hub.w > 0.5 && hub.w < 2.5) objectNormal = roll(objectNormal);")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = uv;\nvCar = (toCar * modelMatrix * vec4(position, 1.0)).xyz;\nif (hub.w > 0.5 && hub.w < 2.5) transformed = roll(transformed - hub.xyz) + hub.xyz;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nuniform float night, dusk, brake, left, right, grime;\nuniform vec2 axles;\nvarying vec3 vCar;\nuniform vec3 skyTone;\nvarying vec2 vPart;")
+    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nuniform float night, dusk, brake, left, right, grime;\nuniform vec2 axles;\nvarying vec3 vCar;\nuniform vec3 skyTone;\nvarying vec2 vPart;\n${SCAR_SHADER}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float dust = 0.0;
+        float dust = 0.0, scrape = 0.0;
+        if (scarred > 0.0 && vPart.x < 0.9) {
+          scrape = scrapeAt(vCar);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.2, 0.21), scrape * 0.85);
+        }
         if (grime > 0.0 && vPart.x < 0.9) {
           // Thick along the sills and behind the wheels, as in grime.ts
           float patchy = 0.5 + 0.2 * sin(vCar.z * 3.1 + vCar.x * 2.0) + 0.12 * sin(vCar.z * 8.3 + 1.0) + 0.08 * sin(vCar.z * 19.0 + vCar.y * 3.0), height = vCar.y - 0.16 * patchy;
@@ -584,7 +582,7 @@ export function roadPaint(parked: boolean, axles: [number, number] = [-1.2, 1.2]
           dust = grime * clamp(smoothstep(0.78, 0.22, height) * 0.8 + splash * 0.5 + 0.07 * patchy, 0.0, 0.86) * (vPart.x > 0.5 ? 0.3 : 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.41, 0.31, 0.20), dust);
         }`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(vPart.x, 0.95, dust);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix(mix(vPart.x, 0.95, dust), 0.6, scrape);")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float lamp = floor(vPart.y + 0.5);
         if (lamp == 1.0) totalEmissiveRadiance += vec3(1.0, 0.9, 0.7) * 1.5 * night;
@@ -616,7 +614,7 @@ export function badgesFor(kind: VehicleKind, paint = 0xffffff) {
 }
 
 /** What each car is called and how it drives; the rest follows from its measurements. */
-const TEMPER: Partial<Record<VehicleKind, Pick<CarSpec, "name" | "persian"> & Partial<CarSpec>>> = {
+const TEMPER: Record<CarName | "zamyad", Pick<CarSpec, "name" | "persian"> & Partial<CarSpec>> = {
   pride: { name: "Pride", persian: "پراید", speed: 14, engine: 3.7, growl: 1.08, lean: 0.0062, dust: 0.3 },
   pars: { name: "Peugeot Pars", persian: "پژو پارس", speed: 15.5, engine: 4.1, growl: 0.92, dust: 0.12 },
   p405: { name: "Peugeot 405", persian: "پژو ۴۰۵", speed: 15, engine: 3.9, growl: 0.9, dust: 0.26 },
@@ -625,18 +623,55 @@ const TEMPER: Partial<Record<VehicleKind, Pick<CarSpec, "name" | "persian"> & Pa
   renault: { name: "Renault 5", persian: "رنو ۵", speed: 12.5, engine: 3.2, growl: 1.16, lean: 0.0082, grip: 6.8, dust: 0.34 },
   tondar: { name: "Tondar 90", persian: "تندر ۹۰", speed: 15, engine: 3.9, growl: 0.94, dust: 0.2 },
   jian: { name: "Jian", persian: "ژیان", speed: 10, engine: 2.3, growl: 1.3, lean: 0.0105, grip: 5.8, brakes: 6.4, dust: 0.45 },
-  benz: { name: "Mercedes-Benz", persian: "مرسدس بنز", speed: 15.5, engine: 4.2, growl: 0.74, lean: 0.0056, dust: 0.1 },
+  benz: { drive: [1, 0], mass: 1450, name: "Mercedes-Benz", persian: "مرسدس بنز", speed: 15.5, engine: 4.2, growl: 0.74, lean: 0.0056, dust: 0.1 },
   corolla: { name: "Toyota Corolla", persian: "تویوتا کرولا", speed: 13.5, engine: 3.5, growl: 0.98, dust: 0.36 },
-  vanet: { name: "pickup", persian: "وانت", speed: 12, engine: 3.1, growl: 0.8, lean: 0.0078, grip: 6.4, brakes: 7.2, dust: 0.6 },
+  vanet: { drive: [1, 0], name: "pickup", persian: "وانت", speed: 12, engine: 3.1, growl: 0.8, lean: 0.0078, grip: 6.4, brakes: 7.2, dust: 0.6 },
+  tiba: { name: "Tiba", persian: "تیبا", speed: 14.5, engine: 3.9, growl: 1.04, dust: 0.16 },
+  xantia: { name: "Citroën Xantia", persian: "سیتروئن زانتیا", speed: 16, engine: 4.4, growl: 0.9, lean: 0.005, grip: 8.2, springs: { rate: 1.1, damping: 0.4 }, dust: 0.08 },
+  zamyad: { drive: [1, 0], mass: 1750, name: "Zamyad", persian: "زامیاد", speed: 12, engine: 3, growl: 0.72, lean: 0.0085, grip: 6, brakes: 6.6, dust: 0.6,
+    boxes: [{ z: -0.05, width: 1.68, depth: 4.6, top: 1.12 }, { z: 0.25, width: 1.3, depth: 1.5, top: 1.8 }], nose: 2.3, probes: [1.4, 0, -1.45], axles: [-1.4, 1.45], rear: undefined, exhaust: { x: -0.4, y: 0.34, z: -2.42, smoke: 1 } },
+};
+/** Vans and buses: the driver sits right in the nose, behind an upright windscreen. `sill` is the foot of the door, above the arch of the front wheel. */
+interface Cab { half: number; back: number; front: number; belt: number; roof: number; axles: [number, number]; wheel: number; taper: number; seat: CarSpec["seat"]; door: [back: number, front: number, sill: number] }
+function cabSpec(kind: VehicleKind, { half, back, front, belt, roof, axles, wheel, taper, seat, door: [latch, hinge, low] }: Cab, temper: Pick<CarSpec, "name" | "persian"> & Partial<CarSpec>): CarSpec {
+  const high = roof - 0.27, inner = half - 0.11, tilt = (half * taper * (high - belt)) / (high - low), n = Math.max(3, Math.round((front - back) / 1.5)), end = half * 0.95;
+  return {
+    object: `Parked ${kind}`, axles, wheelRadius: wheel, speed: 12, engine: 3, brakes: 7, lock: 0.62, lean: 0.008, grip: 6.2, springs: { rate: 1.25, damping: 0.32 }, growl: 0.8,
+    probes: Array.from({ length: n }, (_, i) => T.MathUtils.lerp(front - end, back + end, i / (n - 1))), room: half + 0.05,
+    boxes: [{ z: (front + back) / 2, width: half * 2, depth: front - back + 0.12, top: roof }, { z: (front + back) / 2 - 0.1, width: half * 2 - 0.3, depth: front - back - 0.6, top: roof }],
+    seat, wheel: { y: seat.hip + 0.33, z: seat.z + 0.45, tilt: -0.45, radius: 0.175 }, floor: seat.hip - 0.24,
+    door: { front: hinge, back: latch, low, belt, high, slope: 0.25, inner: inner + tilt * 0.5, upper: inner - tilt * 0.5, hinge: half - 0.02 },
+    exhaust: { x: -half * 0.5, y: 0.26, z: back - 0.05, smoke: 0.6 }, track: half - 0.1, wiper: { pivots: [seat.x + 0.14, -0.08], low: 0, length: 0.42 }, dust: 0.3, step: { x: half + 0.41, z: latch + 0.1 }, nose: front, ...temper,
+  };
+}
+const BIKE: Omit<CarSpec, "object" | "name" | "persian"> = {
+  bike: true, mass: 230, drive: [1, 0], axles: [-0.63, 0.66], wheelRadius: 0.31, speed: 16, engine: 4.4, brakes: 7.4, lock: 0.55, lean: -1 / 9.81, grip: 7.4, springs: { rate: 1.7, damping: 0.75 }, growl: 1.75,
+  probes: [0.56, -0.56], room: 0.42, boxes: [{ z: 0, width: 0.62, depth: 1.95, top: 0.86 }, { z: -0.4, width: 0.24, depth: 0.7, top: 0.87 }],
+  seat: { x: 0, hip: 0.96, z: -0.22 }, wheel: { y: 1.085, z: 0.27, tilt: 0, radius: 0.37 }, floor: 0.3,
+  // Only what boarding asks for: where to stand
+  door: { front: 0.2, back: -0.3, low: 0.3, belt: 2, high: 2.2, slope: 0, inner: 0.3, upper: 0.3, hinge: 0.3 }, step: { x: 0.52, z: -0.2 }, nose: 0.75,
+  exhaust: { x: -0.175, y: 0.37, z: -0.9, smoke: 0.7 }, track: 0.02, wiper: { pivots: [0, 0], low: 0, length: 0 }, dust: 0.2,
+};
+/** Those that are not ordinary cars. */
+const SPECIAL: Record<Exclude<VehicleKind, keyof typeof TEMPER>, () => CarSpec> = {
+  taxi: () => ({ ...GARAGE.paykan, object: "Parked taxi", name: "Paykan taxi", persian: "تاکسی پیکان", dust: 0.3 }),
+  van: () => cabSpec("van", { half: 0.82, back: -2.06, front: 2.1, belt: 1.08, roof: 1.92, axles: [-1.25, 1.35], wheel: 0.3, taper: 0.09, seat: { x: 0.35, hip: 0.86, z: 0.62 }, door: [0.38, 1.24, 0.7] }, { name: "van", persian: "ون", speed: 13, engine: 3.3 }),
+  taxivan: () => cabSpec("taxivan", { half: 0.82, back: -2.12, front: 2.1, belt: 1.08, roof: 1.88, axles: [-1.3, 1.3], wheel: 0.3, taper: 0.08, seat: { x: 0.34, hip: 0.84, z: 1.07 }, door: [0.99, 1.79, 0.7] }, { name: "taxi van", persian: "ون تاکسی", speed: 12.5, engine: 3.1 }),
+  minibus: () => cabSpec("minibus", { half: 0.92, back: -2.62, front: 2.5, belt: 1.24, roof: 2.3, axles: [-1.6, 1.5], wheel: 0.35, taper: 0.08, seat: { x: 0.386, hip: 1, z: 1.47 }, door: [1.39, 2.19, 0.8] }, { name: "minibus", persian: "مینی‌بوس", mass: 2900, drive: [1, 0], speed: 11.5, engine: 2.5, growl: 0.6, lean: 0.009, brakes: 6.4, lock: 0.66 }),
+  bus: () => cabSpec("bus", { half: 1.12, back: -3.7, front: 3.68, belt: 1.34, roof: 2.8, axles: [-2.1, 2.1], wheel: 0.44, taper: 0.035, seat: { x: 0.55, hip: 1.22, z: 2.63 }, door: [2.15, 3.23, 0.98] }, {
+    name: "city bus", persian: "اتوبوس شهری", mass: 8200, drive: [1, 0], speed: 11, engine: 2.1, growl: 0.42, lean: 0.009, brakes: 6, grip: 5.6, lock: 0.74, springs: { rate: 0.95, damping: 0.34 }, sole: true,
+    wheel: { y: 1.5, z: 2.99, tilt: -0.9, radius: 0.21 }, floor: 0.75, wiper: { pivots: [0.72, -0.12], low: -0.27, length: 0.72 }, exhaust: { x: -0.6, y: 0.4, z: -3.74, smoke: 1 },
+  }),
+  rider: () => ({ ...BIKE, object: "Parked rider", name: "motorbike", persian: "موتورسیکلت" }),
+  courier: () => ({ ...BIKE, object: "Parked courier", name: "delivery motorbike", persian: "موتور پیک", speed: 15 }),
 };
 const specs = new Map<VehicleKind, CarSpec>();
-const axlesOf = (kind: VehicleKind): [number, number] => { const { axles } = (CARS as Record<string, Saloon>)[kind] ?? { axles: GARAGE.paykan.axles }; return [axles[0], axles[axles.length - 1]]; };
-/** Everything needed to drive a parked vehicle of this kind, or nothing if it only stands there. */
-export function specFor(kind: VehicleKind): CarSpec | undefined {
-  const temper = TEMPER[kind];
-  if (!temper) return;
-  if (specs.has(kind)) return specs.get(kind);
-  const c = (CARS as Record<string, Saloon>)[kind], { half, back, front, belt, roof, cabin: [rear, rearTop, frontTop, screen] } = c;
+const isSpecial = (kind: VehicleKind): kind is keyof typeof SPECIAL => kind in SPECIAL;
+/** Everything needed to drive a vehicle of this kind. */
+export function specFor(kind: VehicleKind): CarSpec {
+  const known = specs.get(kind) ?? (isSpecial(kind) ? SPECIAL[kind]() : undefined);
+  if (known) { specs.set(kind, known); return known; }
+  const temper = TEMPER[kind as keyof typeof TEMPER], c = kind === "zamyad" ? ZAMYAD : (CARS as Record<string, Saloon>)[kind], { half, back, front, belt, roof, cabin: [rear, rearTop, frontTop, screen] } = c;
   // The same lines as in `bodywork`
   const cab = half * (1 - 0.24 * (belt - 0.62) ** 2 - 0.05 * (belt - 0.62)) - 0.035, up = roof - 0.05 - belt, lean = c.narrow ?? 0.27;
   const eave = cab * (1 - lean * 0.8 * up - lean * 0.5 * up * up), hip = Math.min(belt - 0.36, roof - 0.93), low = 0.3, high = roof - 0.07;
@@ -660,19 +695,19 @@ export function buildTraffic(kind: VehicleKind, paint = 0xffffff, parked = false
   let made: ReturnType<Parts["build"]>;
   if (kind === "taxi") {
     const k = new Parts().absorb(buildPaykan(paint, true)), { seat, wheel } = GARAGE.paykan, grip = (s: number): Point => [seat.x + s * wheel.radius, wheel.y + 0.02, wheel.z - 0.03];
-    k.add(at(new T.TorusGeometry(wheel.radius, 0.014, 6, 18).rotateX(-wheel.tilt), seat.x, wheel.y, wheel.z), 0x17181b).box(wheel.radius * 1.9, 0.02, 0.02, seat.x, wheel.y, wheel.z, 0x17181b);
+    k.add(at(new T.TorusGeometry(wheel.radius, 0.014, 6, 18).rotateX(-wheel.tilt), seat.x, wheel.y, wheel.z), 0x17181b, { loose: "steering" }).box(wheel.radius * 1.9, 0.02, 0.02, seat.x, wheel.y, wheel.z, 0x17181b, { loose: "steering" });
     if (driver) {
       person(k, driver, [seat.x, seat.hip - 0.05, seat.z], { hands: [grip(1), grip(-1)] });
       // A fare in the back
       person(k, { skin: 0xd9a67c, shirt: 0x54406a, hair: 0x3a2a22, head: "scarf", wear: 0x8a3f4a }, [-seat.x * 0.95, seat.hip - 0.03, seat.z - 0.78], { turn: -0.5 });
     }
     made = k.build();
-  } else made = kind === "zamyad" ? zamyad(driver) : kind === "bus" ? bus() : kind === "van" ? van(driver ?? DRIVERS_SEEN[5]) : kind === "minibus" || kind === "taxivan" ? minibus(kind === "taxivan", driver)
-    : kind === "courier" || kind === "rider" ? motorbike(paint, parked ? "parked" : kind) : saloon(kind, paint, driver);
+  } else made = kind === "zamyad" ? zamyad(driver) : kind === "bus" ? bus(parked) : kind === "van" ? van(driver) : kind === "minibus" || kind === "taxivan" ? minibus(kind === "taxivan", driver)
+    : kind === "courier" || kind === "rider" ? motorbike(paint, kind === "courier", parked) : saloon(kind, paint, driver);
   const { body, glass } = made;
   const panes = glass && new T.Mesh(glass, parked ? tinted : windows);
   if (panes) root.add(panes);
-  const { material, state } = roadPaint(parked, axlesOf(kind));
+  const { material, state } = roadPaint(parked, specFor(kind).axles);
   const shell = new T.Mesh(body, material);
   shell.castShadow = shell.receiveShadow = true;
   root.add(shell);

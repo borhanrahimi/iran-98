@@ -27,6 +27,8 @@ Shared folders never import from a city, and a city never imports from another o
 | `traffic.ts` | Routes, and who drives on them |
 | `neighborhood.ts` | Builds the scenery; lists the parked cars, obstacles and map outlines |
 | `street.ts`, `district.ts`, `bazaar.ts`, `arg.ts`, `hotel.ts`, `boulevard.ts`, `skyline.ts` | Streets and landmarks |
+| `around.ts`, `plan.ts`, `suburbs.ts`, `buildings.ts` | The wider city around the hand-made streets |
+| `furniture.ts` | Street names, traffic signs, kiosk, planters |
 | `houses.ts`, `signs.ts`, `clutter.ts` | House fronts, shop names, poles and benches. Written for the streets of Shiraz; move the reusable parts to `src/environment/` when a second city needs them |
 
 ## Adding Tehran

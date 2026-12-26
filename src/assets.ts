@@ -41,7 +41,7 @@ export function createAssets(scene: T.Scene) {
   const shade = contactMaterial();
 
   /** Adds a rigged character. It must stay a direct child of the scene. */
-  function person(look: Look, x: number, z: number) {
+  function person(look: Look | undefined, x: number, z: number) {
     const rig = createCharacter(look);
     rig.body.position.set(x, 0, z);
     rig.body.userData.moving = true;

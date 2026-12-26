@@ -18,7 +18,10 @@ export type House = {
   shop?: number;
   /** An old brick house with a long wooden balcony under tiled eaves. */
   old?: boolean;
+  /** Flats of the last ten years: stone and glass, or a screen of brick. */
+  modern?: boolean;
 };
+export interface Built { wall: T.BufferGeometry[]; brick: boolean; detail: T.BufferGeometry[]; boards: T.BufferGeometry[]; wear: T.BufferGeometry[]; glazing: T.BufferGeometry[]; goods: T.BufferGeometry[] }
 const GROUND = 3.5, FLOOR = 3.1, PARAPET = 0.8;
 export const houseHeight = (floors: number) => GROUND + (floors - 1) * FLOOR + PARAPET;
 
@@ -30,17 +33,20 @@ const finishes = [
   { brick: false, wall: 0xfdf8ec, trim: 0x7f9a94 }, { brick: true, wall: 0xc98868, trim: 0xd9cbb4 }, { brick: false, wall: 0xe5c7a4, trim: 0xf4ead9 },
   { brick: true, wall: 0xf8e6b8, trim: 0x6b5a4a }, { brick: false, wall: 0xd8c3ae, trim: 0x5f4a3d },
 ];
-const frames = [0xf1eee6, 0x7a5c44, 0x4b4a49, 0xb8bcbc, 0x3f5a54], doors = [0x5b4334, 0x4c6b62, 0x8a8f90, 0x7a3b2e, 0x4a5d78, 0x2f5a78, 0x9a6b3c, 0x3d4a3a, 0x6b2f3a];
+/** Colour of the walls of a house that is not an old one. */
+const recent = [{ brick: false, wall: 0xfbf8f1, trim: 0x4a4f52 }, { brick: true, wall: 0xb9684a, trim: 0xe9e4da }, { brick: false, wall: 0xc4c6c4, trim: 0x8b5e3c }, { brick: true, wall: 0x8f8a84, trim: 0xf1eee6 }, { brick: false, wall: 0xe6d6bd, trim: 0x34373a }, { brick: false, wall: 0x8c9aa0, trim: 0xf1eee6 }, { brick: true, wall: 0xf4ead6, trim: 0x6b4a34 }];
+export const houseTone = (style: number, modern = false) => (modern ? recent[style % 7] : finishes[(style * 5) % 14]).wall;
+const frames = [0x2c2e31, 0x4a3426, 0x3a3c3e, 0xd9d5cb, 0x2f3b38], doors = [0x5b4334, 0x4c6b62, 0x8a8f90, 0x7a3b2e, 0x4a5d78, 0x2f5a78, 0x9a6b3c, 0x3d4a3a, 0x6b2f3a];
 /** Tiles of the glazed panels, and curtains seen through the windows. */
 const tiles = [0x1f8a94, 0x2a5fa8, 0x3f9a7a, 0xc98a2e, 0x8a3b4a], curtains = [0xf3ecdc, 0xe3d3b4, 0xc98f7a, 0x9fb3ae, 0xd8c7d6, 0xb7a27e, 0x8f4f4a, 0xf0dfa8];
 const cloths = [0xe9e4da, 0x4d8fa8, 0xb84a34, 0xf0d9a0, 0x6d5a8c, 0x7fae8d, 0x2f3f5c, 0xd9798a];
-const glass = [0x4f6468, 0x5c757a, 0x465a62], steel = 0x34373a, gas = 0xe3ab23;
+const glass = [0x4f6468, 0x5c757a, 0x465a62], steel = 0x23262a, gas = 0xe3ab23;
 
 /** Flat-roofed Shirazi apartment house. The facade lies on z = 0 facing +Z, centred on x = 0. */
-export function house({ width, depth, floors, style, shop, old }: House) {
-  const rnd = random(style * 97 + 5), finish = old ? [{ brick: true, wall: 0xe2b088, trim: 0xcdb391 }, { brick: false, wall: 0xf0dcb8, trim: 0xb98d62 }, { brick: true, wall: 0xcf9470, trim: 0xe3d0b0 }][style % 3] : finishes[(style * 5) % 14], { trim } = finish, frame = frames[(style + Math.floor(style / 5)) % 5];
+export function house({ width, depth, floors, style, shop, old, modern }: House): Built {
+  const rnd = random(style * 97 + 5), finish = old ? [{ brick: true, wall: 0xe2b088, trim: 0xcdb391 }, { brick: false, wall: 0xf0dcb8, trim: 0xb98d62 }, { brick: true, wall: 0xcf9470, trim: 0xe3d0b0 }][style % 3] : modern ? recent[style % 7] : finishes[(style * 5) % 14], { trim } = finish, frame = frames[(style + Math.floor(style / 5)) % 5];
   const pick = <T>(list: T[]) => list[Math.floor(rnd() * list.length)];
-  const height = houseHeight(floors), top = height - PARAPET, side = style % 2 ? 1 : -1, kind = old ? 3 : [0, 1, 4, 2, 5][style % 5];
+  const height = houseHeight(floors), top = height - PARAPET, side = style % 2 ? 1 : -1, kind = old ? 3 : modern ? 6 + (Math.floor(style / 7) % 2) : [0, 1, 4, 2, 5][style % 5];
   // Behind the shop fronts the ground floor stands back, which leaves room for the goods
   const wall = shop === undefined ? [block(width, height, depth, 0, 0, -depth / 2)]
     : [block(width, height - CEILING, depth, 0, CEILING, -depth / 2), block(width, CEILING, depth - RECESS, 0, 0, -(depth + RECESS) / 2)];
@@ -178,6 +184,40 @@ export function house({ width, depth, floors, style, shop, old }: House) {
         }
       }
     }
+  } else if (kind === 6) {
+    // Tall panes from floor to ceiling that change sides on every floor, behind glass rails
+    const timber = [0x9a6b3c, 0x34373a, 0x7a4a2c][style % 3];
+    for (let f = 0; f < floors - 1; f++) {
+      const y = GROUND + f * FLOOR, way = f % 2 ? 1 : -1, w = width * (0.5 + 0.08 * (style % 3)), x = way * (width - w) * 0.42, rest = width - w - 0.9, deep = 1 + (style % 3) * 0.15;
+      slab(width, 0.2, 0.3, 0, y - 0.1, 0.13, trim);
+      pane(x, y + 0.24, w, 2.4, 0, Math.round(w / 1.3));
+      if ((f + style) % 3) {
+        slab(w + 0.2, 0.16, deep, x, y + 0.02, deep / 2, trim);
+        slab(w + 0.16, 0.9, 0.04, x, y + 0.2, deep - 0.05, 0x9fc0c4);
+        slab(w + 0.2, 0.05, 0.08, x, y + 1.08, deep - 0.05, steel);
+        keep(x, y, w - 0.4, deep);
+      }
+      // Slats of wood beside the glass
+      if (rest > 0.8) for (let i = 0, n = Math.floor(rest / 0.24); i < n; i++) slab(0.1, 2.5, 0.09, -way * (width / 2 - 0.4 - i * 0.24), y + 0.24, 0.05, timber);
+    }
+    slab(width + 0.2, 0.5, 0.5, 0, top + 0.35, 0.16, trim);
+    slab(0.5, top - GROUND + 0.7, 0.5, -side * (width / 2 - 0.25), GROUND, 0.16, trim);
+  } else if (kind === 7) {
+    // Deep loggias with plants between panels of openwork brick
+    const n = Math.max(2, Math.round(width / 3.4)), each = width / n, paint = new T.Color(finish.wall).multiplyScalar(0.86).getHex();
+    for (let f = 0; f < floors - 1; f++) for (let i = 0; i < n; i++) {
+      const x = (i + 0.5 - n / 2) * each, y = GROUND + f * FLOOR, w = each - 0.3;
+      slab(each, 0.16, 0.34, x, y - 0.06, 0.15, trim);
+      if ((i + f + style) % 2) {
+        pane(x, y + 0.3, w * 0.8, 2.2, -0.0);
+        for (let r = 0; r < 9; r++) for (let k = r % 2; k < Math.floor(w / 0.24); k += 2) slab(0.2, 0.2, 0.1, x - w / 2 + 0.12 + k * 0.24, y + 0.2 + r * 0.29, 0.24, paint);
+      } else {
+        pane(x, y + 0.2, w, 2.35);
+        slab(w + 0.1, 0.42, 0.3, x, y + 0.1, 0.3, trim);
+        for (let k = 0; k < 5; k++) { const q = x + (k / 4 - 0.5) * w * 0.85; put(faceted(at(new T.IcosahedronGeometry(0.2 + rnd() * 0.12, 0), q, y + 0.62, 0.32)), pick([0x4f8a3a, 0x6fa33a, 0x3f7a34])); if (rnd() < 0.6) put(faceted(at(new T.ConeGeometry(0.12, 0.7, 5).rotateX(Math.PI), q, y + 0.18, 0.47)), pick([0x5d8f2f, 0x4f8a3a])); }
+      }
+    }
+    slab(width + 0.1, 0.24, 0.42, 0, top + 0.3, 0.18, trim);
   } else if (kind === 3) {
     // Long wooden balcony on posts, tall shuttered windows and an apron of old roof tiles
     const out = 1.15, timber = [0x7d4a2b, 0x8a5533, 0x6b3f26], posts = Math.round(width / 2), shutter = [0x5d7f78, 0x7d4a2b, 0x4f6a86, 0x8a5a4a, 0x6f7f4a][style % 5];
@@ -390,8 +430,9 @@ export class Row {
   readonly glazing: T.BufferGeometry[] = [];
   readonly goods: T.BufferGeometry[] = [];
   readonly feet: T.BufferGeometry[] = [];
-  add(options: House, x: number, z: number, turn: number) {
-    const { wall, brick, detail, boards, wear, glazing, goods } = house(options), move = (geo: T.BufferGeometry) => at(geo, x, 0, z, turn);
+  add(options: House, x: number, z: number, turn: number) { this.put(house(options), options, x, z, turn); }
+  put({ wall, brick, detail, boards, wear, glazing, goods }: Built, options: Pick<House, "width" | "shop">, x: number, z: number, turn: number) {
+    const move = (geo: T.BufferGeometry) => at(geo, x, 0, z, turn);
     (brick ? this.brick : this.stone).push(...wall.map(move));
     this.detail.push(...detail.map(move));
     this.boards.push(...boards.map(move));
@@ -401,16 +442,20 @@ export class Row {
     this.feet.push(move(contactStrip(options.width, options.shop === undefined ? 0.9 : 1.3, 0, options.shop === undefined ? 0.02 : -0.15)));
   }
   /** Puts the finished row into the scene, one mesh for each material. */
-  build(parent: T.Object3D, m: StreetMaterials, boards: T.Material) {
-    if (this.brick.length) solid(parent, worldUV(merge(this.brick), 2), m.brick);
-    if (this.stone.length) solid(parent, worldUV(merge(this.stone), 3), m.facade);
-    solid(parent, merge(this.detail), m.homes);
-    if (this.boards.length) solid(parent, merge(this.boards), boards, false);
+  build(parent: T.Object3D, m: StreetMaterials, boards: T.Material) { for (const step of this.steps(parent, m, boards)) step(); }
+  /** The same in small steps, one for each mesh, so that a street can be built without a pause. */
+  steps(parent: T.Object3D, m: StreetMaterials, boards: T.Material) {
+    const steps: (() => void)[] = [];
+    if (this.brick.length) steps.push(() => solid(parent, worldUV(merge(this.brick), 2), m.brick));
+    if (this.stone.length) steps.push(() => solid(parent, worldUV(merge(this.stone), 3), m.facade));
+    if (this.detail.length) steps.push(() => solid(parent, merge(this.detail), m.homes));
+    if (this.boards.length) steps.push(() => solid(parent, merge(this.boards), boards, false));
     // Too small to matter from the far end of the street
-    const near = (list: T.BufferGeometry[], material: T.Material, reach: number) => { if (list.length) solid(parent, merge(list), material, false).userData.near = reach; };
+    const near = (list: T.BufferGeometry[], material: T.Material, reach: number) => { if (list.length) steps.push(() => { solid(parent, merge(list), material, false).userData.near = reach; }); };
     near(this.goods, m.homes, 42);
     near(this.wear, m.wear, 60);
     near(this.glazing, m.glazing, 30);
     near(this.feet, contactShade, 70);
+    return steps;
   }
 }

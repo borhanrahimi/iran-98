@@ -1,7 +1,10 @@
 import type { City } from "../city";
+import { AIRPORT } from "./airport";
 import { BAZAAR, inBazaar } from "./bazaar";
 import { BENCH_TOP, BENCHES, CART, onBench } from "./clutter";
+import { ERAM } from "./eram";
 import { HOTEL } from "./hotel";
+import { MOSQUE } from "./mosque";
 import { alongAt, TURN, world, type XZ } from "./street";
 
 /** Pavement of the main street, `across` meters from its axis, at world z. */
@@ -218,6 +221,23 @@ export const people: City["people"] = [
   {
     model: "shiraz/golnar", loose: "coat", look: { shirt: 0xf0e4d0, trousers: 0x8a6a56, hair: 0x7a4a8a, longSleeves: true }, scale: 0.95, seat: HOTEL.sofaHigh, at: HOTEL.sofa, turn: Math.PI, habit: "phone", hours: [[8, 24]],
     greeting: "سلام! منتظر تاکسی‌ام، می‌رم باغ ارم.", translation: "Hi! I'm waiting for a taxi to Eram Garden.",
+  },
+  // Along Airport Road: the mosque, Eram Garden and the airport
+  {
+    model: "shiraz/keeper", look: { shirt: 0xd9d2c0, vest: 0x2f5d50, trousers: 0x4a4038, hair: 0xe0dcd4, longSleeves: true }, at: MOSQUE.keeper, turn: Math.PI * 0.75, habit: "clasp", hours: [[6, 21]],
+    greeting: "سلام. صبح زود بیا، وقتی آفتاب از شیشه‌های رنگی رد می‌شه.", translation: "Hello. Come early in the morning, when the sun shines through the coloured glass.",
+  },
+  {
+    model: "shiraz/gardener", look: { shirt: 0x6f8f4e, trousers: 0x5b4b36, moustache: true, longSleeves: true }, at: ERAM.gardener, turn: Math.PI * 0.9, hours: [[6, 20]],
+    greeting: "سلام کاکو! این سروها از من خیلی پیرترن.", translation: "Hey, friend! These cypresses are much older than I am.",
+  },
+  {
+    id: "agent", model: "shiraz/agent", loose: "coat", look: { shirt: 0x1f3a5f, trousers: 0x1c2737, hair: 0x16263d, longSleeves: true }, scale: 0.95, at: AIRPORT.agent, turn: -Math.PI / 2, habit: "sell",
+    greeting: "سلام! به فرودگاه شهید دستغیب خوش اومدید. کجا تشریف می‌برید؟", translation: "Hello! Welcome to Shahid Dastghaib Airport. Where are you flying to?",
+  },
+  {
+    model: "shiraz/pilot", look: { shirt: 0xf3f5f7, trousers: 0x1d2536, longSleeves: true }, scale: 1.02, at: AIRPORT.pilot, turn: -Math.PI * 0.6, habit: "clasp", hours: [[5, 24]],
+    greeting: "سلام! هوا صافه، از بالا همه‌ی شیراز پیداست.", translation: "Hello! The sky is clear. You can see all of Shiraz from up there.",
   },
   // Vakil Bazaar
   {

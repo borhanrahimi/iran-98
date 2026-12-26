@@ -22,12 +22,14 @@ export function buildClouds(scene: T.Scene, sun: T.Vector3) {
       varying vec3 vNormal;
       const float SPAN = ${SPAN.toFixed(1)};
       void main() {
-        vec3 spot = vec3(mod(start.x + blown * habit.z + SPAN, SPAN * 2.0) - SPAN, start.yz);
+        // What leaves the sky on one side comes back on the other, wherever the eye is
+        vec3 spot = vec3(mod(start.x + blown * habit.z - cameraPosition.x + SPAN, SPAN * 2.0) - SPAN, start.y, mod(start.z - cameraPosition.z + SPAN, SPAN * 2.0) - SPAN);
         // Clouds swell in and shrink away, one after another as the cover changes and at the rim of the sky
         float size = start.w * (1.0 - smoothstep(SPAN * 0.78, SPAN, length(spot.xz))) * smoothstep(habit.y, habit.y + 0.15, cover * 1.15);
         float c = cos(habit.x), s = sin(habit.x);
         mat3 turn = mat3(c, 0.0, -s, 0.0, 1.0, 0.0, s, 0.0, c);
         vNormal = turn * normal;
+        spot.xz += cameraPosition.xz;
         gl_Position = projectionMatrix * viewMatrix * vec4(turn * position * size + spot, 1.0);
       }`,
     fragmentShader: /* glsl */ `

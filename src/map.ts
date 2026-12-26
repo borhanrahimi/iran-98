@@ -11,15 +11,15 @@ export interface MapState {
   /** Camera direction; the corner map turns with it. */
   yaw: number;
   driving: boolean;
-  /** Parked cars that can be driven. */
-  cars: Vector3[];
   objective?: { position: { x: number; z: number } };
 }
 
 const PAINT: Record<Ground, string> = {
-  paved: "#8b8f97", road: "#e9ebee", building: "#3b3f47", garden: "#a59d85", park: "#5d9a50", water: "#3fb0cf", landmark: "#f0dca6", bazaar: "#d9964c",
+  paved: "#3a3e43", road: "#6d7278", building: "#23262a", house: "#2b2f34", garden: "#4a4a40", park: "#2f5236", water: "#2d6f86", landmark: "#c9ae78", bazaar: "#9a6a3a",
 };
-const LAND = "#2a2d32", GOAL = "#ffc400", ROUTE = "#b45cff";
+/** Roads at least this many meters wide are main roads and stand out. */
+const MAIN = 8.5, MAIN_PAINT = "#c3c7cb";
+const LAND = "#1c1f22", GOAL = "#f5b82e";
 const SIZE = 220, SCALE = 2.4;
 
 /** The corner radar and the full-screen map. Both draw the same outlines, places and route. */
@@ -29,8 +29,14 @@ export function createMaps(city: City) {
     const path = new Path2D();
     for (const [x, z] of points) path.lineTo(x, z);
     path.closePath();
-    return { kind, path };
+    const xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
+    // Average width: the area over half the outline
+    let area = 0, round = 0;
+    points.forEach(([x, z], i) => { const [u, v] = points[(i + 1) % points.length]; area += x * v - u * z; round += Math.hypot(u - x, v - z); });
+    const main = kind === "road" && Math.abs(area) / round >= MAIN;
+    return { main, kind, path, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   });
+  const chart = city.chart?.();
   const radar = document.createElement("canvas");
   radar.id = "map";
   radar.width = radar.height = SIZE * 2;
@@ -67,6 +73,17 @@ export function createMaps(city: City) {
     waypoint = way?.at(-1) ?? spot;
   }
 
+  /** Drops what has been passed of the marked way. False once the traveller has left it. */
+  function follow(x: number, z: number) {
+    let far = Infinity, at = 0;
+    for (let i = 0; i + 1 < Math.min(route.length, 12); i++) {
+      const [ax, az] = route[i], dx = route[i + 1][0] - ax, dz = route[i + 1][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))), gap = Math.hypot(ax + dx * t - x, az + dz * t - z);
+      if (gap < far - 0.01) [far, at] = [gap, i];
+    }
+    if (at) route.splice(1, at);
+    return far < 6;
+  }
+
   /** Finds the way again once the traveller or the destination has moved. */
   function plan() {
     if (!state) return;
@@ -80,7 +97,9 @@ export function createMaps(city: City) {
       return;
     }
     const to = `${goal[0].toFixed(0)} ${goal[1].toFixed(0)} ${driving}`;
-    if (to !== routedTo || Math.hypot(pos.x - routedFrom[0], pos.z - routedFrom[1]) > 2) {
+    // Along the way the next stretch is looked at again now and then; far off it, at once
+    const moved = Math.hypot(pos.x - routedFrom[0], pos.z - routedFrom[1]);
+    if (to !== routedTo || moved > 60 || (moved > 2 && !follow(pos.x, pos.z))) {
       routedTo = to;
       routedFrom = [pos.x, pos.z];
       route = navigate(routedFrom, goal, driving);
@@ -89,10 +108,17 @@ export function createMaps(city: City) {
     measured = lengthOf(route);
   }
 
-  function ground(c: CanvasRenderingContext2D) {
-    for (const { kind, path } of shapes) {
-      c.fillStyle = PAINT[kind];
+  /** Everything within `reach` meters across and down from a point. */
+  function ground(c: CanvasRenderingContext2D, x: number, z: number, wide: number, deep: number, lined: boolean) {
+    if (chart) c.drawImage(chart.image, chart.x, chart.z, chart.width, chart.depth);
+    for (const { main, kind, path, x0, x1, z0, z1 } of shapes) {
+      if (x1 < x - wide || x0 > x + wide || z1 < z - deep || z0 > z + deep) continue;
+      c.fillStyle = main ? MAIN_PAINT : PAINT[kind];
       c.fill(path);
+      if (kind !== "house" || !lined) continue;
+      c.strokeStyle = "#454a51";
+      c.lineWidth = 0.35;
+      c.stroke(path);
     }
   }
 
@@ -104,7 +130,7 @@ export function createMaps(city: City) {
     c.strokeStyle = "#1b1d1f99";
     c.lineWidth = width * 1.7;
     c.stroke();
-    c.strokeStyle = waypoint ? ROUTE : GOAL;
+    c.strokeStyle = GOAL;
     c.lineWidth = width;
     c.stroke();
   }
@@ -138,13 +164,13 @@ export function createMaps(city: City) {
     c.arc(x, y, r, 0, Math.PI * 2);
     c.fillStyle = "#1b1d1fdd";
     c.fill();
-    c.strokeStyle = "#f3e4c2";
-    c.lineWidth = r / 9;
+    c.strokeStyle = "#ffffff59";
+    c.lineWidth = r / 12;
     c.stroke();
     paintIcon(c, icon, x, y, r * 1.28);
   };
 
-  function drawRadar({ pos, heading, yaw, driving, cars, objective }: MapState) {
+  function drawRadar({ pos, heading, yaw, driving, objective }: MapState) {
     // Driving needs to see further ahead
     const k = SCALE * 2 * (driving ? 0.72 : 1), cos = Math.cos(yaw), sin = Math.sin(yaw), c = small;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -154,8 +180,8 @@ export function createMaps(city: City) {
     c.rotate(yaw);
     c.scale(k, k);
     c.translate(-pos.x, -pos.z);
-    ground(c);
-    trace(c, 13 / k);
+    ground(c, pos.x, pos.z, (SIZE * Math.SQRT2) / k, (SIZE * Math.SQRT2) / k, true);
+    trace(c, 11 / k);
     c.setTransform(1, 0, 0, 1, 0, 0);
     /** Screen position, held at the edge for anything out of view. */
     const pin = (x: number, z: number, margin: number, hold = true): XZ | undefined => {
@@ -165,24 +191,20 @@ export function createMaps(city: City) {
     };
     for (const { x, z, icon } of city.places) {
       const spot = pin(x, z, 28, false);
-      if (spot) badge(c, ...spot, 24, icon);
+      if (spot) badge(c, ...spot, 21, icon);
     }
-    for (const car of cars) {
-      const parked = pin(car.x, car.z, 24, false);
-      if (parked) badge(c, ...parked, 19, "car");
-    }
-    if (objective) diamond(c, ...pin(objective.position.x, objective.position.z, 32)!, 25, GOAL);
-    if (waypoint) diamond(c, ...pin(...waypoint, 32)!, 25, ROUTE);
+    if (objective) diamond(c, ...pin(objective.position.x, objective.position.z, 32)!, 20, GOAL);
+    if (waypoint) diamond(c, ...pin(...waypoint, 32)!, 20, GOAL);
     const [nx, ny] = [SIZE + (SIZE - 26) * clampUnit(sin, cos), SIZE - (SIZE - 26) * clampUnit(cos, sin)];
-    c.font = "bold 36px system-ui";
+    c.font = "600 28px system-ui";
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.lineWidth = 8;
+    c.lineWidth = 7;
     c.strokeStyle = "#1b1d1f";
-    c.fillStyle = "#fff";
+    c.fillStyle = "#e8eaed";
     c.strokeText("N", nx, ny);
     c.fillText("N", nx, ny);
-    arrow(c, SIZE, SIZE, 32, Math.PI - heading + yaw);
+    arrow(c, SIZE, SIZE, 27, Math.PI - heading + yaw);
   }
 
   const toScreen = ([x, z]: XZ): XZ => [sheet.width / 2 + (x - centre[0]) * zoom, sheet.height / 2 + (z - centre[1]) * zoom];
@@ -190,7 +212,7 @@ export function createMaps(city: City) {
 
   function drawSheet() {
     if (!state) return;
-    const ratio = Math.min(devicePixelRatio, 2);
+    const ratio = sharpness();
     if (sheet.width !== Math.round(innerWidth * ratio) || sheet.height !== Math.round(innerHeight * ratio)) {
       sheet.width = Math.round(innerWidth * ratio);
       sheet.height = Math.round(innerHeight * ratio);
@@ -200,12 +222,34 @@ export function createMaps(city: City) {
     c.fillStyle = LAND;
     c.fillRect(0, 0, sheet.width, sheet.height);
     c.setTransform(zoom, 0, 0, zoom, sheet.width / 2 - centre[0] * zoom, sheet.height / 2 - centre[1] * zoom);
-    ground(c);
+    ground(c, centre[0], centre[1], sheet.width / 2 / zoom, sheet.height / 2 / zoom, zoom > 1.6);
     trace(c, (5 * unit) / zoom);
     c.setTransform(1, 0, 0, 1, 0, 0);
+    // The neighbourhoods, in large faint letters under everything else
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.lineJoin = "round";
+    const large = Math.min(34 * unit, Math.max(12 * unit, 30 * zoom));
+    for (const { x, z, name, persian } of city.quarters ?? []) {
+      const [px, py] = toScreen([x, z]);
+      for (const [text, size, down] of [[persian, large, 0], [name.toUpperCase(), large * 0.46, large * 0.85]] as const) {
+        c.font = `700 ${size}px system-ui, Tahoma`;
+        c.lineWidth = size / 5;
+        c.strokeStyle = "#16181cb0";
+        c.fillStyle = "#ffe9b8d0";
+        c.strokeText(text, px, py + down);
+        c.fillText(text, px, py + down);
+      }
+    }
+    // From far away places close together share one badge; coming nearer shows them all
+    const shown: XZ[] = [], named: XZ[] = [];
     for (const { x, z, icon, name, persian } of city.places) {
       const [px, py] = toScreen([x, z]);
+      if (shown.some(([ox, oy]) => Math.hypot(ox - px, oy - py) < 24 * unit)) continue;
+      shown.push([px, py]);
       badge(c, px, py, 15 * unit, icon);
+      if (named.some(([ox, oy]) => Math.abs(ox - px) < 120 * unit && Math.abs(oy - py) < 48 * unit)) continue;
+      named.push([px, py]);
       c.textAlign = "center";
       c.textBaseline = "alphabetic";
       c.lineWidth = 4 * unit;
@@ -217,21 +261,24 @@ export function createMaps(city: City) {
         c.fillText(text, px, py + down * unit);
       }
     }
-    for (const { x, z } of state.cars) badge(c, ...toScreen([x, z]), 13 * unit, "car");
     if (state.objective) diamond(c, ...toScreen([state.objective.position.x, state.objective.position.z]), 12 * unit, GOAL);
-    if (waypoint) diamond(c, ...toScreen(waypoint), 12 * unit, ROUTE);
+    if (waypoint) diamond(c, ...toScreen(waypoint), 12 * unit, GOAL);
     arrow(c, ...toScreen([state.pos.x, state.pos.z]), 15 * unit, Math.PI - state.heading);
     // Scale bar and compass
-    const bar = 20 * zoom, left = sheet.width - bar - 30 * unit, low = sheet.height - 30 * unit;
+    const meters = [20, 50, 100, 200, 500].find((m) => m * zoom > 60 * unit) ?? 500, bar = meters * zoom, left = sheet.width - bar - 30 * unit, low = sheet.height - 30 * unit;
     c.fillStyle = "#fff";
     c.fillRect(left, low, bar, 3 * unit);
     c.font = `600 ${13 * unit}px system-ui`;
     c.textAlign = "center";
-    c.fillText("20 m", left + bar / 2, low - 8 * unit);
+    c.fillText(`${meters} m`, left + bar / 2, low - 8 * unit);
     c.font = `bold ${22 * unit}px system-ui`;
     c.fillText("N", sheet.width - 40 * unit, 58 * unit);
     c.fillText("↑", sheet.width - 40 * unit, 36 * unit);
   }
+
+  const { minX, maxX, minZ, maxZ } = city.bounds, sharpness = () => Math.min(devicePixelRatio, 2);
+  /** The zoom that shows the whole city beside the list. */
+  const fit = () => sharpness() * Math.min((innerWidth * 0.72) / (maxX - minX), (innerHeight * 0.9) / (maxZ - minZ));
 
   function refresh() {
     plan();
@@ -264,7 +311,7 @@ export function createMaps(city: City) {
   sheet.addEventListener("wheel", (event) => {
     event.preventDefault();
     const spot = scaled(event), before = toWorld(...spot);
-    zoom = Math.min(26, Math.max(1.6, zoom * Math.exp(-event.deltaY * 0.0012)));
+    zoom = Math.min(26, Math.max(fit() * 0.8, zoom * Math.exp(-event.deltaY * 0.0012)));
     const after = toWorld(...spot);
     centre = [centre[0] + before[0] - after[0], centre[1] + before[1] - after[1]];
     drawSheet();
@@ -282,10 +329,9 @@ export function createMaps(city: City) {
       screen.hidden = !on;
       if (!on || !state) return;
       document.exitPointerLock?.();
-      const { minX, maxX, minZ, maxZ } = city.bounds, ratio = Math.min(devicePixelRatio, 2);
       // Open on the whole city, a little to the right of the list
-      zoom = Math.min((innerWidth * ratio * 0.72) / (maxX - minX), (innerHeight * ratio * 0.9) / (maxZ - minZ));
-      centre = [(minX + maxX) / 2 - (innerWidth * ratio * 0.1) / zoom, (minZ + maxZ) / 2];
+      zoom = fit();
+      centre = [(minX + maxX) / 2 - (innerWidth * sharpness() * 0.1) / zoom, (minZ + maxZ) / 2];
       refresh();
     },
     update(next: MapState) {

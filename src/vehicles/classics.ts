@@ -205,7 +205,7 @@ export function materialSet(color: T.ColorRepresentation): Record<Surface, T.Mes
     new T.MeshStandardMaterial({ name, color: paint, roughness, vertexColors: true, side: T.DoubleSide, ...extra });
   return {
     Pearl: make("Pearl", color, 0.42), Roof: make("Roof", 0xf1ecdc, 0.5), Graphite: make("Graphite", LOOK.rubber, 0.8), Rubber: make("Rubber", 0x1c1b20, 0.9),
-    Smoke: make("Smoke", LOOK.glass, 0.4, { transparent: true, opacity: 0.82, depthWrite: false, envMapIntensity: 0.4 }),
+    Smoke: make("Smoke", LOOK.glass, 0.16, { transparent: true, opacity: 0.8, depthWrite: false, envMapIntensity: 0.9 }),
     Seam: make("Seam", 0x4d4a50, 0.9), Alloy: make("Alloy", 0xd3d7dd, 0.28, { metalness: 0.35 }), Lens: make("Lens", 0xe6edf2, 0.3),
     Tail: make("Tail", LOOK.red, 0.45), Amber: make("Amber", LOOK.amber, 0.45), Upholstery: make("Upholstery", 0xffffff, 0.95),
     // Only the walls facing the viewer from inside

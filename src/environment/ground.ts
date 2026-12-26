@@ -33,10 +33,24 @@ const LOOKS = {
     float worn = mottle(p * 3.1) * 0.55 + mottle(p * 9.0) * 0.45;
     float bare = smoothstep(0.52, 0.7, worn + 0.28 * mottle(p * 0.17 + 5.0));
     diffuseColor.rgb = mix(diffuseColor.rgb * (0.82 + 0.16 * worn), vec3(0.17, 0.165, 0.165), bare * 0.86);`,
+  // Dry earth: stones, tufts and patches too fine for the picture of the whole city
+  soil: /* glsl */ `
+    vec2 p = vSpot.xz;
+    float away = smoothstep(220.0, 40.0, distance(cameraPosition, vSpot));
+    diffuseColor.rgb *= 0.88 + 0.24 * mottle(p * 0.09);
+    diffuseColor.rgb *= 1.0 + away * (0.22 * mottle(p * 0.9) + 0.16 * mottle(p * 4.1) - 0.2);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.8, 0.55), away * 0.5 * smoothstep(0.66, 0.8, mottle(p * 0.55 + 20.0)));`,
+  // Kerb paint, chipped down to the concrete by tyres and shoes
+  kerb: /* glsl */ `
+    vec2 p = vSpot.xz + vSpot.y * 3.0;
+    float chip = mottle(p * 7.0) * 0.6 + mottle(p * 23.0) * 0.4;
+    diffuseColor.rgb *= 0.88 + 0.18 * mottle(p * 1.3);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.33, 0.29), 0.8 * smoothstep(0.66, 0.74, chip + 0.1 * mottle(p * 0.4)));`,
   // Slabs darken where people walk and water stands
   paving: /* glsl */ `
     vec2 p = vSpot.xz;
-    diffuseColor.rgb *= 0.86 + 0.2 * mottle(p * 0.23) + 0.09 * mottle(p * 1.4 + 3.0);`,
+    diffuseColor.rgb *= 0.84 + 0.22 * mottle(p * 0.23) + 0.1 * mottle(p * 1.4 + 3.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.66, 0.6), 0.55 * smoothstep(0.7, 0.9, mottle(p * 0.41 + 60.0)));`,
 };
 
 /** Ages a ground material by its place in the world, so its texture never visibly repeats. */

@@ -30,7 +30,8 @@ export function createUI(city: City) {
   document.body.append(bubble);
   let here = "";
   function arrive(x: number, z: number) {
-    const place = city.places.filter((p) => Math.hypot(p.x - x, p.z - z) < p.radius).sort((a, b) => a.radius - b.radius)[0];
+    const inside = <P extends { x: number; z: number; radius: number }>(list: P[]) => list.filter((p) => Math.hypot(p.x - x, p.z - z) < p.radius).sort((a, b) => a.radius - b.radius)[0];
+    const place = inside(city.places) ?? inside(city.quarters ?? []);
     if ((place?.name ?? "") === here) return;
     here = place?.name ?? "";
     sign.classList.remove("show");

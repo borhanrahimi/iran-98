@@ -1,15 +1,12 @@
 import * as T from "three";
-import type { Block } from "../cities/city";
 import { contactMaterial, contactPlane } from "../environment/contact";
-import { badgesFor, buildTraffic, KINDS, parkedBlocks, specFor, type VehicleKind } from "./fleet";
+import { badgesFor, buildTraffic, KINDS, specFor, type VehicleKind } from "./fleet";
 import { DETAIL_LAYER } from "../environment/kit";
 import { platesFor, type Plates } from "./plates";
 import { makeDrivable } from "./takeApart";
 
 /** A car at the kerb. No make appears twice, on the road or beside it. */
 export type Bay = { kind: VehicleKind; paint?: number; x: number; z: number; y?: number; turn: number };
-/** Footprint of one that stays where it is. Those that can be driven bring their own, wherever they are. */
-export const bayBlocks = ({ kind, x, z, turn }: Bay): Block[] => specFor(kind) ? [] : parkedBlocks(kind, x, z, turn);
 
 export function shadeUnder({ half, length }: { half: number; length: number }) {
   const shade = new T.Mesh(contactPlane, contactMaterial());
@@ -19,23 +16,28 @@ export function shadeUnder({ half, length }: { half: number; length: number }) {
   return shade;
 }
 
+/** An empty car with its plates, ready to be driven. `object` is its name in the scene. */
+export function standCar(kind: VehicleKind, paint: number | undefined, plate: number, region: Plates, object = specFor(kind).object) {
+  const { root, shell, panes, state } = buildTraffic(kind, paint, true), plates = platesFor(kind, plate, region), badges = badgesFor(kind, paint);
+  root.name = object;
+  root.add(shadeUnder(KINDS[kind]));
+  if (plates) {
+    if (badges) plates.add(badges);
+    // They move with the car, which hides them itself
+    plates.name = "Plates";
+    plates.userData = {};
+    root.add(plates);
+  }
+  makeDrivable(root, shell, panes, state, specFor(kind).boxes[1].top);
+  return root;
+}
+
 /** Puts the parked cars in their bays, with the plates of the city, numbered from `first`. */
 export function parkBays(parent: T.Object3D, bays: Bay[], first: number, region: Plates) {
   bays.forEach(({ kind, paint, x, z, y = 0, turn }, i) => {
-    const { root, shell, panes, state } = buildTraffic(kind, paint, true), spec = specFor(kind), plates = platesFor(kind, first + i, region);
-    root.name = `Parked ${kind}`;
+    const root = standCar(kind, paint, first + i, region);
     root.position.set(x, y, z);
     root.rotation.y = turn;
-    root.add(shadeUnder(KINDS[kind]));
-    if (plates) root.add(plates);
-    const badges = badgesFor(kind, paint);
-    if (badges) plates?.add(badges);
-    if (spec) {
-      root.name = spec.object;
-      makeDrivable(root, shell, panes, state, spec.boxes[1].top);
-      // They move with the car, which hides them itself
-      if (plates) { plates.name = "Plates"; plates.userData = {}; }
-    }
     parent.add(root);
   });
 }

@@ -16,12 +16,14 @@ type Setting = {
   /** Corners where an orange sign points the way. */
   corners: { at: XZ; ways: Way[] }[];
   cars: XZ[];
+  /** Entrances that no pole or bin may block. */
+  doors: XZ[];
 };
 const POLE = 7.4;
 
 /** Works out what stands where, once, for the obstacles and the scenery alike. */
-export function planClutter({ rows, lamps, corners }: Setting) {
-  const clear = ([x, z]: XZ) => lamps.every(([a, b]) => Math.hypot(a - x, b - z) > 1.6);
+export function planClutter({ rows, lamps, corners, doors }: Setting) {
+  const clear = ([x, z]: XZ) => lamps.every(([a, b]) => Math.hypot(a - x, b - z) > 1.6) && doors.every(([a, b]) => Math.hypot(a - x, b - z) > 3.4);
   const lines = rows.map(({ trees, road, side }) => {
     const gaps = trees.slice(1).flatMap(([x, z], i): XZ[] => {
       const [a, b] = trees[i];
@@ -92,10 +94,11 @@ export function buildClutter(parent: T.Object3D, m: StreetMaterials, setting: Se
     mark(name, size, x, z, TURN + Math.atan(bend(along).slope) + turn, y, long);
   };
   streetTrees.forEach(([x, z], i) => { if (isGolden(i)) { street("leaves", 2.8, x, z, 0.012, 2.8, rnd() * 6); street("scatter", 3.4, x + 1.4, z - 1.5, -0.004, 3.4, rnd() * 6); } });
-  const { westKerb, medianWest, medianEast, eastKerb } = STREET;
+  const { westKerb, eastKerb } = STREET, wear = roadWear();
   for (let z = 38, i = 0; z > -96; z -= 11, i++) {
     street("drain", 0.95, i % 2 ? eastKerb - 0.42 : westKerb + 0.42, z, -0.004, 0.6, Math.PI / 2);
-    street((["manhole", "split", "patch", "split", "oil"] as const)[i % 5], [0.95, 3.2, 1.7, 2.6, 1.8][i % 5], i % 2 ? (medianEast + eastKerb) / 2 - 1.1 : (westKerb + medianWest) / 2 + 1.0, z - 4, -0.004, undefined, i % 5 === 0 ? 0 : 0.1 * (i % 3));
+    const { name, size, across, along, turn } = wear[i];
+    street(name, size, across, along, -0.004, undefined, turn);
     street("split", 1.7, i % 2 ? westKerb - 1.8 : -0.1, z - 7, 0.012, 1.7, rnd() * 6);
   }
   for (const { trees, road, side } of setting.rows) for (let i = 1; i < trees.length; i += 2) {
@@ -106,6 +109,12 @@ export function buildClutter(parent: T.Object3D, m: StreetMaterials, setting: Se
   for (const [x, z] of setting.cars) mark("oil", 1.7, x, z);
   solid(parent, merge(marks), m.wear, false).userData.near = 45;
 }
+
+/** Manholes, cracks, patches and oil along the main street, in street coordinates. Tyres feel them, see `road.ts`. */
+export const roadWear = () => Array.from({ length: 13 }, (_, i) => ({
+  name: (["manhole", "split", "patch", "split", "oil"] as const)[i % 5], size: [0.95, 3.2, 1.7, 2.6, 1.8][i % 5], turn: i % 5 === 0 ? 0 : 0.1 * (i % 3),
+  across: i % 2 ? (STREET.medianEast + STREET.eastKerb) / 2 - 1.1 : (STREET.westKerb + STREET.medianWest) / 2 + 1.0, along: 34 - i * 11,
+}));
 
 /** Benches in and before the garden: where they stand and the way they face. People sit on them, see `people.ts`. */
 export const BENCHES: { x: number; z: number; turn: number }[] = [{ x: 10.5, z: -1.2, turn: -Math.PI / 2 }, { x: 10.5, z: 1.9, turn: -Math.PI / 2 }, { x: 8.4, z: 9.35, turn: -0.35 }];

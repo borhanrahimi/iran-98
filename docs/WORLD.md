@@ -35,12 +35,13 @@ Every shop front and bazaar stall has its own name and colours. They sell spices
 
 - The corner map turns with the camera. Press M for the full map, which keeps north at the top and pauses the game.
 - Drag to move the full map and use the wheel to zoom. Click anywhere, or choose a place from the list, to set a waypoint. Click the waypoint again to remove it.
-- Yellow marks the current objective. Purple marks your own waypoint and its route, which takes priority until you arrive or remove it. A column of light stands at the waypoint in the world.
+- Gold marks the current objective and the way to it. Your own waypoint takes its place until you arrive or remove it. A small golden diamond floats over the goal in the world and grows a little with distance.
+- Main roads are light grey, side streets darker, parks dark green. A road counts as a main road from 8.5 m of width, worked out from its outline in `map.ts`.
 - Routes are worked out separately for walking and driving. Driving prefers roads.
 
 ## Mission
 
-1. Follow the yellow marker to the guide in Hafezieh and press E.
+1. Follow the golden diamond to the guide in Hafezieh and press E.
 2. Follow the new route to Haj Rahim at the bazaar crossroads and press E.
 
 R starts again from the beginning. Progress is not saved.
@@ -80,3 +81,11 @@ npm run build
 ```
 
 `check-map.mjs` fails if reachable ground is missing from the map, the map disagrees with the solid world, or a listed place cannot be reached. Add `-v` to print a sample of the points that disagree. Finish with `/smoke.html`, which plays the whole mission.
+
+## Street furniture
+
+[furniture.ts](../src/cities/shiraz/furniture.ts) places street-name plates, traffic signs, the newspaper kiosk, bollards and planters. Every crossing of the wider city gets its two street names on one corner and a traffic sign on another, where there is room. Bus shelters are an `Extra` in `plan.ts` and `buildings.ts`. A new street needs its Persian name in `NAMES`. Run `check-society.mjs` and `check-people.mjs` after moving anything: they fail when it stands in somebody's way.
+
+## Draft of an organic Shiraz
+
+`/?city=shiraz-new` opens a draft with a valley, a dry river, curved main roads and bridges, and no buildings yet. It lives in `valley.ts`, `arteries.ts`, `geography.ts`, `picture.ts` and `growth.ts`, on uneven ground from `src/environment/terrain.ts`. It has not been reviewed on screen, and the game as it is played does not use it. The main roads, rivers and neighbourhoods were drawn by hand after OpenStreetMap (© OpenStreetMap contributors, ODbL), simplified and shortened to about a seventh. [city-plan.png](images/city-plan.png) shows an earlier version.

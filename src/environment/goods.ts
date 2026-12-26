@@ -4,13 +4,13 @@ import { faceted } from "./lowpoly";
 import { glowing } from "./night";
 
 export type Trade = "clothes" | "bags" | "fruit" | "spices" | "toys" | "bread" | "grocer" | "books" | "flowers" | "sweets" | "gold"
-  | "phones" | "medicine" | "barber" | "cleaner" | "appliances" | "tea" | "ices" | "grill";
+  | "phones" | "medicine" | "barber" | "cleaner" | "appliances" | "tea" | "ices" | "grill" | "oil" | "repair" | "estate";
 
 /** Depth of a shop behind its front, height of its ceiling, and how far goods may stand out on the pavement. */
 export const RECESS = 0.95, CEILING = 2.6;
 const OUT = 0.36;
 /** Trades that keep their goods behind glass. The others are open to the street. */
-const GLAZED: Trade[] = ["books", "sweets", "gold", "phones", "medicine", "barber", "cleaner", "appliances"];
+const GLAZED: Trade[] = ["books", "sweets", "gold", "phones", "medicine", "barber", "cleaner", "appliances", "estate"];
 export const isGlazed = (trade: Trade) => GLAZED.includes(trade);
 
 const bright = [0xd8432f, 0x2f7fb8, 0xf0b429, 0x3f9a62, 0xc4467f, 0xf3ead6, 0x7b4fa0, 0xe2752b, 0x2b3a5c, 0x57b6b0];
@@ -215,6 +215,29 @@ export function stock(trade: Trade, w: number, rnd: () => number) {
         else { box(0.6, 0.86, 0.5, x, 0.06, -0.45, metal); for (const s of [-1, 1]) drum(0.09, 0.09, 0.03, x + s * 0.14, 0.92, -0.42, dark); drum(0.11, 0.14, 0.18, x - 0.14, 0.95, -0.42, 0xc23b34); }
       });
       shelves([1.85], packets([white, metal, 0xd8432f, 0xf0b429], 0.18, 0.34), white);
+      break;
+    case "oil":
+    case "repair": {
+      // Tyres in stacks, drums and cans of oil, and tools on the wall
+      const tyre = (x: number, y: number, z: number, up = false) => put(faceted(at(up ? new T.TorusGeometry(0.24, 0.085, 6, 12) : new T.TorusGeometry(0.24, 0.085, 6, 12).rotateX(Math.PI / 2), x, y, z)), 0x26272a);
+      for (let i = 0; i < 4; i++) tyre(-w / 2 + 0.42, 0.1 + i * 0.165, -0.3);
+      for (const x of spread(trade === "repair" ? 3 : 2, 0.9)) tyre(x, 1.95, -RECESS + 0.16, true);
+      drum(0.24, 0.24, 0.8, w / 2 - 0.36, 0, -0.34, pick([0x1f5fa8, 0xc23a2a]), 10);
+      drum(0.245, 0.245, 0.05, w / 2 - 0.36, 0.38, -0.34, white, 10);
+      shelves([0.75, 1.2], packets([0xf0c22d, 0xd8432f, 0x2f7fb8, 0x3f9a62, 0x26272a], 0.2, 0.3), metal);
+      if (trade === "repair") {
+        box(1.1, 0.1, 0.5, 0.1, 0.72, -0.42, metal);
+        for (const x of [-0.4, 0.6]) box(0.07, 0.72, 0.4, x, 0, -0.42, 0xb3402f);
+        box(0.34, 0.22, 0.24, 0.2, 0.82, -0.42, 0xb3402f);
+      }
+      break;
+    }
+    case "estate":
+      // A desk with two chairs, and flats to let pinned up behind it
+      box(1.3, 0.74, 0.5, 0.2, 0, -0.5, wood);
+      box(0.34, 0.26, 0.05, 0.4, 0.8, -0.5, dark);
+      for (const x of [-0.7, 1.05]) if (Math.abs(x) < w / 2 - 0.25) { box(0.42, 0.45, 0.42, x, 0, -0.4, 0x5a3a2a); box(0.42, 0.45, 0.06, x, 0.45, -0.6, 0x5a3a2a); }
+      for (const y of [1.35, 1.8]) for (const x of spread(Math.floor(w / 0.42))) face(0.3, 0.34, 0.02, x, y, -RECESS + 0.05, pick([white, 0xf6e3a8, 0xcfe3ee, 0xf3c9b8]));
       break;
     case "tea":
       counter(0x5a3826, 0xc9a25a);

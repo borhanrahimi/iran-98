@@ -486,21 +486,60 @@ export function bladeTexture() {
 
 // --- Street corner -----------------------------------------------------------
 
-/** Large sandstone flags in broken courses, 6 m square. */
-export function pavingTextures() {
-  const rnd = random(76), tones = [0xe2c8ae, 0xdcc0a4, 0xe7cfb7, 0xd9bda5, 0xe0c5ad];
-  return masonry(1024, "#bfa189", (slab) => {
-    const rows = 8, d = 1024 / rows;
+/**
+ * Irregular flagstones: courses of uneven depth, stones of uneven width with corners knocked out of line, and here and there one split in two.
+ * The picture repeats on all sides. `wild` is how far the corners stray, in pixels of 1024.
+ */
+function flagstones(rows: number, across: number, tones: number[], joint: string, seed: number, wild: number, gap: number) {
+  const rnd = random(seed), size = 1024;
+  const height = paint(size, size, (ctx) => { ctx.fillStyle = "#4a4a4a"; ctx.fillRect(0, 0, size, size); }), h = height.getContext("2d")!;
+  const color = paint(size, size, (ctx) => {
+    ctx.fillStyle = joint;
+    ctx.fillRect(0, 0, size, size);
+    const depths = Array.from({ length: rows }, () => 0.75 + rnd() * 0.6), total = depths.reduce((a, b) => a + b), lines = [0];
+    for (const d of depths) lines.push(lines[lines.length - 1] + (d / total) * size);
+    /** Corners stray the same way for all stones that share them, also across the edge of the picture. */
+    const stray = (x: number, y: number, k: number) => { const v = Math.sin(((Math.round(x) % size) + size) * 12.9 + ((Math.round(y) % size) + size) * 7.3 + k * 41.7) * 9173; return (v - Math.floor(v) - 0.5) * 2 * wild; };
+    const stone = (points: [number, number][]) => {
+      const mx = points.reduce((a, [x]) => a + x, 0) / points.length, my = points.reduce((a, [, y]) => a + y, 0) / points.length, tone = tones[Math.floor(rnd() * tones.length)], light = 0.95 + rnd() * 0.1, up = 0.88 + rnd() * 0.16, tilt = rnd() * 6;
+      for (const dx of [-size, 0, size]) for (const c of [ctx, h]) {
+        const trace = (inset: number) => { c.beginPath(); points.forEach(([x, y]) => { const l = Math.hypot(x - mx, y - my) || 1; c.lineTo(x + dx - ((x - mx) / l) * inset * 1.4, y - ((y - my) / l) * inset * 1.4); }); c.closePath(); };
+        c.lineJoin = "round";
+        // Worn round at the rim, where dirt also settles
+        trace(gap);
+        c.fillStyle = c === ctx ? shade(tone, light * 0.9) : shade(0xa0a0a0, up);
+        c.fill();
+        trace(gap + 3.5);
+        if (c === ctx) c.fillStyle = shade(tone, light);
+        else { const slope = c.createLinearGradient(mx + dx - Math.cos(tilt) * 60, my - Math.sin(tilt) * 60, mx + dx + Math.cos(tilt) * 60, my + Math.sin(tilt) * 60); slope.addColorStop(0, shade(0xc4c4c4, up)); slope.addColorStop(1, shade(0xd4d4d4, up)); c.fillStyle = slope; }
+        c.fill();
+      }
+    };
     for (let r = 0; r < rows; r++) {
-      const widths = Array.from({ length: 5 }, () => 0.7 + rnd() * 0.7), sum = widths.reduce((a, b) => a + b);
-      let x = 0;
+      const [y0, y1] = [lines[r], lines[r + 1]], n = across + (rnd() < 0.4 ? 1 : 0), widths = Array.from({ length: n }, () => 0.65 + rnd() * 0.8), sum = widths.reduce((a, b) => a + b);
+      let x = rnd() * 200;
       for (const w of widths) {
-        slab(x, r * d, (w / sum) * 1024, d, tones[Math.floor(rnd() * tones.length)], 0.03, 1.6);
-        x += (w / sum) * 1024;
+        const x1 = x + (w / sum) * size, p = (px: number, py: number): [number, number] => [px + stray(px, py, 1), py + (Math.round(py) % size ? stray(px, py, 2) * 0.55 : 0)];
+        const [a, b, c, d] = [p(x, y0), p(x1, y0), p(x1, y1), p(x, y1)];
+        if (rnd() < 0.24 && x1 - x > 120) {
+          const t = 0.35 + rnd() * 0.3, k = 0.35 + rnd() * 0.3, m: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], q: [number, number] = [d[0] + (c[0] - d[0]) * k, d[1] + (c[1] - d[1]) * k];
+          stone([a, m, q, d]);
+          stone([m, b, c, q]);
+        } else stone([a, b, c, d]);
+        x = x1;
       }
     }
-  }, 0.06);
+    // Veins, pits and trodden dirt
+    for (let i = 0; i < 1500; i++) { ctx.fillStyle = `rgba(${rnd() < 0.5 ? "96,70,46" : "255,240,214"},${0.05 + rnd() * 0.09})`; ctx.fillRect(rnd() * size, rnd() * size, 2 + rnd() * 9, 1 + rnd() * 2); }
+    weather(ctx, 0.07, 8);
+    weather(ctx, 0.05, 32);
+  });
+  weather(h, 0.12, 24);
+  return { map: texture(color), normalMap: normals(height, 1.9) };
 }
+
+/** Warm sandstone flags of the garden and its forecourt, 6 m square. */
+export const pavingTextures = () => flagstones(8, 4, [0xe3bf97, 0xdcb48a, 0xeacba6, 0xd6ac85, 0xe0b995, 0xe7c6a4, 0xd2a57f], "#a07c5c", 76, 17, 2.2);
 
 /** Dressed limestone blocks with fine joints, 3 m square. */
 export function ashlarTextures() {
@@ -529,12 +568,12 @@ export function buffBrickTextures(tone = 0xecc491, joint = "#d9ae7c") {
 export function asphaltTexture() {
   const rnd = random(44);
   return texture(paint(512, 512, (ctx) => {
-    ctx.fillStyle = "#6f6d6c";
+    ctx.fillStyle = "#6a6765";
     ctx.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 7000; i++) {
-      const v = 82 + rnd() * 44;
-      ctx.fillStyle = `rgba(${v + 4},${v},${v - 2},.35)`;
-      ctx.fillRect(rnd() * 512, rnd() * 512, 2, 2);
+      const v = 66 + rnd() * 84;
+      ctx.fillStyle = `rgba(${v + 5},${v},${v - 4},.42)`;
+      ctx.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 2.4, 1 + rnd() * 2);
     }
     weather(ctx, 0.07, 4);
   }));
@@ -558,7 +597,7 @@ export function patinaTexture() {
 }
 
 /** Tiled nameplate: a turquoise cartouche inside a border of vines. */
-export function signTexture() {
+export function signTexture(words = "حافظیه") {
   return texture(paint(1024, 928, (ctx) => {
     ctx.fillStyle = "#0b7189";
     ctx.fillRect(0, 0, 1024, 928);
@@ -617,9 +656,9 @@ export function signTexture() {
     ctx.textBaseline = "middle";
     ctx.font = "bold 290px 'Noto Naskh Arabic', 'Sakkal Majalla', 'Traditional Arabic', Tahoma, serif";
     ctx.fillStyle = "#06526a";
-    ctx.fillText("حافظیه", 518, 466, 640);
+    ctx.fillText(words, 518, 466, 640);
     ctx.fillStyle = "#fffaf0";
-    ctx.fillText("حافظیه", 512, 456, 640);
+    ctx.fillText(words, 512, 456, 640);
     rosette(ctx, 512, 690, 34, 6, "#f3dca6", "#e58f2e");
     ctx.strokeStyle = "#f3dca6";
     ctx.lineWidth = 12;
@@ -633,12 +672,103 @@ export function signTexture() {
   }));
 }
 
-/** Small concrete pavement tiles in two tones, 3.2 m square. */
+/** Pavement of the streets, 3.2 m square: worn cement tiles in warm greys, a few of them replaced, with a band of reddish ones and dirt in the joints. */
 export function sidewalkTextures() {
-  return masonry(512, "#a89b8b", (slab) => {
-    const n = 8, d = 512 / n;
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) slab(c * d, r * d, d, d, (r % 4 === 1 && c % 4 === 1) || (r % 4 === 2 && c % 4 === 2) ? 0xb98f78 : 0xcfc3b1, 0.035, 1.4);
-  }, 0.08);
+  const rnd = random(1402);
+  return masonry(1024, "#84725f", (slab, ctx, height) => {
+    const n = 8, d = 1024 / n;
+    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+      const band = (r % 4 === 1 && c % 4 === 1) || (r % 4 === 2 && c % 4 === 2), odd = rnd();
+      slab(c * d, r * d, d, d, band ? 0xb8866a : odd < 0.05 ? 0xe2d6c2 : odd < 0.12 ? 0xb3a48f : [0xcdbca3, 0xc7b59c, 0xd2c3ab][Math.floor(rnd() * 3)], 0.03, 2.4);
+      // Four pads pressed into each tile
+      for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        ctx.strokeStyle = "rgba(92,72,52,.2)";
+        ctx.lineWidth = 2;
+        ctx.strokeRect((c + 0.07 + x * 0.44) * d, (r + 0.07 + y * 0.44) * d, d * 0.42, d * 0.42);
+        height.strokeStyle = "rgba(90,90,90,.5)";
+        height.lineWidth = 3;
+        height.strokeRect((c + 0.07 + x * 0.44) * d, (r + 0.07 + y * 0.44) * d, d * 0.42, d * 0.42);
+      }
+      // A corner broken off, or a crack
+      if (rnd() < 0.09) { ctx.fillStyle = "#8d7a66"; ctx.beginPath(); ctx.moveTo(c * d, r * d); ctx.lineTo((c + 0.3) * d, r * d); ctx.lineTo(c * d, (r + 0.22) * d); ctx.fill(); }
+      if (rnd() < 0.08) { ctx.strokeStyle = "rgba(70,54,40,.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo((c + rnd()) * d, r * d); ctx.lineTo((c + rnd()) * d, (r + 0.5) * d); ctx.lineTo((c + rnd()) * d, (r + 1) * d); ctx.stroke(); }
+    }
+  }, 0.1);
+}
+
+/** Long tile picture over a gate: a name in white between two gardens of golden scrolls, framed by a border of small flowers. */
+export function lintelTexture(words: string) {
+  return texture(paint(2048, 448, (ctx) => {
+    const W = 2048, H = 448, blue = "#0d6f8a", gold = "#e2ae55";
+    ctx.fillStyle = "#123f63";
+    ctx.fillRect(0, 0, W, H);
+    for (const [inset, color] of [[8, "#e9cf9c"], [14, "#123f63"], [56, "#e9cf9c"], [62, blue]] as const) { ctx.fillStyle = color; ctx.fillRect(inset, inset, W - inset * 2, H - inset * 2); }
+    // Flowers and lozenges along the border
+    for (let i = 0; i < 46; i++) for (const y of [35, H - 35]) {
+      const x = 60 + (i * (W - 120)) / 45;
+      if (i % 2) { ctx.fillStyle = gold; star(ctx, x, y, 11, 6, 4); ctx.fill(); } else rosette(ctx, x, y, 16, 6, i % 4 ? "#f6e7c6" : "#e58b4a", "#c8452f");
+    }
+    for (let i = 1; i < 8; i++) for (const x of [35, W - 35]) rosette(ctx, x, 35 + (i * (H - 70)) / 8, 14, 6, i % 2 ? "#f6e7c6" : "#e58b4a", "#c8452f");
+    // Scrolls grow from the outer ends towards the name
+    const vine = () => {
+      const curl = (x: number, y: number, r: number, dir: number, from: number, turns = 1.35) => {
+        ctx.strokeStyle = gold;
+        ctx.lineWidth = 6;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        for (let t = 0; t <= 1; t += 0.02) { const a = from + dir * t * TAU * turns, q = r * (1 - t * 0.82); ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+        ctx.stroke();
+        for (let k = 0; k < 7; k++) { const t = k * 0.1, a = from + dir * t * TAU * turns, q = r * (1 - t * 0.82); leafShape(ctx, x + Math.cos(a) * q, y + Math.sin(a) * q, a + dir * (k % 2 ? 0.7 : 2.2), 27, 9, k % 3 ? "#f3dca6" : "#5fc0b8", "#c79b52"); }
+        rosette(ctx, x, y, r * 0.34, 7, "#fff1cf", "#e58b4a");
+        rosette(ctx, x, y, r * 0.16, 5, "#e5703a", "#fff1cf");
+      };
+      curl(158, 140, 76, 1, 2.6); curl(158, 308, 76, -1, -2.6); curl(318, 224, 88, 1, 3.4); curl(460, 134, 62, -1, 2.2); curl(460, 314, 62, 1, -2.2); curl(584, 224, 58, -1, 3.1, 1.1);
+      ctx.strokeStyle = gold;
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(74, 224); ctx.bezierCurveTo(180, 180, 300, 330, 420, 250); ctx.bezierCurveTo(520, 190, 560, 300, 680, 224);
+      ctx.stroke();
+    };
+    vine();
+    ctx.setTransform(-1, 0, 0, 1, W, 0);
+    vine();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.direction = "rtl";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 270px 'Noto Naskh Arabic', 'Sakkal Majalla', 'Traditional Arabic', Tahoma, serif";
+    ctx.fillStyle = "#07415a";
+    ctx.fillText(words, W / 2 + 7, H / 2 - 2, 700);
+    ctx.fillStyle = "#fffaf0";
+    ctx.fillText(words, W / 2, H / 2 - 10, 700);
+    ctx.fillStyle = "rgba(4,40,60,.3)";
+    for (let i = 112; i < W; i += 112) ctx.fillRect(i, 0, 2, H);
+    for (let i = 112; i < H; i += 112) ctx.fillRect(0, i, W, 2);
+    weather(ctx, 0.07, 8);
+  }));
+}
+
+/** An eight-pointed star of tiles on a clear ground, to be set into a wall. */
+export function starTileTexture() {
+  return texture(paint(256, 256, (ctx) => {
+    star(ctx, 128, 128, 124, 95, 8);
+    ctx.fillStyle = "#e9cf9c";
+    ctx.fill();
+    star(ctx, 128, 128, 115, 88, 8);
+    ctx.fillStyle = "#15577c";
+    ctx.fill();
+    star(ctx, 128, 128, 88, 60, 8, Math.PI / 8);
+    ctx.fillStyle = "#25a0a4";
+    ctx.fill();
+    ctx.strokeStyle = "#f3e3bd";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    star(ctx, 128, 128, 60, 34, 8);
+    ctx.fillStyle = "#15577c";
+    ctx.fill();
+    ctx.stroke();
+    rosette(ctx, 128, 128, 34, 8, "#f6e7c6", "#dd8a3c");
+  }));
 }
 
 /** Brickwork of the Arg's towers: bands of zigzag and stacked diamonds in raised, darker brick. One eighth of the way round, foot to top. */

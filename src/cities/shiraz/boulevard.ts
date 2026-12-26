@@ -77,7 +77,7 @@ export function buildBoulevard(street: T.Object3D, m: StreetMaterials) {
       for (const s of [-1, 1]) hedge.push(tint(block(0.34, h, 1.32, MIDDLE + s * (WIDE / 2 - 0.5), KERB_TOP - 0.04, z - 0.2), green));
     }
   }
-  instances(street, merge(Array.from({ length: 4 }, (_, i) => tint(block(0.24, KERB_TOP, 1.25, 0, 0, i * 1.25 - 1.875), i % 2 ? 0x2b2d30 : 0xf0c437))), m.painted, kerbs);
+  instances(street, merge(Array.from({ length: 4 }, (_, i) => tint(block(0.24, KERB_TOP, 1.25, 0, 0, i * 1.25 - 1.875), i % 2 ? 0x2b2d30 : 0xf0c437))), m.kerb, kerbs);
   solid(street, worldUV(merge(stone), 2), m.stone);
   solid(street, worldUV(merge(grass), 3), m.lawn, false);
   solid(street, merge(hedge), m.painted);

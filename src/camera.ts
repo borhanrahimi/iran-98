@@ -1,5 +1,7 @@
-import { MathUtils, PerspectiveCamera, Raycaster, Vector3, type Mesh, type Object3D, type Scene } from "three";
+import { MathUtils, PerspectiveCamera, Vector3, type Mesh, type Object3D, type Scene } from "three";
 import { BEHIND, DETAIL_LAYER } from "./environment/kit";
+import { createSight } from "./sight";
+import type { Land } from "./cities/city";
 
 const { clamp, damp } = MathUtils;
 /** The opening view is composed like the reference illustration. The first steps ease into the follow camera. */
@@ -11,16 +13,17 @@ const FOV = 55, REST = 9;
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 
-// Collect static scenery before the player, guide and marker are added.
-export function createThirdPersonCamera(scene: Scene) {
-  const camera = new PerspectiveCamera(FOV, 1, 0.05, 520);
+// Collect static scenery before the player, guide and marker are added. Whatever never stands between the camera and the player is marked `userData.low`.
+export function createThirdPersonCamera(scene: Scene, land?: Land) {
+  // Across a valley the mountains on the other side can be seen
+  const camera = new PerspectiveCamera(FOV, 1, 0.05, land ? 3200 : 900);
   camera.layers.enable(DETAIL_LAYER);
   const obstacles: Mesh[] = [], carParts = new Set<Mesh>();
   let solids = obstacles;
   scene.updateMatrixWorld(true);
   scene.traverseVisible(object => {
     const mesh = object as Mesh;
-    if (mesh.isMesh && mesh.layers.isEnabled(0) && mesh.renderOrder <= BEHIND.ground) {
+    if (mesh.isMesh && mesh.layers.isEnabled(0) && mesh.renderOrder <= BEHIND.ground && !mesh.userData.low) {
       obstacles.push(mesh);
       // Lets probes skip whole streets that are out of reach
       mesh.geometry.computeBoundingBox();
@@ -28,7 +31,7 @@ export function createThirdPersonCamera(scene: Scene) {
   });
 
   const focus = new Vector3(), pivot = new Vector3(), back = new Vector3(), origin = new Vector3();
-  const ray = new Raycaster();
+  const sight = createSight();
   const previous = new Vector3();
   let strideRoom = 0;
   let yaw = 0, targetYaw = 0, pitch = OPENING.pitch, targetPitch = OPENING.pitch;
@@ -36,7 +39,9 @@ export function createThirdPersonCamera(scene: Scene) {
   /** 0 for the opening view, 1 once the player has set off. */
   let started = false, play = 0, framed = false;
   // Driving pulls the camera back, then lets it swing in behind the car
-  let riding = false, ride = 0, rush = 0, reverse = false;
+  let riding = false, room = CAR_ROOM, lift = 0, ride = 0, rush = 0, reverse = false;
+  /** What is left of a jolt, and where in its wobble it is. */
+  let jolt = 0, wobble = 0;
   /** Seconds since the mouse last moved. The camera only steers itself when the mouse is left alone. */
   let sinceLook = REST;
 
@@ -48,13 +53,14 @@ export function createThirdPersonCamera(scene: Scene) {
     pitch = targetPitch = OPENING.pitch;
     distance = zoom = reach = OPENING.distance;
     started = framed = reverse = false;
-    play = ride = rush = 0;
+    play = ride = rush = jolt = 0;
     drive();
   }
 
-  /** Follows a car, ignoring its own body, or returns to the walker when called without one. */
-  function drive(car?: Object3D) {
+  /** Follows a car, ignoring its own body, or returns to the walker when called without one. Long and tall ones are seen from further back. */
+  function drive(car?: Object3D, long = 4.2, tall = 1.5) {
     riding = !!car;
+    if (car) { room = CAR_ROOM + (long - 4.2) * (long > 4.2 ? 1.1 : 0.5); lift = Math.max(0, tall - 1.5) * 0.8; }
     if (car) begin();
     sinceLook = REST;
     carParts.clear();
@@ -134,23 +140,30 @@ export function createThirdPersonCamera(scene: Scene) {
     const view = yaw + (reverse ? Math.PI : 0);
     // Stand the walker left of centre; a car stays in the middle
     const side = MathUtils.lerp(OPENING.side, FOLLOW.side, play) * (1 - ride);
-    const height = MathUtils.lerp(OPENING.height, FOLLOW.height, play) + ride * 0.15;
+    const height = MathUtils.lerp(OPENING.height, FOLLOW.height, play) + ride * (0.15 + lift);
     pivot.set(side * Math.cos(view), height, -side * Math.sin(view)).add(focus);
     camera.rotation.set(-pitch, view, 0, "YXZ");
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     // Probe the center and near-plane corners. Retract immediately, ease back out.
-    reach = damp(reach, zoom + ride * CAR_ROOM, started ? 4 : 12, dt);
+    reach = damp(reach, zoom + ride * room, started ? 4 : 12, dt);
     let limit = Math.min(damp(distance, reach + strideRoom, 12, dt), reach + strideRoom + 1);
+    sight.survey(solids, pivot, limit + 0.15, dt);
     const h = camera.near * Math.tan(MathUtils.degToRad(camera.fov / 2));
     for (const [x, y] of probes) {
       origin.set(x * h * camera.aspect, y * h, 0).applyQuaternion(camera.quaternion).add(pivot);
-      ray.set(origin, back);
-      ray.far = limit + 0.15;
-      const hit = ray.intersectObjects(solids, false)[0];
-      if (hit) limit = Math.min(limit, Math.max(0.05, hit.distance - 0.15));
+      limit = Math.min(limit, Math.max(0.05, sight.hit(origin, back, limit + 0.15) - 0.15));
     }
     distance = limit;
     camera.position.copy(pivot).addScaledVector(back, distance);
+    // Uphill behind the player the camera rises with the ground
+    if (land) camera.position.y = Math.max(camera.position.y, land.height(camera.position.x, camera.position.z, pos.y + 1) + 0.4);
+    if (jolt > 0.002) {
+      // Turning alone never pushes the camera into a wall
+      wobble += dt * 46;
+      camera.rotation.x += Math.sin(wobble) * jolt * 0.022;
+      camera.rotation.z = Math.sin(wobble * 0.83 + 1) * jolt * 0.02;
+      jolt *= Math.exp(-6.5 * dt);
+    }
   }
 
   function scroll(delta: number) {
@@ -164,10 +177,13 @@ export function createThirdPersonCamera(scene: Scene) {
     zoom = VIEWS.find(view => view > zoom + 0.05) ?? VIEWS[0];
   }
 
+  /** Jolts the view: 1 for a crash at full speed. */
+  function shake(force: number) { jolt = Math.min(1, Math.max(jolt, force)); }
+
   /** Looks back over the shoulder while held. */
   function behind(on: boolean) { reverse = on; }
 
-  return { camera, reset, rotate, scroll, cycle, behind, update, follow, drive, attend, chase, trail };
+  return { camera, reset, rotate, scroll, cycle, behind, update, follow, drive, attend, chase, trail, shake };
 }
 
 const probes = [[0, 0], [-1, -1], [-1, 1], [1, -1], [1, 1]];

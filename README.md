@@ -17,6 +17,7 @@ See [docs/WORLD.md](docs/WORLD.md) for the places, the map and how to add to the
 | F | Open or close the nearest car door | |
 | H | | Horn |
 | X | | Wipers |
+| B | Repair a damaged car nearby | Repair, once stopped |
 | Mouse | Look (click to capture, or drag) | Look |
 | Wheel, V | Zoom freely, or step through three distances | Same |
 | C | Hold to look back | Same |
@@ -76,15 +77,19 @@ The default view uses a multisampled HDR buffer on supported WebGL 2 devices, wi
 
 If frames stay slower than about 48 per second, the 3D view first smooths edges in a shader instead of sampling every pixel four times, then lowers its resolution in steps to 80% per side, and to 70% below about 34 frames per second. It sharpens again when there is time to spare. The shadows of the still city are drawn once and kept; only people and the car in use are added every frame. On a PC with two graphics chips the browser may pick the slower one. In Windows, set the browser to High performance under Settings > System > Display > Graphics, then restart it.
 
-Press P to pause and resume. The pause menu offers automatic, full or 75% resolution, Persian or English dialogue or both, and WASD, arrow keys or ZQSD for movement. Settings last until reload. Click the game after resuming to recapture the mouse. Up to nine drivers are out at once: a Paykan taxi, a Tiba, a Xantia, a Zamyad pickup, a bus, two vans and two motorcycles. They signal, queue, yield to people, steer round what will not move and sound the horn when they lose patience. Morning and evening are busiest. They cannot be driven; the parked cars can.
+Press P to pause and resume. The pause menu offers Automatic, Low, Medium or High graphics, automatic, full or 75% resolution, Persian or English dialogue or both, and WASD, arrow keys or ZQSD for movement. The graphics choice is kept in the browser; the others last until reload.
 
-The camera follows on its own: it sits behind the walker's right shoulder and swings round when you change direction. Click the game to steer it with the mouse, or drag if the mouse cannot be captured. It takes over again about a second after the mouse stops. Press V to step through three distances, scroll to zoom freely, hold C to look back and press Escape to release the mouse. Walk relative to the camera with WASD and hold either Shift to run. Follow the yellow marker with W. Press E near the guide to show the Persian greeting and English translation. The objective then moves to Haj Rahim in Vakil Bazaar, and talking to him completes the mission. Press E again to close a conversation, or walk away. Return to reopen it. Press E near anyone else to say hello. R restores the spawn, camera, marker, objective and car.
+Low draws at 70% resolution with half the shadow distance, simpler trees and fewer small things. Medium draws at full resolution and smooths edges in a shader. High samples edges four times, reaches further with shadows and shows small things from further away. Automatic starts sharp and gives way step by step as described above.
+
+Click the game after resuming to recapture the mouse. Up to nine drivers are out at once: a Paykan taxi, a Tiba, a Xantia, a Zamyad pickup, a bus, two vans and two motorcycles. They signal, queue, yield to people, steer round what will not move and sound the horn when they lose patience. Morning and evening are busiest. They cannot be driven; the parked cars can.
+
+The camera follows on its own: it sits behind the walker's right shoulder and swings round when you change direction. Click the game to steer it with the mouse, or drag if the mouse cannot be captured. It takes over again about a second after the mouse stops. Press V to step through three distances, scroll to zoom freely, hold C to look back and press Escape to release the mouse. Walk relative to the camera with WASD and hold either Shift to run. Follow the golden diamond with W. Press E near the guide to show the Persian greeting and English translation. The objective then moves to Haj Rahim in Vakil Bazaar, and talking to him completes the mission. Press E again to close a conversation, or walk away. Return to reopen it. Press E near anyone else to say hello. R restores the spawn, camera, marker, objective and car.
 
 Walk up steps and stairs without a key; anything up to 42 cm is a step. The pavilion and the stair to the caravanserai roof can both be climbed. Space jumps about 85 cm. Facing a wall, a planter or a parked car, it climbs instead: low things in one bound, walls up to about 3 m by pulling up. Running over something narrow vaults it. In the air you grab any edge you steer towards, and a second press kicks off a wall, twice at most. House walls have no edge to hold. You can wade through the pools, which slows you down.
 
 The clock counts every minute. One passes in a second by day and in half a second at night, so a day lasts ten minutes and a night seven. Cloud cover drifts between clear and overcast. The header shows the time. Press T to skip ahead. Lamps, windows, signs and headlights come on at dusk.
 
-Press M for the full map. Click a spot or choose a place to set a waypoint, then follow the purple route on the corner map and the column of light in the street. The header shows the distance left. The game pauses while the map is open.
+Press M for the full map. Click a spot or choose a place to set a waypoint, then follow the golden route on the corner map to the golden diamond in the street. Main roads are light grey on the map, side streets darker. The header shows the distance left. The game pauses while the map is open.
 
 Sound starts with the first key or click. Footsteps are layered from 18 short recordings by Kenney, free under CC0 (see `public/sounds/CREDITS.txt`). They play when a shoe really lands and differ on paving, asphalt, grass, in water and under the bazaar's vaults. Engine, horn, tyres, birds and the bazaar crowd are synthesized in the browser, and so are plain footsteps if the recordings cannot be loaded.
 

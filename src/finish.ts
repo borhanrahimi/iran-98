@@ -86,10 +86,13 @@ export function createFinish(renderer: T.WebGLRenderer, camera: T.PerspectiveCam
           }
           shade *= 1. - smoothstep(25., 45., z);
         }
-        rgb *= exp(-.12 * shade);
+        rgb *= exp(-.16 * shade);
         float light = dot(rgb, vec3(.2126, .7152, .0722));
-        rgb = mix(vec3(light), rgb, 1.06);
-        rgb = max(rgb, vec3(0.)) * vec3(1.01, 1., .985) + vec3(.006);
+        rgb = mix(vec3(light), rgb, 1.05);
+        // A touch more depth in the darks, and warmth in what the sun reaches
+        rgb = max(rgb, vec3(0.));
+        rgb *= mix(.88, 1., smoothstep(0., .22, light));
+        rgb *= mix(vec3(.985, .995, 1.02), vec3(1.025, 1.005, .965), smoothstep(.1, .6, light));
         gl_FragColor = vec4(rgb, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

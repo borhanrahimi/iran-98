@@ -25,7 +25,7 @@ try {
       return file;
     },
   };
-  const town = createPeople(assets, shiraz), dt = 1 / 30;
+  const town = createPeople(assets, { ...shiraz, society: undefined }), dt = 1 / 30;
   await Promise.all(pending);
   await new Promise(resolve => setTimeout(resolve, 300));
   assert(rigs.every(rig => rig.body.getObjectByName("FootR")?.isBone), "every person uses an authored model");
@@ -130,6 +130,48 @@ try {
   assert(facing() > 0.98, "faces the speaker");
   live(3, away);
   assert(Math.cos(rigs[1].body.rotation.y - turn) > 0.99, "turns back");
+
+  // Residents with a mind of their own act it out near the player: they walk clear of walls, of each other and of cars, sit, talk and change clothes
+  {
+    const lively = createPeople(assets, shiraz), here = new Vector3(-90, 0, 186), sat = new Set(), talked = new Set(), acted = new Set(), clothes = new Set();
+    const van = new Vector3(-94, 0, 400), slides = [];
+    let clock = 0, hits = 0, frames = 0, most = 0, jump = 0;
+    const was = new Map();
+    for (let t = 0; t < 110; t += dt) {
+      // Files arrive between the frames
+      if (Math.round(t / dt) % 10 === 0) await new Promise(resolve => setTimeout(resolve, 1));
+      // A car keeps driving down the street
+      van.z = 400 - ((t * 9) % 400);
+      lively.update(dt, clock += dt * 1000, here, undefined, [van], undefined, undefined, 10.5 + t / 60);
+      const shown = lively.crowd.filter(p => p.self);
+      most = Math.max(most, shown.length);
+      for (const person of was.keys()) if (!person.self) was.delete(person);
+      for (const person of shown) {
+        const { self, position } = person, seated = (self.lead ? self.lead.at : self.at)?.seat;
+        acted.add(self); clothes.add(self.dress);
+        if (person.saying) talked.add(self);
+        const before = was.get(person);
+        if (before?.self === self) jump = Math.max(jump, before.position.distanceTo(position));
+        was.set(person, { self, position: position.clone() });
+        if (seated) { sat.add(self); continue; }
+        frames++;
+        collide(spot.copy(position), spot, slip.set(0, 0, 0));
+        if (spot.distanceTo(position) > 0.02 && !self.at && self.path[self.next + 1]) slides.push(`${position.x.toFixed(1)}, ${position.z.toFixed(1)}`);
+        for (const other of shown) if (other !== person && other.position.distanceTo(position) < 0.3) hits++;
+      }
+    }
+    console.log(`residents near Zand: up to ${most} at once, ${acted.size} in all, ${sat.size} sat down, ${talked.size} spoke, longest step ${jump.toFixed(2)} m, too close ${(hits / frames * 100).toFixed(2)}%, touching walls ${(slides.length / frames * 100).toFixed(2)}% ${[...new Set(slides)].slice(0, 5).join("; ")}`);
+    assert(most > 8 && acted.size > 15, "the street is alive");
+    assert(talked.size > 3, "people talk");
+    assert(jump < 0.35, "nobody jumps");
+    assert(hits / frames < 0.02, "people keep apart");
+    assert(slides.length / frames < 0.01, "people keep off walls");
+    const someone = lively.crowd.find(p => p.self && !p.self.lead);
+    someone.greet();
+    assert(someone.greeting && someone.translation && someone.self.met === 1, "a resident answers");
+    lively.alarm(someone.position, 4);
+    assert(lively.crowd.some(p => p.self?.alert), "a crash turns heads");
+  }
 
   // The car stops at people
   const scene = new Scene(), root = new Object3D();

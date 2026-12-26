@@ -8,7 +8,7 @@ import { plantLamps } from "../../environment/lamps";
 import { faceted, plantBushes, plantPalms, plantRoses, plantSpires, plantStreetTrees } from "../../environment/lowpoly";
 import type { StreetMaterials } from "./neighborhood";
 import { glowing, lamplit } from "../../environment/night";
-import { bayBlocks, type Bay } from "../../vehicles/parked";
+import type { Bay } from "../../vehicles/parked";
 import { hotelSign } from "./signs";
 import type { XZ } from "./street";
 import { buildWater } from "../../environment/water";
@@ -56,7 +56,6 @@ export const hotelBlocks: Block[] = [
   ...SOFAS.flatMap(([x, z]) => [box(x - 0.95, x + 0.95, z + 0.85, z + 1.75, 0.46), box(x - 0.95, x + 0.95, z - 1.75, z - 0.85, 0.46), box(x - 0.5, x + 0.5, z - 0.3, z + 0.3, 0.42)]),
   { ...box(POOL.x - POOL.width / 2 - 0.35, POOL.x + POOL.width / 2 + 0.35, POOL.z - POOL.length / 2 - 0.35, POOL.z + POOL.length / 2 + 0.35, 0.42), basin: { rim: 0.33, floor: -0.05 } },
   ...LAMPS.map(({ x, z }) => ({ x, z, radius: 0.13 })), ...[...PALMS, ...TREES].map(([x, z]) => ({ x, z, radius: 0.2 })), ...FLAGS.map(([x, z]) => ({ x, z, radius: 0.08 })),
-  ...CARS.flatMap(bayBlocks),
 ];
 
 export const hotelMap: City["map"] = [

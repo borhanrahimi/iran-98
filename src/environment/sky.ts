@@ -21,6 +21,8 @@ export function buildSky(scene: T.Scene, clock: Clock) {
         vDirection = position;
         // Centred on the camera, so no walk can reach its edge
         gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0);
+        // Behind everything, also mountains farther off than the dome is wide
+        gl_Position.z = gl_Position.w * 0.9999999;
       }`,
     fragmentShader: /* glsl */ `
       uniform float clock, night;

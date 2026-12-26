@@ -22,6 +22,8 @@ const EARLY = 0.13, LATE = 0.1;
 const HOP = 1.25, HIGH = 3.1, HANG = 1.96;
 /** A second press in mid-air pushes off a wall, this often before landing. */
 const KICKS = 2;
+/** Steepest ground anybody can walk up: 45 degrees. */
+const STEEP = 1;
 
 /** Split a frame at the point where exponential easing falls below the speed cap. */
 function turnStep(angle: number, dt: number, turnSpeed: number) {
@@ -32,11 +34,11 @@ function turnStep(angle: number, dt: number, turnSpeed: number) {
   return Math.sign(angle) * (remaining - eased);
 }
 
-export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
+export function createPlayer(assets: Assets, { spawn, bounds, blocks, land }: City) {
   const rig = assets.person({ shirt: 0x202028 }, ...spawn);
   const { body } = rig;
   const position = body.position;
-  const collide = createCollider(blocks, undefined, STEP), street = createGround(blocks), walls = createLedges(blocks);
+  const collide = createCollider(blocks, undefined, STEP, land), street = createGround(blocks, land), walls = createLedges(blocks, land);
   /** Parked cars move between visits, so they have their own footprints. */
   let cars: { collide: Footprint; ground: typeof street; ledges: typeof walls } | undefined;
   /** Highest thing to stand on, in the street or on a car. */
@@ -67,10 +69,11 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
   const velocity = new Vector3(), desired = new Vector3(), previous = new Vector3();
 
   /** Puts the player at rest on the street. */
-  function settle(x: number, z: number) {
-    position.set(x, 0, z);
+  function settle(x: number, z: number, y?: number) {
+    position.set(x, land?.height(x, z, y) ?? 0, z);
     velocity.setScalar(0);
-    level = motion.rise = motion.surge = motion.impact = motion.tread = sinceGround = 0;
+    level = position.y;
+    motion.rise = motion.surge = motion.impact = motion.tread = sinceGround = 0;
     motion.airborne = motion.climb.on = wet = moving = held = false;
     climb = undefined;
     kicks = 0;
@@ -125,6 +128,11 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     crowd?.(previous, position, velocity);
     collide(previous, position, velocity);
     cars?.collide(previous, position, velocity);
+    if (land && !motion.airborne) {
+      // A mountainside too steep to walk up
+      const way = Math.hypot(position.x - previous.x, position.z - previous.z), rise = land.height(position.x, position.z, level) - land.height(previous.x, previous.z, level);
+      if (way > 1e-4 && rise > way * STEEP) { position.x = previous.x; position.z = previous.z; velocity.multiplyScalar(0.5); }
+    }
     fall(dt, jump);
     resting = !steering && !jump && !motion.airborne && !wet && !busy && velocity.lengthSq() < 0.01;
     motion.surge = dt && !motion.airborne ? (Math.hypot(velocity.x, velocity.z) - before) / dt : 0;
@@ -271,13 +279,13 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
 
   /** Follows the car while its driver figure stands in for the player. */
   function ride(pos: Vector3, heading: number) {
-    settle(pos.x, pos.z);
+    settle(pos.x, pos.z, pos.y + 1);
     body.rotation.y = heading;
     body.visible = false;
   }
 
   function stepOut(pos: Vector3, heading = body.rotation.y) {
-    settle(pos.x, pos.z);
+    settle(pos.x, pos.z, pos.y + 1);
     body.rotation.y = heading;
     body.visible = true;
     animate(0, 0, true);
@@ -291,7 +299,7 @@ export function createPlayer(assets: Assets, { spawn, bounds, blocks }: City) {
     get visible() { return body.visible; },
     update, ride, stepOut,
     /** Footprints of the parked cars, which can be climbed on too. */
-    avoid(blocks: Block[]) { cars = { collide: createCollider(blocks, undefined, STEP), ground: createGround(blocks), ledges: createLedges(blocks) }; },
+    avoid(blocks: Block[]) { cars = { collide: createCollider(blocks, undefined, STEP, land), ground: createGround(blocks, land), ledges: createLedges(blocks, land) }; },
     share(people: Footprint) { crowd = people; },
   };
 }
