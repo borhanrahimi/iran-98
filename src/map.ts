@@ -56,6 +56,7 @@ export function createMaps(city: City) {
     toggle.setAttribute("aria-expanded", String(!list.hidden));
   };
   side.append(toggle, title, list, help);
+  if (city.credit) { const credit = document.createElement("small"); credit.textContent = city.credit; screen.append(credit); }
   screen.append(sheet, side);
   document.body.append(radar, screen);
   const small = radar.getContext("2d")!, big = sheet.getContext("2d")!;

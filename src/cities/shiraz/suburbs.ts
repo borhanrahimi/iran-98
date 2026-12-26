@@ -137,7 +137,7 @@ export function buildSuburbs(parent: T.Object3D, m: StreetMaterials, clock: Cloc
   // The blind back of the bazaar
   const back: T.BufferGeometry[] = [box(BACK, 0, 4.6)];
   for (let z = BACK.z0 + 7; z < BACK.z1 - 1; z += 4) back.push(block(0.3, 4.6, 0.7, BACK.x0 - 0.05, 0, z), block(0.24, 0.3, 4, BACK.x0 - 0.02, 4.1, z));
-  solid(root, worldUV(merge(back), 2), m.brick);
+  solid(root, tint(worldUV(merge(back), 2), 0xffffff), m.brick);
 
   // Far houses and trees, block by block
   const far = skylineMaterial();

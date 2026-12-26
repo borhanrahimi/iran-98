@@ -126,6 +126,10 @@ Rendering pass for milestone 5. Compare both quality settings at 1280 × 720. Pr
 
 ![Hafezieh before and after the graphics pass](docs/images/graphics/entrance.jpg)
 
+Rebuilding on real geography, after phase 25: roads, river, heights and landmarks now follow surveyed data at 1 : 7, with new houses, pavements, traffic circuits, night lighting, Vakil Mosque and Afif Abad Garden. What is done, what is open and the speed on two graphics chips are in [docs/RECONSTRUCTION.md](docs/RECONSTRUCTION.md). Open: brighter bridges at night, the bare ground around the bazaar, more people outside Hafezieh, and retiring the classic street grid.
+
+![The whole city on the map](docs/images/rebuild/map.jpg)
+
 26. **Progress and economy.** Save and restore a multi-stop mission, player position and vehicle state across a reload. Add paid taxi jobs, bazaar deliveries, a toman balance, shops for food and clothes, car upgrades and ownership of apartments and garages. Check that reloading cannot duplicate payments.
 
 27. **Interiors.** Start with a tea house and a supermarket, then homes and traditional restaurants. Verify entry, exit, camera clearance and return positions on foot and near a parked car.

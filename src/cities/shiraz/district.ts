@@ -104,8 +104,8 @@ export const districtCars: Bay[] = [
 const setting = {
   rows: treeRows, lamps: LAMPS.map(({ x, z }): XZ => [x, z]), cars: districtCars.map(({ x, z }): XZ => [x, z]), doors: [],
   corners: [
-    { at: [kerbX(-39.8) + 1.0, -39.8] as XZ, ways: [{ persian: "ارگ کریم‌خان", english: "Arg of Karim Khan", arrow: "ahead" as const }, { persian: "خیابان حافظ", english: "Hafez Street", arrow: "right" as const }, { persian: "هتل چمران", english: "Chamran Grand Hotel", arrow: "right" as const }] },
-    { at: [kerbX(14.1) + 0.8, 14.1] as XZ, ways: [{ persian: "حافظیه", english: "Hafezieh", arrow: "ahead" as const }, { persian: "ارگ کریم‌خان", english: "Arg of Karim Khan", arrow: "ahead" as const }] },
+    { at: [kerbX(-39.8) + 1.0, -39.8] as XZ, ways: [{ persian: "دروازه قرآن", english: "Quran Gate", arrow: "ahead" as const }, { persian: "خیابان حافظ", english: "Hafez Street", arrow: "right" as const }, { persian: "هفت‌تنان", english: "Haft Tanan", arrow: "right" as const }] },
+    { at: [kerbX(14.1) + 0.8, 14.1] as XZ, ways: [{ persian: "حافظیه", english: "Hafezieh", arrow: "ahead" as const }, { persian: "دروازه قرآن", english: "Quran Gate", arrow: "ahead" as const }] },
   ],
 };
 

@@ -96,6 +96,8 @@ for (const lot of lots) {
   else homes.push({ ...door, people: (kind === "modern" ? 2 : 1) + (style % (kind === "old" ? 2 : 3)) + (Math.hypot(lot.x - 10, lot.z) < 240 ? 2 : 0) });
 }
 for (const { extras } of stretches) for (const { x, z, turn, what } of extras) if (what === "bench") places.push({ doing: "sit", x: x + Math.sin(turn) * 0.42, z: z + Math.cos(turn) * 0.42, turn, seat: 0.45, what: ["نیمکت", "a bench"] });
+/** The shops, offices and benches of the older street grid, which the city on real geography does not have. */
+export const gridPlaces: ReadonlySet<Place> = new Set(places);
 const park: Say = ["پارک آزادی", "Azadi Park"], shrine: Say = ["شاهچراغ", "Shah Cheragh"], hafez: Say = ["حافظیه", "Hafezieh"], saadi: Say = ["سعدیه", "Saadi's tomb"], eram: Say = ["باغ ارم", "Eram Garden"];
 /** Several people at once, each on a spot of their own around a point. */
 const ring = (doing: Doing, [x, z]: XZ, r: number, n: number, what: Say, fame: number, hours?: Place["hours"]) => {

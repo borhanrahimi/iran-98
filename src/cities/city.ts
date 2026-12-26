@@ -127,6 +127,8 @@ export interface City {
   airport?: { desk: [x: number, z: number]; arrival: [x: number, z: number] };
   /** A picture of the land for the map, drawn below the outlines, and the ground it covers. */
   chart?: () => { image: CanvasImageSource; x: number; z: number; width: number; depth: number };
+  /** Who made the map data, shown on the full map. */
+  credit?: string;
   /** Ground outlines for the map, drawn in order. */
   map: { kind: Ground; points: [x: number, z: number][] }[];
   /** Named spots. Entering `radius` shows the name; the map lists them as destinations. Under a roof the street sounds distant. */

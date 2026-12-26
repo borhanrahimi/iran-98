@@ -4,7 +4,9 @@ How the Shiraz level is laid out, how the map and directions work, and how to ad
 
 ## Is it the real Shiraz?
 
-The game map is accurate to the game world: it is drawn from the same positions as the buildings, and a test compares the two. The world itself is a small, invented version of Shiraz. In the real city Vakil Bazaar lies south-west of Hafezieh, well over a kilometre away. Here it is about 80 m south of the spawn point, so the walk stays short. Treat street shapes, distances and shop names as fiction.
+Yes, at one seventh of its size. Main roads, the Khoshk river, the airport runways and the heights of the land come from surveyed data, and the landmarks stand at their real coordinates, projected around the tomb of Hafez. Where the models are larger than the real place at this scale they are shifted by a few meters. Side streets, houses and shops are invented. [RECONSTRUCTION.md](RECONSTRUCTION.md) lists every coordinate, shift and approximation.
+
+Map data © OpenStreetMap contributors, available under the Open Database License.
 
 The look follows photographs of the real city. The main street borrows from Zand Boulevard: a planted median with bitter oranges and palms, two-armed lamps with strings of bulbs, striped kerbs, blue road signs and yellow taxis. The houses are flat-roofed brick and stone apartments with ribbon windows, shops, evaporative coolers and water tanks. The Arg copies the real wall height of 12 m and 14 m towers, but stands at the end of this street and cannot be entered.
 
@@ -18,9 +20,11 @@ The look follows photographs of the real city. The main street borrows from Zand
 | Arg of Karim Khan | ارگ کریم‌خان | Fortress wall, patterned towers and the tiled picture of Rostam, at the north end of the boulevard |
 | Vakil Bazaar | بازار وکیل | Vaulted lane of shops and a domed crossroads with a fountain, carpets and Haj Rahim |
 | Caravanserai | کاروانسرا | Open court behind the bazaar with a pool, orange trees and day beds. A stair on its west wall leads to the roof |
-| Chamran Grand Hotel | هتل بزرگ چمران | A white twin tower of 21 floors with sloping peaks, east of the garden, reached from the crossing on the east street. Forecourt with a pool, and a lobby with reception, cafe and sofas that can be walked into. The upper floors are scenery |
+| Chamran Grand Hotel | هتل بزرگ چمران | A white twin tower of 21 floors with sloping peaks, beside Chamran Boulevard on the north-east bank of the river. Forecourt with a pool, and a lobby with reception, cafe and sofas that can be walked into. The upper floors are scenery |
+| Vakil Mosque | مسجد وکیل | Court with a pool and a prayer hall of twisted columns, west of the bazaar |
+| Afif Abad Garden | باغ عفیف‌آباد | Walled garden with a long pool and a mansion |
 
-The hotel is named after the real one on Chamran Boulevard. Its tower, glass lift, orange stone base and red sign follow photographs of it. The forecourt, lobby, number of floors and position are inventions.
+The hotel is named after the real one on Chamran Boulevard. Its tower, glass lift, orange stone base and red sign follow photographs of it. The forecourt, lobby and number of floors are inventions.
 
 Every shop front and bazaar stall has its own name and colours. They sell spices, carpets, fabric, copper, ceramics, and nuts and sweets. They are scenery; nothing can be bought yet.
 

@@ -48,7 +48,8 @@ export function skylineMaterial() {
 }
 
 /** Roofs of the old quarter around the bazaar, seen from the caravanserai's roof: low brick houses, small domes and one wind tower. */
-export function buildOldQuarter(parent: T.Object3D, m: StreetMaterials) {
+/** `within` leaves out houses that would stand outside the ground of the bazaar. */
+export function buildOldQuarter(parent: T.Object3D, m: StreetMaterials, within?: (x: number, z: number, room: number) => boolean) {
   const root = new T.Object3D(), rnd = random(1179), walls: T.BufferGeometry[] = [], roofs: T.BufferGeometry[] = [], dark: T.BufferGeometry[] = [];
   const [ox, oz] = inBazaar(0, 0);
   root.position.set(ox, 0, oz);
@@ -61,6 +62,7 @@ export function buildOldQuarter(parent: T.Object3D, m: StreetMaterials) {
     if ((Math.abs(cx) < inner + half && cz < 68 + half) || (cz < 12 && Math.abs(cx) > 14)) continue;
     // Nor the streets round the old quarter
     const [wx, wz] = [ox + cx * Math.cos(TURN) + cz * Math.sin(TURN), oz - cx * Math.sin(TURN) + cz * Math.cos(TURN)];
+    if (within && !within(wx, wz, 6.6)) continue;
     if (wz > 144 || (wx > -20 && wx < 19) || wx > 106) continue;
     const h = 3.4 + rnd() * 1.5, w = 8.4 + rnd() * 1.4;
     walls.push(block(w, h, w, cx, 0, cz), block(w + 0.1, 0.5, 0.3, cx, h, cz - w / 2 + 0.15), block(w + 0.1, 0.5, 0.3, cx, h, cz + w / 2 - 0.15), block(0.3, 0.5, w, cx - w / 2 + 0.15, h, cz), block(0.3, 0.5, w, cx + w / 2 - 0.15, h, cz));

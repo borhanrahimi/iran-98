@@ -48,6 +48,37 @@ export function floodlit<M extends T.Material>(material: M) {
   return material;
 }
 
+/**
+ * Lights a landmark from lamps at its foot, strongest near the ground and gone `high` meters up. `foot` is the height of the ground.
+ * It only changes the materials, so it needs no light sources and no extra draw calls.
+ */
+export function uplight(root: T.Object3D, foot: number, high: number, strength = 0.55) {
+  const lit = new Map<T.Material, T.Material>();
+  const change = (source: T.Material) => {
+    if (!(source instanceof T.MeshStandardMaterial) || source.transparent) return source;
+    const known = lit.get(source);
+    if (known) return known;
+    const copy = source.clone(), before = source.onBeforeCompile, key = source.customProgramCacheKey;
+    copy.customProgramCacheKey = () => `${key.call(source)} uplight`;
+    copy.onBeforeCompile = (shader, renderer) => {
+      before.call(source, shader, renderer);
+      Object.assign(shader.uniforms, { night: NIGHT, upFoot: { value: foot }, upHigh: { value: high }, upStrength: { value: strength } });
+      const own = /uniform float night;/.test(shader.fragmentShader) ? "" : "\nuniform float night;";
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <project_vertex>", `#include <project_vertex>
+        vec4 upAt = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          upAt = instanceMatrix * upAt;
+        #endif
+        vUp = (modelMatrix * upAt).y;`);
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>${own}\nvarying float vUp;\nuniform float upFoot, upHigh, upStrength;`)
+        .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n{ float up = clamp(1.0 - (vUp - upFoot) / upHigh, 0.0, 1.0) * smoothstep(-0.1, 0.5, vUp - upFoot); totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.74, 0.44) * up * upStrength * night; }");
+    };
+    lit.set(source, copy);
+    return copy;
+  };
+  root.traverse((part) => { if (part instanceof T.Mesh) part.material = Array.isArray(part.material) ? part.material.map(change) : change(part.material); });
+}
+
 /** Light on the ground: brightens whatever is already drawn there. The plane spans -1 to 1 in X and Z. */
 export function lightPool(strength: number, shape: "round" | "beam" = "round") {
   return new T.ShaderMaterial({

@@ -7,16 +7,12 @@ const SURFACES: Partial<Record<Ground, Surface>> = { road: "asphalt", park: "gra
 /** Finds the surface at a spot from the same outlines the map is drawn with. */
 export function createSurface({ map }: Pick<City, "map">) {
   // Outlines are kept by the square they reach into, the last drawn first
-  const CELL = 12, squares = new Map<number, typeof map>(), boxes = map.map(({ points }) => {
-    const xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
-    return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
-  });
-  const near = (x: number, z: number) => {
-    const i = Math.floor(x / CELL), j = Math.floor(z / CELL), key = i * 65536 + j;
-    let list = squares.get(key);
-    if (!list) squares.set(key, list = map.filter((_, k) => { const [x0, x1, z0, z1] = boxes[k]; return x1 >= i * CELL && x0 <= (i + 1) * CELL && z1 >= j * CELL && z0 <= (j + 1) * CELL; }).reverse());
-    return list;
-  };
+  const CELL = 12, squares = new Map<number, typeof map>(), none: typeof map = [];
+  for (let k = map.length - 1; k >= 0; k--) {
+    const xs = map[k].points.map(([x]) => x), zs = map[k].points.map(([, z]) => z), i1 = Math.floor(Math.max(...xs) / CELL), j1 = Math.floor(Math.max(...zs) / CELL);
+    for (let i = Math.floor(Math.min(...xs) / CELL); i <= i1; i++) for (let j = Math.floor(Math.min(...zs) / CELL); j <= j1; j++) { const key = i * 65536 + j, list = squares.get(key); if (list) list.push(map[k]); else squares.set(key, [map[k]]); }
+  }
+  const near = (x: number, z: number) => squares.get(Math.floor(x / CELL) * 65536 + Math.floor(z / CELL)) ?? none;
   return (x: number, z: number): Surface => {
     for (const { kind, points } of near(x, z)) {
       let inside = false;

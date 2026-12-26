@@ -16,7 +16,7 @@ export function createNavigator(city: City) {
 function surveyCity(city: City) {
   const { minX, maxX, minZ, maxZ } = city.bounds, { land } = city;
   /** Grid step in meters: coarser in a very large city. */
-  const CELL = (maxX - minX) * (maxZ - minZ) > 8e6 ? 2 : 1;
+  const CELL = (maxX - minX) * (maxZ - minZ) > 16e6 ? 2 : 1;
   const columns = Math.floor((maxX - minX) / CELL) + 1, rows = Math.floor((maxZ - minZ) / CELL) + 1, size = columns * rows;
   const roads = city.map.filter(({ kind }) => kind === "road").map(({ points }) => points);
   const paths = city.map.filter(({ kind }) => kind === "paved" || kind === "bazaar").map(({ points }) => points);

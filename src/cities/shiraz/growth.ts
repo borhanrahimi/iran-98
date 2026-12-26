@@ -1,9 +1,9 @@
 import { random } from "../../environment/kit";
 import type { XZ } from "./street";
-import { areaAt, curve, EXTENT, mains, noise, placed as sites, RIVER, riverAt, rounds, runway, soil as height, type Area, type Quarter } from "./geography";
+import { DELGOSHA as delgosha, areaAt, curve, EXTENT, mains, noise, placed as sites, RIVER, riverAt, rounds, runway, soil as height, type Area, type Quarter } from "./geography";
 
 const rivers = [RIVER];
-export const delgosha = { x: 223, z: 96, width: 62, depth: 41, turn: -0.36 };
+export { delgosha };
 const slope = (x: number, z: number): XZ => [(height(x + 8, z) - height(x - 8, z)) / 16, (height(x, z + 8) - height(x, z - 8)) / 16];
 const steep = (x: number, z: number) => Math.hypot(...slope(x, z));
 
@@ -40,7 +40,7 @@ for (const { line, half } of rivers) for (const [x, z] of line) disc(x, z, half 
 for (const { line, half } of mains) for (const [x, z] of line) disc(x, z, half + PAVE(half), 1);
 for (const { x, z, r } of rounds) disc(x, z, r + 3, 1);
 for (const s of [...sites, delgosha]) over({ ...s, width: s.width + 11, depth: s.depth + 11 }, (at) => void (at >= 0 && !taken[at] && (taken[at] = 3)));
-for (const [x, z] of curve(runway.line, 8)) disc(x, z, runway.half + 30, 3);
+for (const line of runway.lines) for (const [x, z] of curve(line, 8)) disc(x, z, runway.half + 30, 3);
 
 // Streets grow like branches. Each main road sends out side streets on both sides, and these send out more. A street follows
 // the grain of its neighbourhood and of the slope, and ends where it meets another one, leaves the neighbourhood or simply stops.
@@ -68,7 +68,7 @@ function grain(x: number, z: number, going: number, { kind, turn }: Area) {
   const angle = Math.atan2(s, c) / 4 + bend * noise(x, z, 38, 12);
   return angle + Math.round((going - angle) / (Math.PI / 2)) * (Math.PI / 2);
 }
-const fits = (x: number, z: number) => { const at = useOf(x, z), slopeHere = steep(x, z); return riverAt(x, z) > 32 && at !== 2 && at !== 3 && slopeHere < 0.3; };
+const fits = (x: number, z: number) => { const at = useOf(x, z), slopeHere = steep(x, z); return riverAt(x, z) > RIVER.half + RIVER.bank + 5 && at !== 2 && at !== 3 && slopeHere < 0.3; };
 export const streets: Way[] = [];
 {
   const rnd = random(1398), STEP = 5, queue: { way: Way; id: number; depth: number }[] = mains.filter(({ kind }) => kind !== "mountain" && kind !== "highway" && kind !== "rural").map((w) => ({ way: w, id: mains.indexOf(w), depth: 0 }));

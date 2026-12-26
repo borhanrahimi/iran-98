@@ -311,7 +311,7 @@ export function buildHotel(parent: T.Object3D, m: StreetMaterials, clock: Clock)
     for (let i = 0; i < 11; i++) { const a = i * 2.4, lift = 0.5 + (i % 4) * 0.22; put(faceted(at(new T.ConeGeometry(0.1, 1.2, 4).scale(1, 1, 0.25).translate(0, 0.6, 0).rotateX(lift).rotateY(a), x, 0.5, z)), i % 2 ? 0x3f7f3a : 0x5a9a45, 0.15, inside); }
   }
 
-  solid(parent, worldUV(merge(walls), 3), m.facade);
+  solid(parent, tint(worldUV(merge(walls), 3), 0xffffff), m.facade);
   // The camera only feels for the plain walls, not for every ornament
   solid(parent, merge(detail), m.homes).layers.set(DETAIL_LAYER);
   // The lamps in here burn all day

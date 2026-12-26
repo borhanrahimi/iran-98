@@ -1,7 +1,7 @@
 import * as T from "three";
 import type { Block, City } from "../city";
 import { block } from "../../environment/architecture";
-import { at, merge, random, solid, worldUV, type Clock, type Place } from "../../environment/kit";
+import { at, merge, random, solid, tint, worldUV, type Clock, type Place } from "../../environment/kit";
 import { plantLamps } from "../../environment/lamps";
 import { plantBushes, plantPalms, plantRoses, plantStreetTrees } from "../../environment/lowpoly";
 import { Model } from "../../environment/model";
@@ -136,7 +136,7 @@ export function buildWest(parent: T.Object3D, m: StreetMaterials, clock: Clock) 
   b.box(bx - 0.07, bx + 0.07, bz - 0.2, bz + 0.02, 0.75, 3.35, 0xe0a83a);
   for (const { x, z, turn } of cultureBenches) { const s = Math.cos(turn); b.box(x - 0.9, x + 0.9, z - 0.26, z + 0.26, 0.4, 0.07, 0x8a5a38).box(x - 0.9, x + 0.9, z - s * 0.24 - 0.03, z - s * 0.24 + 0.03, 0.55, 0.4, 0x8a5a38); for (const d of [-0.75, 0.75]) b.box(x + d - 0.04, x + d + 0.04, z - 0.24, z + 0.24, 0, 0.4, 0x2c3138); }
   b.build(park, m.homes);
-  solid(park, worldUV(merge([block(0.3, 2.2, PS - PN, PE - 0.15, 0, (PN + PS) / 2), block(PE - PW - 5, 2.2, 0.3, (PE + PW + 5) / 2, 0, PS - 0.15)]), 2), m.brick);
+  solid(park, tint(worldUV(merge([block(0.3, 2.2, PS - PN, PE - 0.15, 0, (PN + PS) / 2), block(PE - PW - 5, 2.2, 0.3, (PE + PW + 5) / 2, 0, PS - 0.15)]), 2), 0xffffff), m.brick);
   plantStreetTrees(park, m.leafy, m.painted, TREES.filter((_, i) => i % 4).map(([x, z]) => ({ x, z, turn: curl(), scale: 0.85 + rnd() * 0.35 })));
   plantStreetTrees(park, m.leafy, m.painted, TREES.filter((_, i) => i % 4 === 0).map(([x, z]) => ({ x, z, turn: curl(), scale: 0.85 + rnd() * 0.3 })), true);
   plantRoses(park, m.leafy, m.petals, Array.from({ length: 24 }, (_, i): Place => ({ x: bx + Math.cos(i * 0.2618) * 3.7, y: 0.04, z: bz + Math.sin(i * 0.2618) * 3.7, turn: curl(), scale: 0.6 + rnd() * 0.3 })));

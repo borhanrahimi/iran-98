@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Block, City } from "../city";
-import { archWall, at, merge, random, solid, worldUV, type Clock, type Place } from "../../environment/kit";
+import { archWall, at, merge, random, solid, tint, worldUV, type Clock, type Place } from "../../environment/kit";
 import { plantFruitTrees, plantPalms, plantRoses, plantSpires } from "../../environment/lowpoly";
 import { Model } from "../../environment/model";
 import * as tex from "../../environment/textures";
@@ -136,7 +136,7 @@ export function buildEram(parent: T.Object3D, m: StreetMaterials, clock: Clock) 
   for (const s of [-1, 1]) for (let z = 27.6; z < 53; z += 0.95) if (Math.abs(z - 40) > 1.2) roses.push({ x: MID + s * 6.95, y: 0.02, z, turn: rnd() * 6, scale: 0.62 + rnd() * 0.24 });
   plantRoses(root, m.leafy, m.petals, roses);
 
-  solid(root, worldUV(merge(brick), 2), m.brick);
+  solid(root, tint(worldUV(merge(brick), 2), 0xffffff), m.brick);
   const floral = tex.floralTexture();
   solid(root, merge(tiled), new T.MeshStandardMaterial({ map: floral, roughness: 0.4, emissive: 0xffffff, emissiveMap: floral, emissiveIntensity: 0.12, side: T.DoubleSide }));
   solid(root, worldUV(merge(stone), 2), m.stone);

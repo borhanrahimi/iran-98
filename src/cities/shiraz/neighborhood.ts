@@ -26,7 +26,8 @@ import { aged } from "../../environment/ground";
 import { buildSky, SKY } from "../../environment/sky";
 import { buildDistrict, districtBlocks, districtCars, districtMap, isJunction, LAMPS } from "./district";
 import { buildHumps } from "./road";
-import { buildHotel, HOTEL, hotelBlocks, hotelCars, hotelMap } from "./hotel";
+import { buildHaftTanan, haftTananBlocks, haftTananMap } from "./hafttanan";
+import { buildHotel, hotelBlocks, hotelCars, hotelMap } from "./hotel";
 import { bend, buildStreet, followBend, groundShape, ORIGIN, pier, starScreen, STREET, streetHouseMap, streetTrees, strip, TURN, world, type XZ } from "./street";
 import * as tex from "../../environment/textures";
 import { buildWater, MONUMENT } from "../../environment/water";
@@ -109,15 +110,17 @@ export function parkedCars() { return [...STREET_CARS, ...districtCars, ...hotel
 /** Every parked car that can be driven, next to those made in parts. */
 export const garage = [GARAGE.hatchback, GARAGE.paykan, ...PATROLS.map(({ spec }) => spec), ...JAVANANS.map(({ spec }) => spec), ...parkedCars().map(({ kind }) => specFor(kind))];
 /** Parking bays to avoid when planning a walk, including the curved kerb. */
-export const parking = [
+const streetParking = [
   ...carBlocks(GARAGE.hatchback, ...world(CAR.x, CAR.z), CAR.turn + TURN),
   ...carBlocks(GARAGE.paykan, ...world(PAYKAN.x, PAYKAN.z), PAYKAN.turn + TURN),
   ...[...PATROLS.filter(p => !p.east), ...JAVANANS]
     .flatMap(({ at, spec }) => carBlocks(spec, ...world(at.x, at.z), at.turn + TURN)),
   ...STREET_CARS.flatMap(({ x, z, turn, kind }) => carBlocks(specFor(kind), ...world(x, z), turn + TURN + Math.atan(bend(z).slope))),
-  ...[...districtCars, ...hotelCars].flatMap(({ x, z, turn, kind }) => carBlocks(specFor(kind), x, z, turn)),
+  ...districtCars.flatMap(({ x, z, turn, kind }) => carBlocks(specFor(kind), x, z, turn)),
   ...PATROLS.filter(p => p.east).flatMap(({ at }) => carBlocks(GARAGE.patrol, at.x, at.z, at.turn)),
 ];
+export const hotelParking = hotelCars.flatMap(({ x, z, turn, kind }) => carBlocks(specFor(kind), x, z, turn));
+export const parking = [...streetParking, ...hotelParking];
 /** The big shade tree, in world coordinates. It stands on the wide pavement, clear of the road and the way to the gate. */
 const TREE: XZ = [6.2, 10.4];
 const TUBS: XZ[] = [[2.55, 1.3], [6.95, 1.9], [3.35, -8.6], [9.9, -8.6]];
@@ -149,13 +152,13 @@ const WALLS = { street: 2.54, pier: 2.91, gate: 6.2, far: 2.74, name: 3.29, corn
 
 const CORNER = strip([25.6, 23.9], [30.2, 23.3], 0.5);
 /** Solid footprints the player walks around. They follow the constants that place the scenery. */
-export const blocks: Block[] = [
+const ownBlocks: Block[] = [
   ...wallLine.slice(1).map((end, i) => topped(strip(wallLine[i], end, 0.6), WALLS.street)), ...wallLine.slice(1).map(([x, z]): Block => ({ x, z, width: 0.56, depth: 0.7, turn: TURN, top: WALLS.pier })),
   topped(strip(gate(0, 0), gateEnd, 0.85), WALLS.name), topped(strip(gate(0, 0), gate(0.86, 0), 0.9), WALLS.corner), topped(strip(gate(0.95, 0.95), gate(GATE_LENGTH, 0.95), 1.3), WALLS.bed),
   topped(strip(gateEnd, [EAST, NORTH], 0.6), WALLS.far), topped(strip(wallEnd, [EAST, NORTH], 0.6), WALLS.far), topped(onStreet(WALL_X, WALL_FROM, 1, 1), WALLS.gate),
-  round(TREE, 0.5), ...benchBlocks, ...cartBlocks, ...boulevardBlocks, ...argBlocks,
+  round(TREE, 0.5), ...benchBlocks, ...cartBlocks, ...boulevardBlocks,
   ...Array.from({ length: 14 }, (_, i) => onStreet(STREET.west - 3, 45 - i * 10, 7, 12)), onStreet(17.4, 33.2, 9.4, 27.4),
-  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...districtBlocks, ...hotelBlocks,
+  ...streetTrees.map(([x, z]) => round(world(x, z), 0.2)), ...districtBlocks,
   // Garden wall between the corner houses of the square
   CORNER,
   { x: POOL.x, z: POOL.z, width: POOL.width + 0.7, depth: POOL.length + 0.7, turn: 0, top: 0.2, basin: { rim: 0.33, floor: -0.1 } },
@@ -164,6 +167,7 @@ export const blocks: Block[] = [
   ...coreFurniture,
   ...TUBS.map((p) => round(p, 0.5, WALLS.tub)), ...FRUIT.map((p) => round(p, 0.2)),
 ];
+export const blocks: Block[] = [...ownBlocks, ...argBlocks, ...hotelBlocks];
 
 const lawns: XZ[][] = [
   [[-2.3, -2.4], [-1.3, -2.6], [1.1, -9.2], [1.1, -27], [-11.4, -27], [-5.6, -11.5]],
@@ -183,15 +187,19 @@ export const streetMap: City["map"] = [
   { kind: "building", points: alongStreet(13, 22, 46, 20) }, ...streetHouseMap,
   ...districtMap,
 ];
-export const gardenMap: City["map"] = [
-  ...hotelMap,
+const ownMap: City["map"] = [
   ...boulevardMap,
-  ...argMap,
   { kind: "garden", points: [GATE, gateEnd, [EAST, NORTH], ...[...wallLine].reverse()] },
   ...lawns.map((points) => ({ kind: "park" as const, points })),
   { kind: "water", points: [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]): XZ => [POOL.x + (x * POOL.width) / 2, POOL.z + (z * POOL.length) / 2]) },
   { kind: "landmark", points: Array.from({ length: 16 }, (_, i): XZ => [PAVILION.x + 5 * Math.cos((i * Math.PI) / 8), PAVILION.z + 5 * Math.sin((i * Math.PI) / 8)]) },
 ];
+export const gardenMap: City["map"] = [...hotelMap, ...argMap, ...ownMap];
+/** The streets around Hafezieh by themselves, with the garden of Haft Tanan where the earlier city has its hotel. */
+export const quarter = { blocks: [...ownBlocks, ...haftTananBlocks], map: [...haftTananMap, ...ownMap], parking: streetParking };
+
+/** The guests' cars on the forecourt of the hotel. */
+export const parkHotelCars = (parent: T.Object3D) => parkBays(parent, hotelCars, 22, plates);
 
 /** Builds the city around the hand-made streets. May return a function that moves it. */
 export type Surroundings = (parent: T.Object3D, m: StreetMaterials, clock: Clock, scene: T.Scene) => ((dt: number, eye: T.Vector3) => void) | void;
@@ -240,8 +248,11 @@ function buildPortal(parent: T.Object3D, m: StreetMaterials) {
   plantBougainvillea(root, m.leafy, m.petals, blossom);
 }
 
-/** A Shiraz street corner opening into a fictional garden inspired by Hafezieh, with the rest of the city `around` it. */
-export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets, around: Surroundings) {
+/**
+ * A Shiraz street corner opening into a fictional garden inspired by Hafezieh, with the rest of the city `around` it.
+ * `alone` leaves out the Arg and the hotel, which `around` then builds where they belong.
+ */
+export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Assets, around: Surroundings, alone = false) {
   const m = createMaterials(clock), rnd = random(1998);
   // Plain Object3Ds: the characters stay the only groups at the top of the scene
   const garden = new T.Object3D(), street = new T.Object3D(), gateway = new T.Object3D();
@@ -257,7 +268,8 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   buildBoulevard(street, m);
   buildDistrict(garden, m);
   buildHumps(garden, m.painted);
-  buildArg(garden, m);
+  if (alone) buildHaftTanan(garden, m);
+  else buildArg(garden, m);
   buildBenches(garden, m);
   buildCoreFurniture(garden, m);
   buildCart(garden, m);
@@ -370,8 +382,7 @@ export async function buildNeighborhood(scene: T.Scene, { clock, loadGLB }: Asse
   await parkCar(street, m.painted, { ...CAR, y: -0.02, color: 0xe9e8ec }, loadGLB, plates);
   parkBays(street, bays, 3, plates);
   parkBays(garden, districtCars, 9, plates);
-  parkBays(garden, hotelCars, 22, plates);
-  buildHotel(garden, m, clock);
+  if (!alone) { parkHotelCars(garden); buildHotel(garden, m, clock); }
   parkClassic(street, buildPaykan(), "paykan", GARAGE.paykan, { ...PAYKAN, y: -0.02 }, plates, 30);
   const makePatrol = await patrolMaker(loadGLB);
   for (const { spec, paint, at, number, east } of PATROLS) parkClassic(east ? garden : street, makePatrol(paint), "patrol", spec, { ...at, y: east ? 0.01 : -0.02 }, plates, number);

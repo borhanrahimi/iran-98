@@ -26,6 +26,9 @@ try {
       render.call(this, world, view);
     }
   };
+  // The same dice every time, so that people and cars do the same on every run
+  let seed = 20261226;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const { startGame } = await import("./src/game");
   const shiraz = await (await import("./src/cities/index")).loadCity("shiraz");
   const { effects } = await startGame(shiraz, renderer);
@@ -144,7 +147,23 @@ try {
   walker.update(0.1, {dx: 0, dz: -1, running: false}, yaw);
   check(walker.position.x < -0.03 && Math.abs(walker.position.z - 10) < 0.001, "relative forward");
 
+  // Distances are measured on a free path: whoever is crossing it is let past first
+  const spot = new Vector3();
+  function crossing() {
+    let found = false;
+    for (const root of scene.children) if (root !== player) root.traverseVisible(node => {
+      if (found || node.name !== "PlayerRig") return;
+      node.getWorldPosition(spot);
+      found = Math.abs(spot.x) < 3.2 && spot.z < 12 && spot.z > 4;
+    });
+    return found;
+  }
+  function letPast() {
+    for (let i = 0; crossing(); i++) { check(i < 1200, "somebody stands in the path at " + [spot.x, spot.z].map(v => v.toFixed(1))); tick(); }
+  }
+
   steady = true;
+  letPast();
   key("KeyE"); tick();
   check(panel.hidden && marker.visible, "out of range");
   key("KeyW"); tick();
@@ -158,9 +177,9 @@ try {
   const stopped = pos.z;
   tick(5);
   check(pos.z === stopped, "idle");
-  key("KeyR"); key("KeyW"); tick(100, 10);
+  key("KeyR"); letPast(); key("KeyW"); tick(100, 10);
   check(Math.abs(pos.z - walked) < 0.001, "frame rate independence");
-  key("KeyR"); tick(10, 100);
+  key("KeyW", false); key("KeyR"); letPast(); key("KeyW"); tick(10, 100);
   check(Math.abs(pos.z - walked) < 0.001, "slow frames");
   key("ShiftRight"); tick(10);
   check(walked - pos.z > 1.7 && walked - pos.z < 2.3, "run builds up: " + (walked - pos.z));
@@ -253,6 +272,8 @@ try {
     });
     for (const [x, z] of steps) for (let i = 0; Math.hypot(x - pos.x, z - pos.z) > 0.7 && Math.hypot(goal[0] - pos.x, goal[1] - pos.z) > near; i++) {
       check(i < 900, `stuck at ${pos.x.toFixed(1)}, ${pos.z.toFixed(1)} on the way to ${x.toFixed(1)}, ${z.toFixed(1)}`);
+      // Somebody who stops in the way is passed, now on one side and then on the other, as anyone would do
+      if (i % 80 === 79) { const right = i % 160 > 80, along = Math.abs(x - pos.x) > Math.abs(z - pos.z); steer([along ? (right ? "KeyS" : "KeyW") : right ? "KeyD" : "KeyA"]); tick(16); }
       const dx = x - pos.x, dz = z - pos.z;
       steer([dx > 0.25 ? "KeyD" : dx < -0.25 ? "KeyA" : "", dz > 0.25 ? "KeyS" : dz < -0.25 ? "KeyW" : ""]);
       tick();
@@ -364,8 +385,8 @@ try {
   check(!flights.open, "flights close");
   key("KeyR"); tick();
 
-  // Nothing on the page uses an emoji
-  check(!/\p{Extended_Pictographic}/u.test(document.querySelector("header").textContent + atlas.textContent + help.textContent) && atlas.querySelectorAll("svg.icon").length === shiraz.places.length, "drawn icons");
+  // Nothing on the page uses an emoji. Unicode counts the copyright sign of the map data among them
+  check(!/\p{Extended_Pictographic}/u.test(document.querySelector("header").textContent + atlas.textContent.replaceAll("©", "") + help.textContent) && atlas.querySelectorAll("svg.icon").length === shiraz.places.length, "drawn icons");
 
   const { createCollider } = await import("./src/collision");
   const collide = createCollider([{x: 0, z: 0, width: 10, depth: 0.4}, {x: 20, z: 0, radius: 1}, {x: 40, z: 0, width: 4, depth: 0.4, turn: Math.PI / 2}]);

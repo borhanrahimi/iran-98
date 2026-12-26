@@ -1,0 +1,1 @@
+[out:json][timeout:170];(way["waterway"~"river|stream|canal"](29.50,52.38,29.76,52.70);way["natural"="water"](29.50,52.38,29.76,52.70);relation["natural"="water"](29.50,52.38,29.76,52.70);way["aeroway"~"runway|aerodrome|terminal"](29.50,52.38,29.76,52.70););out geom tags;

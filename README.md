@@ -148,3 +148,7 @@ The layout modules `district.ts`, `bazaar.ts`, `hotel.ts`, `boulevard.ts`, `hous
 ## Adding cities
 
 Each city is a folder in `src/cities/` with its own streets, people, conversations, number plates and traffic, registered in `src/cities/index.ts` and opened with `/?city=name`. The cars, the player and the building kit are shared. [docs/CITIES.md](docs/CITIES.md) explains step by step how to add one. The contract covers one guide, any number of townspeople and one mission of ordered visits per city. Travel between cities during play does not exist yet.
+
+## Map data
+
+Roads, river, runways and the positions of the landmarks of Shiraz come from OpenStreetMap: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the Open Database License. The full map in the game shows the same credit. The source files are in `data/shiraz/`; `node scripts/import-geography.mjs` turns them into `src/cities/shiraz/survey.json`.

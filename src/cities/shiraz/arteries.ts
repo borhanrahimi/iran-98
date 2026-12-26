@@ -93,17 +93,30 @@ function structure({ line, run, deck, half }: Bridge) {
   return { at: stations(line, 1), half, long, n, bay: long / n, level };
 }
 const PARAPET = 0.95;
-export const spans = bridges.map((bridge) => ({ ...structure(bridge), name: bridge.name }));
+export const spans = bridges.map((bridge) => {
+  const span = structure(bridge), heart = span.at[Math.floor(span.at.length / 2)];
+  let own = 0, best = Infinity;
+  ways.forEach(({ at }, r) => { for (const p of at) { const d = Math.hypot(p.x - heart.x, p.z - heart.z); if (d < best) { best = d; own = r; } } });
+  /** Whether another road joins on this side between a station and the next, where the parapet leaves a gap. */
+  const gap = (i: number, side: number) => [i, i + 1].some((k) => { const p = span.at[k]; return !p || crossed(...shift(p, side * (span.half - 0.15)), own, 1.2); });
+  return { ...span, name: bridge.name, gap };
+});
 
 export const arteryBlocks: Block[] = [
   // Falakeh Gaz brings its own island
   ...rounds.filter(({ name }) => name !== "Falakeh Gaz").map(({ x, z, island }): Block => ({ x, z, radius: island, top: 0.16 })),
   ...strips.filter(({ way }) => way.kind === "highway").map(({ a, b }): Block => ({ ...strip([a.x, a.z], [b.x, b.z], 0.5), top: 0.85 })),
-  ...spans.flatMap(({ at: all, half, level, n, bay }) => [
-    ...[-1, 1].flatMap((side) => Array.from({ length: Math.ceil((all.length - 1) / 4) }, (_, i): Block => {
-      const a = all[i * 4], b = all[Math.min(all.length - 1, i * 4 + 4)], y = level((a.run + b.run) / 2), wall = strip(shift(a, side * (half - 0.15)), shift(b, side * (half - 0.15)), 0.3);
-      return { ...wall, span: [y - 1, y + PARAPET] };
-    })),
+  ...spans.flatMap(({ at: all, half, level, n, bay, gap }) => [
+    ...[-1, 1].flatMap((side) => {
+      const walls: Block[] = [];
+      for (let i = 0, k = 0; i < all.length - 1; i = k) {
+        for (k = i; k < all.length - 1 && k < i + 4 && !gap(k, side);) k++;
+        if (k === i) { k++; continue; }
+        const a = all[i], b = all[k], y = level((a.run + b.run) / 2);
+        walls.push({ ...strip(shift(a, side * (half - 0.15)), shift(b, side * (half - 0.15)), 0.3), span: [y - 1, y + PARAPET] });
+      }
+      return walls;
+    }),
     ...Array.from({ length: n - 1 }, (_, i): Block => {
       const p = all[Math.min(all.length - 1, Math.round(((i + 1) * bay) / (all[1].run - all[0].run)))];
       return { ...strip(shift(p, -half + 0.4), shift(p, half - 0.4), 1.3), span: [soil(p.x, p.z) - 3, level(p.run) - 1.2] };
@@ -122,11 +135,11 @@ const pieces = (list: Station[], n: number) => Array.from({ length: Math.ceil((l
 const circle = (x: number, z: number, r: number, n = 28): XZ[] => Array.from({ length: n }, (_, i) => [x + r * Math.cos((i / n) * Math.PI * 2), z + r * Math.sin((i / n) * Math.PI * 2)]);
 const course = stations(trickle, 8), WATER = 1.35;
 const wideness = (run: number) => WATER * (1 + 0.35 * noise(run, 0, 60, 71));
-const strait = stations(runway.line, 20);
+const straits = runway.lines.map((line) => stations(line, 20));
 const lanes = streets.map(({ line, half, kind }) => ({ half, foot: kind === "alley" && half < 2, at: stations(line, 3) }));
 // Overlap both ends of the short join between the hand-built kerbs and the
 // first curved segment. Use the same asphalt ribbon for the map and terrain.
-const lotf = mains.find(w => w.name === "Lotf Ali Khan Street")!;
+const lotf = mains.find(w => w.name === "Hafez Street")!;
 const approach = world((STREET.eastKerb + STREET.westKerb) / 2, STREET.from - 3);
 lanes.push({ foot: false, half: lotf.half, at: stations([approach, ...lotf.line.slice(0, 2)]) });
 // Leave vehicle crossings open at intersections, including where an alley
@@ -141,13 +154,19 @@ export const pedestrian: Block[] = lanes.flatMap(({ foot, at, half }, index) => 
   }
   return blocks;
 });
+/** The parts of a road outside the quarter around Hafezieh, which draws its own streets. */
+function outside(all: Station[]) {
+  const runs: Station[][] = [[]];
+  for (const p of all) if (!inCore(p.x, p.z)) runs[runs.length - 1].push(p); else if (runs[runs.length - 1].length) runs.push([]);
+  return runs.filter((run) => run.length > 1);
+}
 export const arteryMap: City["map"] = [
   ...pieces(course, 5).map((list) => ({ kind: "water" as const, points: [...list.map(p => shift(p, wideness(p.run))), ...list.slice().reverse().map(p => shift(p, -wideness(p.run)))] })),
-  ...ways.filter((way) => way.paved).flatMap(({ at: all, half }) => pieces(all, 14).map((list) => ({ kind: "paved" as const, points: ribbon(list, half + PAVEMENT) }))),
+  ...ways.filter((way) => way.paved).flatMap(({ at: all, half }) => outside(all).flatMap((run) => pieces(run, 14)).map((list) => ({ kind: "paved" as const, points: ribbon(list, half + PAVEMENT) }))),
   ...rounds.map(({ x, z, r }) => ({ kind: "paved" as const, points: circle(x, z, r + PAVEMENT) })),
-  { kind: "paved", points: ribbon(strait, runway.half) },
+  ...straits.map((strait) => ({ kind: "paved" as const, points: ribbon(strait, runway.half) })),
   ...lanes.flatMap(({ at, half, foot }) => pieces(at, 6).map(list => ({ kind: foot ? "paved" as const : "road" as const, points: ribbon(list, half) }))),
-  ...ways.flatMap(({ at: all, half }) => pieces(all, 14).map((list) => ({ kind: "road" as const, points: ribbon(list, half) }))),
+  ...ways.flatMap(({ at: all, half }) => outside(all).flatMap((run) => pieces(run, 14)).map((list) => ({ kind: "road" as const, points: ribbon(list, half) }))),
   ...rounds.map(({ x, z, r }) => ({ kind: "road" as const, points: circle(x, z, r) })),
   ...rounds.map(({ x, z, island }) => ({ kind: "park" as const, points: circle(x, z, island, 20) })),
 ];
@@ -160,7 +179,8 @@ class Sheet {
   color: number[] = [];
   /** Four corners in the order of a loop seen from its front. */
   quad(a: number[], b: number[], c: number[], d: number[], size: number, paint?: T.Color) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    // From the diagonals, which still work where two corners coincide, as in the middle of a roundabout
+    const ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = d[0] - b[0], vy = d[1] - b[1], vz = d[2] - b[2];
     let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
     const l = Math.hypot(nx, ny, nz) || 1, flat = Math.abs(ny) > l * 0.5;
     nx /= l; ny /= l; nz /= l;
@@ -223,6 +243,8 @@ export function buildArteries(parent: T.Object3D, m: StreetMaterials, clock: Clo
     const { at: all, half, middle, kind } = way;
     for (let i = 0; i < all.length - 1; i++) {
       const a = all[i], b = all[i + 1];
+      // The quarter around Hafezieh draws its own streets
+      if (inCore((a.x + b.x) / 2, (a.z + b.z) / 2)) continue;
       lay(a, b, -half, half, "asphalt", 5);
       if (way.paved) { lay(a, b, -half - PAVEMENT, -half, "pavement", 3.2, -0.02); lay(a, b, half, half + PAVEMENT, "pavement", 3.2, -0.02); }
       const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
@@ -269,13 +291,13 @@ export function buildArteries(parent: T.Object3D, m: StreetMaterials, clock: Clo
     ring(0, island - 0.3, "stone", 2, 0.12, GRASS);
   }
 
-  // The runway, with the piano keys at both ends
-  strait.slice(0, -1).forEach((a, i) => {
+  // The runways, with the piano keys at both ends
+  for (const strait of straits) strait.slice(0, -1).forEach((a, i) => {
     const b = strait[i + 1], far = (t: number): Station => ({ ...a, x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
     for (let k = 0; k < 4; k++) lay(far(k / 4), far((k + 1) / 4), -runway.half + 4, runway.half - 4, "asphalt", 5);
     lay(far(0.1), far(0.6), -0.4, 0.4, "paint", 1, 0.006, WHITE);
     for (const side of [-runway.half + 5, runway.half - 5]) for (let k = 0; k < 4; k++) lay(far(k / 4), far((k + 1) / 4), side - 0.25, side + 0.25, "paint", 1, 0.006, WHITE);
-    if (i === 0 || i === strait.length - 2) for (let k = -5; k < 6; k++) if (k) lay(far(0.2), far(0.9), k * 2.6 - 0.8, k * 2.6 + 0.8, "paint", 1, 0.008, WHITE);
+    if (i === 0 || i === strait.length - 2) for (let k = -3; k < 4; k++) if (k) lay(far(0.2), far(0.9), k * 2.6 - 0.8, k * 2.6 + 0.8, "paint", 1, 0.008, WHITE);
   });
 
   const groups = new Map([...tiles].map(([tile, sheets]) => {
@@ -293,7 +315,7 @@ export function buildArteries(parent: T.Object3D, m: StreetMaterials, clock: Clo
 }
 
 /** A bridge of brick or concrete on arches, with parapets and lanterns on the posts. */
-function buildBridge(root: T.Object3D, { name, at: all, half, n, bay, level }: (typeof spans)[number], m: StreetMaterials) {
+function buildBridge(root: T.Object3D, { name, at: all, half, n, bay, level, gap }: (typeof spans)[number], m: StreetMaterials) {
   const old = /Karim|Hafez|Delgosha/.test(name), wall = shade(old ? 0xc99f6c : 0xcac4b8), dark = shade(old ? 0xa9804f : 0xa8a297), cap = shade(old ? 0xe6d3ae : 0xe4dfd4), out = new Sheet();
   /** Lower edge of the bridge: a flat arch between two piers. */
   const under = (run: number) => { const t = ((run / bay) % 1) * 2 - 1; return level(run) - 0.85 - 2.7 * (1 - Math.sqrt(Math.max(0, 1 - t * t * 0.985))); };
@@ -301,6 +323,7 @@ function buildBridge(root: T.Object3D, { name, at: all, half, n, bay, level }: (
   for (let i = 0; i < all.length - 1; i++) {
     const a = all[i], b = all[i + 1], [ha, hb, ua, ub] = [level(a.run), level(b.run), under(a.run), under(b.run)];
     for (const s of [-1, 1]) {
+      if (gap(i, s)) continue;
       const e = s * half, inner = s * (half - 0.3), face = (x: number[], y: number[], z: number[], w: number[], paint: T.Color) => (s > 0 ? out.quad(x, y, z, w, 2, paint) : out.quad(y, x, w, z, 2, paint));
       face(p(a, e, ua), p(b, e, ub), p(b, e, hb + PARAPET - 0.12), p(a, e, ha + PARAPET - 0.12), wall);
       face(p(b, inner, hb - 0.1), p(a, inner, ha - 0.1), p(a, inner, ha + PARAPET - 0.12), p(b, inner, hb + PARAPET - 0.12), wall);

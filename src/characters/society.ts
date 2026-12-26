@@ -52,6 +52,8 @@ const GOOD: Record<Doing, { for: Partial<Record<Need, number>>; from: number; to
 const PRAYERS = [12.2, 17.3];
 /** Nobody walks further than this to see something, in meters. */
 const FAR = 330;
+/** What children do on their own. */
+const ERRANDS = new Set<Doing>(["shop", "bread", "ice", "stroll"]);
 /** Seconds before two people who have just talked start again. */
 const QUIET = 35;
 
@@ -177,14 +179,15 @@ export function createSociety(data: Society, isRoad: (x: number, z: number) => b
   }
   function choose(r: Resident, hour: number): Spot {
     // Whoever has a long way home leaves in time for bed
-    if (asleep(r, hour) || asleep(r, (hour + 0.8 + Math.hypot(r.x - r.home.x, r.z - r.home.z) / 90) % 24)) return r.home;
+    if (asleep(r, hour) || asleep(r, (hour + 0.8 + Math.hypot(r.x - r.home.x, r.z - r.home.z) / 62) % 24)) return r.home;
     if (r.mate && (r.need.rest > 0.8 || (r.work && within(r.shift, hour)))) return r.home;
     if (r.work && within(r.shift, hour) && r.work.taken < (r.work.room ?? 1)) return r.work;
-    if (r.age === "child") return r.home;
+    // Children stay in, or fetch bread and ices from round the corner before dark
+    if (r.age === "child" && (hour < 13.5 || hour > 19 || r.at !== r.home)) return r.home;
     // Home calls when tired, hungry, loaded with shopping, or late
     let best = r.home, top = 0.12 + r.need.rest ** 2 * 0.7 + r.need.food ** 2 * 0.35 + (r.bag ? 0.45 : 0) + (r.at === r.home ? -0.25 : 0) + (hour > 20 ? (hour - 20) * 0.22 : 0) + chance() * 0.15;
     const weigh = (spot: Spot) => {
-      if (spot === r.at || spot.doing === "work" || spot.doing === "school" || spot.taken >= (spot.room ?? 1) || !within(spot.hours, hour) || (r.bag && spot.doing === "shop")) return;
+      if (spot === r.at || spot.doing === "work" || spot.doing === "school" || spot.taken >= (spot.room ?? 1) || !within(spot.hours, hour) || (r.bag && spot.doing === "shop") || (r.age === "child" && (gap(spot, r.home) > 110 || !ERRANDS.has(spot.doing)))) return;
       const score = appeal(r, spot, hour);
       if (score > top) { top = score; best = spot; }
     };
@@ -215,11 +218,13 @@ export function createSociety(data: Society, isRoad: (x: number, z: number) => b
     for (const who of [r, r.mate]) if (who) for (const need in gains) who.need[need as Need] = Math.max(0, who.need[need as Need] - gains[need as Need]!);
     if (r.at!.doing === "shop" || r.at!.doing === "bread") r.bag = true;
   }
+  const gap = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
   const part = (r: Resident) => { if (r.mate) { const { mate } = r; mate.lead = undefined; mate.at = mate.home; mate.home.taken++; mate.until = day + 0.5 + chance(); r.mate = undefined; } };
   function leave(r: Resident, spot: Spot) {
     if (spot === r.at) { r.until = day + 0.3 + chance(); return; }
-    const from = r.at ?? footways.stop(r.x, r.z), path = from && footways.route("stop" in from ? from.stop : from, spot.stop);
-    if (!path) { r.until = day + 0.5; return; }
+    const from = r.at ?? footways.stop(r.x, r.z), path = from && footways.route("stop" in from ? from.stop : from, spot.stop, spot === r.home ? Infinity : 110 + 2.8 * gap(spot, r));
+    // What lies close by can be a long way round, along a river or a highway
+    if (!path) { r.until = day + 0.3 + chance() * 0.3; return; }
     // Now and then somebody from the family comes along
     if (r.at === r.home && !r.mate && spot.doing !== "work" && spot.doing !== "school" && r.age !== "child") {
       const mate = households.get(r.home)!.find((who) => who !== r && who.at === r.home && !who.lead && !who.mate && !(who.work && within(who.shift, hour()) && !asleep(who, hour())) && !asleep(who, hour()));

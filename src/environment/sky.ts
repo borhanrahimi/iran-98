@@ -69,6 +69,8 @@ export function buildSky(scene: T.Scene, clock: Clock) {
   scene.add(dome);
   scene.background = HAZE;
   scene.fog = new T.Fog(HAZE, 35, 375);
+  // The very colour, not a copy of it, so distance darkens with the evening
+  scene.fog.color = HAZE;
   scene.environment = environment();
 }
 

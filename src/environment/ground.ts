@@ -2,6 +2,8 @@ import * as T from "three";
 
 const NOISE = /* glsl */ `
   varying vec3 vSpot;
+  varying float vLean;
+  float crag = 0.0;
   float grit(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   float mottle(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -9,7 +11,26 @@ const NOISE = /* glsl */ `
     return mix(mix(grit(i), grit(i + vec2(1, 0)), f.x), mix(grit(i + vec2(0, 1)), grit(i + 1.0), f.x), f.y);
   }`;
 
+/** Limestone in tilted, folded beds wherever the land leans: pale ledges, darker marl between them, and broken faces. */
+const ROCKS = /* glsl */ `
+    float rocky = smoothstep(0.03, 0.13, vLean);
+    if (rocky > 0.0) {
+      vec2 q = vSpot.xz;
+      float bed = vSpot.y + 0.2 * q.x - 0.09 * q.y + 26.0 * mottle(q * 0.006) + 3.0 * mottle(q * 0.06) + 0.7 * mottle(q * 0.5), blur = fwidth(bed);
+      float near = 1.0 - smoothstep(0.25, 1.1, blur), mid = 1.0 - smoothstep(1.0, 4.5, blur);
+      float thick = mottle(vec2(bed * 0.13, 3.0)), thin = mottle(vec2(bed * 0.9, 17.0));
+      float soft = 0.03 + 0.12 * blur, ledge = mix(0.5, smoothstep(0.47 - soft, 0.47 + soft, thick), mid);
+      float seam = near * smoothstep(0.34, 0.24, thin);
+      float chip = mix(0.5, mottle(vec2(q.x + 0.7 * q.y, vSpot.y * 1.6 + 0.4 * q.y) * 1.1), near), face = mottle(vec2(q.x - 0.6 * q.y, vSpot.y * 1.5 + 0.5 * q.x) * 0.15 + 31.0);
+      vec3 stone = mix(diffuseColor.rgb * vec3(0.72, 0.69, 0.68), diffuseColor.rgb * vec3(1.26, 1.23, 1.17), ledge);
+      stone *= (0.8 + 0.22 * face + 0.2 * chip) * (1.0 - 0.3 * seam);
+      diffuseColor.rgb = mix(diffuseColor.rgb, stone, rocky * 0.9);
+      crag = rocky * (0.4 * ledge * mid + near * (0.3 * chip - 0.18 * seam));
+    }`;
+
 const LOOKS = {
+  /** Ranges out of reach. */
+  rock: ROCKS,
   // Pale worn lanes, dark repairs with tarred edges, and long filled cracks
   asphalt: /* glsl */ `
     vec2 p = vSpot.xz;
@@ -39,7 +60,8 @@ const LOOKS = {
     float away = smoothstep(220.0, 40.0, distance(cameraPosition, vSpot));
     diffuseColor.rgb *= 0.88 + 0.24 * mottle(p * 0.09);
     diffuseColor.rgb *= 1.0 + away * (0.22 * mottle(p * 0.9) + 0.16 * mottle(p * 4.1) - 0.2);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.8, 0.55), away * 0.5 * smoothstep(0.66, 0.8, mottle(p * 0.55 + 20.0)));`,
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.8, 0.55), away * 0.5 * smoothstep(0.66, 0.8, mottle(p * 0.55 + 20.0)));
+    ${ROCKS}`,
   // Kerb paint, chipped down to the concrete by tyres and shoes
   kerb: /* glsl */ `
     vec2 p = vSpot.xz + vSpot.y * 3.0;
@@ -57,10 +79,17 @@ const LOOKS = {
 export function aged<M extends T.Material>(material: M, look: keyof typeof LOOKS) {
   material.customProgramCacheKey = () => `aged-${look}`;
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;");
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nvarying float vLean;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;\nvLean = 1.0 - normal.y;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\n${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>\n{${LOOKS[look]}\n}`);
+    // Ledges catch the light as if they stood out of the rock
+    if (look === "soil" || look === "rock") shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
+      if (crag != 0.0) {
+        vec3 along = dFdx(-vViewPosition), down = dFdy(-vViewPosition), r1 = cross(down, normal), r2 = cross(normal, along);
+        float area = dot(along, r1);
+        normal = normalize(abs(area) * normal - sign(area) * (dFdx(crag) * r1 + dFdy(crag) * r2));
+      }`);
   };
   return material;
 }

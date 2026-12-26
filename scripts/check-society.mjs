@@ -8,7 +8,7 @@ try {
   const { createSociety } = await server.ssrLoadModule("/src/characters/society.ts");
   const { createCollider } = await server.ssrLoadModule("/src/collision.ts");
   const { createSurface } = await server.ssrLoadModule("/src/footsteps.ts");
-  const { shiraz } = await server.ssrLoadModule("/src/cities/shiraz/index.ts");
+  const shiraz = process.argv[2] === "valley" ? (await server.ssrLoadModule("/src/cities/shiraz/valley.ts")).valley : (await server.ssrLoadModule("/src/cities/shiraz/index.ts")).shiraz;
   const ground = createSurface(shiraz), collide = createCollider(shiraz.blocks, 0.24), isRoad = (x, z) => ground(x, z) === "asphalt";
   // The same dice every time
   let seed = 7;
@@ -24,7 +24,7 @@ try {
     const [[ax, az], [bx, bz]] = [footways.nodes[a], footways.nodes[b]], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.3);
     for (let i = 0; i <= n; i++) {
       const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
-      collide(p.set(x, 0, z), p, slip.set(0, 0, 0));
+      collide(p.set(x, shiraz.land?.height(x, z) ?? 0, z), p, slip.set(0, 0, 0));
       if (Math.hypot(p.x - x, p.z - z) > 0.02) { bad.push(`${x.toFixed(1)}, ${z.toFixed(1)}` + (process.env.WHY ? ` (${JSON.stringify(shiraz.blocks.filter((b) => { const c = Math.cos(b.turn ?? 0), s = Math.sin(b.turn ?? 0), dx = x - b.x, dz = z - b.z; return b.radius ? Math.hypot(dx, dz) < b.radius + 0.3 : Math.abs(dx * c - dz * s) < b.width / 2 + 0.3 && Math.abs(dx * s + dz * c) < b.depth / 2 + 0.3; }))})` : "")); break; }
     }
   }

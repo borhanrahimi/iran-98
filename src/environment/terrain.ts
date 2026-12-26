@@ -88,7 +88,7 @@ export function createTerrain(parent: T.Object3D, relief: Relief, picture: T.Tex
       fine[t] = Math.hypot(dx, dz) < reach + (before[t] ? 24 : 0) ? 1 : 0;
       if (fine[t] === before[t]) continue;
       changed = true;
-      if (fine[t]) (tiles[t] ??= place(sheet(i * TILE, k * TILE, TILE, TILE, 1, 5), "Land near")).visible = true;
+      if (fine[t]) (tiles[t] ??= place(sheet(i * TILE, k * TILE, TILE, TILE, 1, 12), "Land near")).visible = true;
       else tiles[t]!.visible = false;
       nearby(t, fine[t] === 1);
     }
@@ -134,7 +134,7 @@ export function buildFrame(parent: T.Object3D, { x: x0, z: z0, cell, columns, ro
   const normal = geometry.getAttribute("normal"), color = new T.Color();
   for (let i = 0; i < normal.count; i++) { tone(position[i * 3 + 1], 1 - normal.getY(i), color); paint.push(color.r, color.g, color.b); }
   geometry.setAttribute("color", new T.Float32BufferAttribute(paint, 3));
-  const mesh = new T.Mesh(geometry, new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+  const mesh = new T.Mesh(geometry, aged(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), "rock"));
   mesh.name = "Land beyond";
   mesh.userData.low = mesh.userData.whole = true;
   mesh.frustumCulled = false;

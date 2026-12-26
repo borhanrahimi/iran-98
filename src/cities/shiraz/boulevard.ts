@@ -35,7 +35,7 @@ for (const [from, to] of medians) {
   for (let i = 0; i < n; i++) for (const [k, list] of [[0.24, oranges], [0.5, palms], [0.76, oranges]] as const) list.push([MIDDLE, from - 1.5 - (i + k) * step]);
 }
 const signs: { z: number; turn: number; ways: Way[] }[] = [
-  { z: medians[1][0] - 0.7, turn: 0, ways: [{ persian: "ارگ کریم‌خان", english: "Arg of Karim Khan", arrow: "ahead" }, { persian: "حافظیه", english: "Hafezieh", arrow: "right" }] },
+  { z: medians[1][0] - 0.7, turn: 0, ways: [{ persian: "دروازه قرآن", english: "Quran Gate", arrow: "ahead" }, { persian: "حافظیه", english: "Hafezieh", arrow: "right" }] },
   { z: medians[0][1] + 0.7, turn: Math.PI, ways: [{ persian: "بازار وکیل", english: "Vakil Bazaar", arrow: "ahead" }] },
 ];
 

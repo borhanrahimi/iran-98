@@ -11,7 +11,7 @@ try {
   const { createPlayer } = await server.ssrLoadModule("/src/player.ts");
   const { createCharacter } = await server.ssrLoadModule("/src/characters/character.ts");
   const { blocks, places, land } = shiraz;
-  const { mains, bridges, riverAt, away } = await server.ssrLoadModule("/src/cities/shiraz/geography.ts");
+  const { rounds, mains, bridges, riverAt, away } = await server.ssrLoadModule("/src/cities/shiraz/geography.ts");
   const { streets, houses } = await server.ssrLoadModule("/src/cities/shiraz/growth.ts");
   const { createSurface } = await server.ssrLoadModule("/src/footsteps.ts");
   const surface = createSurface(shiraz);
@@ -19,6 +19,18 @@ try {
   const { STREET, world } = await server.ssrLoadModule("/src/cities/shiraz/street.ts");
   for (let z = STREET.from - 2; z <= STREET.from + 4; z += 0.2) {
     assert.equal(surface(...world(-5, z)), "asphalt", "gap leaving Hafezieh");
+  }
+  // The hotel and the Arg stand once, at their new sites, and leave nothing solid where they used to be
+  const { SITES, offSite, placed } = await server.ssrLoadModule("/src/cities/shiraz/geography.ts");
+  const { hotelBlocks } = await server.ssrLoadModule("/src/cities/shiraz/hotel.ts"), { fortBlocks } = await server.ssrLoadModule("/src/cities/shiraz/arg.ts");
+  for (const [site, own] of [[SITES.hotel, hotelBlocks], [SITES.arg, fortBlocks]]) {
+    const stands = placed.find(p => p.name === site.name);
+    for (const { x, z, width, depth, radius } of own) {
+      const same = b => b.width === width && b.depth === depth && b.radius === radius;
+      assert(!blocks.some(b => same(b) && Math.hypot(b.x - x, b.z - z) < 0.01), site.name + " is still solid at its old place");
+    }
+    assert.equal(blocks.filter(b => own.some(o => o.width === b.width && o.depth === b.depth && o.radius === b.radius && (b.width ?? b.radius) > 3) && offSite(stands, b.x, b.z) < 1).length, own.filter(o => (o.width ?? o.radius) > 3).length, site.name + " is complete at its new place");
+    assert.equal(places.filter(p => p.name === site.name && offSite(stands, p.x, p.z) < 1).length, 1, site.name + " on the map");
   }
   const lane = new Vector3(), nose = new Vector3(), probe = new Vector3();
   assert(shiraz.pedestrian.length > 0, "pedestrian lanes");
@@ -55,18 +67,39 @@ try {
     }
     for (const p of way.line) seen.add(String(p));
   }
+  // Nothing solid stands on the asphalt of a main road, and none is steeper than a car can climb.
+  const inTheWay = new Set(), steepest = [0, ""];
+  for (const { name, line, half } of mains) for (let i = 1; i < line.length; i++) {
+    const [x, z] = line[i], grade = Math.abs(land.height(x, z) - land.height(...line[i - 1])) / Math.max(1, Math.hypot(x - line[i - 1][0], z - line[i - 1][1]));
+    if (grade > steepest[0]) steepest.splice(0, 2, grade, `${name} at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+    if (rounds.some(r => Math.hypot(r.x - x, r.z - z) < r.r)) continue;
+    for (const b of blocks) {
+      const far = half + (b.radius ?? Math.hypot(b.width, b.depth) / 2);
+      if (b.top !== undefined || b.span || (b.radius && b.radius < 0.5) || Math.abs(b.x - x) > far || Math.abs(b.z - z) > far) continue;
+      const c = Math.cos(b.turn ?? 0), s = Math.sin(b.turn ?? 0), dx = x - b.x, dz = z - b.z;
+      const gap = b.radius ? Math.hypot(dx, dz) - b.radius : Math.hypot(Math.max(0, Math.abs(c * dx - s * dz) - b.width / 2), Math.max(0, Math.abs(s * dx + c * dz) - b.depth / 2));
+      if (gap < half - 0.6) inTheWay.add(`${name}: ${b.x.toFixed(1)}, ${b.z.toFixed(1)} (${(b.width ?? b.radius).toFixed(1)} x ${(b.depth ?? b.radius).toFixed(1)}) ${placed.find(p => offSite(p, b.x, b.z) < 12)?.name ?? ""}`);
+    }
+  }
+  assert.deepEqual([...inTheWay], [], "solid things on main roads");
+  assert(steepest[0] < 0.3, `${steepest[1]} climbs ${(steepest[0] * 100).toFixed(0)}%`);
+  console.log("steepest road", (steepest[0] * 100).toFixed(0) + "%", steepest[1]);
   const curb = createCollider(blocks, 0.81);
-  for (const [name, way] of Object.entries(shiraz.traffic.routes)) for (let d = 0; d < way.length; d += 0.2) {
+  const routes = Object.entries(shiraz.traffic.routes), astray = new Set();
+  console.log(routes.length, "circuits,", (routes.reduce((sum, [, way]) => sum + way.length, 0) / 1000).toFixed(1), "km for traffic");
+  for (const [name, way] of routes) for (let d = 0; d < way.length; d += 0.2) {
     sampleRoute(way, d, lane);
     sampleRoute(way, d + 0.05, nose);
     nose.sub(lane).normalize();
     for (const offset of [-1.4, 0, 1.4]) {
       probe.copy(lane).addScaledVector(nose, offset);
+      probe.y = land.height(probe.x, probe.z);
       const before = probe.clone();
       curb(before, probe, new Vector3());
-      assert(probe.distanceTo(before) < 0.001 && surface(before.x, before.z) === "asphalt", `traffic on ${name} leaves the road at ${before.x.toFixed(1)}, ${before.z.toFixed(1)}`);
+      if (probe.distanceTo(before) > 0.001 || surface(before.x, before.z) !== "asphalt") astray.add(`${name} at ${before.x.toFixed(0)}, ${before.z.toFixed(0)}${probe.distanceTo(before) > 0.001 ? " (solid)" : ""}`);
     }
   }
+  assert.deepEqual([...astray], [], "traffic leaves the road");
 
   const route = createNavigator(shiraz), warn = console.warn;
   console.warn = () => {};
@@ -92,7 +125,7 @@ try {
     console.log(place.name, lengthOf(path).toFixed(0) + " m,", path.length, "points");
   }
   // Every place can be reached by car too, or at least the street before it, from the airport at the other end of the city
-  const outer = places.filter(({ name }) => ["Shahid Dastghaib Airport", "Quran Gate", "Eram Garden", "Tomb of Saadi", "Azadi Park", "Shah Cheragh", "Nasir al-Mulk Mosque"].includes(name)), terminal = places.find(({ icon }) => icon === "airport");
+  const outer = places.filter(({ name }) => ["Shahid Dastghaib Airport", "Quran Gate", "Eram Garden", "Chamran Grand Hotel", "Arg of Karim Khan", "Tomb of Saadi", "Azadi Park", "Shah Cheragh", "Nasir al-Mulk Mosque"].includes(name)), terminal = places.find(({ icon }) => icon === "airport");
   assert(outer.length >= 6, "the places of the wider city are on the list");
   for (const place of outer) {
     const began = performance.now(), path = route([terminal.x, terminal.z], [place.x, place.z], true), end = path.at(-1);

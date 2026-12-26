@@ -44,8 +44,8 @@ function paint() {
         if (lot < (area.kind === "garden" ? 0.86 : 0.62) * smooth(deep + 0.1 * grain, -0.05, 0.3) + 0.12) blend(c, FIELDS[Math.floor(hash(a, e, 86) * FIELDS.length)], 0.85);
       } else blend(c, TINTS[area.kind], 0.8 * many);
     }
-    if (river < 60) {
-      blend(c, REED, 0.7 * smooth(river, 44, RIVER.half + 6) * smooth(grain + 0.6 * fine, -0.7, 0.4));
+    if (river < RIVER.half + RIVER.bank + 24) {
+      blend(c, REED, 0.7 * smooth(river, RIVER.half + RIVER.bank + 14, RIVER.half + 6) * smooth(grain + 0.6 * fine, -0.7, 0.4));
       blend(c, GRAVEL, smooth(river, RIVER.half + 6, RIVER.half - 1));
       blend(c, REED, 0.45 * smooth(river, RIVER.half, 4) * smooth(fine, 0.1, 0.6));
     }
@@ -96,8 +96,7 @@ export function groundPicture() {
   }
   for (const road of streets) line(road.line, road.half * 2, road.half < 2 ? "#bba98e" : "#77736d");
   c.lineCap = "butt";
-  line(runway.line, runway.half * 2, "#6b6964");
-  line(runway.line, 1.4, "#d8d4c8");
+  for (const strip of runway.lines) { line(strip, runway.half * 2, "#6b6964"); line(strip, 1.4, "#d8d4c8"); }
   c.lineCap = "round";
   for (const { line: way, half, kind } of mains) line(way, half * 2 + (kind === "avenue" || kind === "boulevard" ? 4.8 : 1.6), kind === "mountain" || kind === "rural" ? "#b39a77" : "#c3b8a6");
   for (const { x, z, r } of rounds) dot(x, z, r + 2.4, "#c3b8a6");
@@ -119,7 +118,7 @@ export function drawnHeights() {
   };
   for (const { line, half, kind } of [...mains, ...streets]) for (const [x, z] of line) lower(x, z, half + (half === HALF.avenue || kind === "boulevard" ? 6 : 3.4), 0.07);
   for (const { x, z, r } of rounds) lower(x, z, r + 6, 0.07);
-  for (const { x, z } of stations(runway.line, 4)) lower(x, z, runway.half + 4, 0.07);
+  for (const strip of runway.lines) for (const { x, z } of stations(strip, 4)) lower(x, z, runway.half + 4, 0.07);
   for (let k = 0; k < GH; k++) for (let i = 0; i < GW; i++) if (siteAt(EXTENT.x0 + i * CELL, EXTENT.z0 + k * CELL)) heights[k * GW + i] = grid[k * GW + i] - 0.2;
   return heights;
 }
